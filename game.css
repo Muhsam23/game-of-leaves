@@ -284,27 +284,29 @@ body:not(.title-screen) #novaTerm #ntTerm{padding:28px 30px 16px}
 #quitScreen button::before{content:"[ "}#quitScreen button::after{content:" ]"}
 #quitScreen button:hover,#quitScreen button:focus-visible{background:#5fe889;color:#000;text-shadow:none}
 body.nova-terminal #audioGate{font-family:"Consolas","Lucida Console","Courier New",monospace;background:#000;color:#5fe889;border:1px solid #123a22;text-shadow:0 0 6px rgba(95,232,137,.28);letter-spacing:.08em}
-/* v108: plant info card ("Nachher" from the GUI draft): mono font, near-black box, thin dim-green
+/* v108: plant and mushroom info cards ("Nachher" from the GUI draft): mono font, near-black box, thin dim-green
    line, no shadow. Photos and layout unchanged. */
-#observation{font-family:"Consolas","Lucida Console",monospace;background:#050907f2;border:1px solid #2c5a3a;box-shadow:none;padding:22px 30px 24px}
-#observation .eyebrow{font-size:12px;letter-spacing:.16em;color:#4fae6f;padding-bottom:9px;border-bottom:1px solid #1d3a27;margin-right:24px}
-#observation h2{font:normal 25px/1.2 "Consolas","Lucida Console",monospace;letter-spacing:.02em;color:#e4e6d6;margin:16px 0 4px}
-#observation i{font-style:normal;font-size:13px;color:#9fb09d}
-#observation .plant-family{font-size:11px;letter-spacing:.06em;color:#6f8a72;margin:6px 0 18px}
-#observation .plant-photo{background:#000;border:1px solid #1d3a27}
-#observation .plant-photo figcaption{color:#80927f}
-#observation a{color:#7fc792}
-#observation .plant-facts{gap:16px}
-#observation .plant-facts h3{font-size:11px;letter-spacing:.14em;color:#4fae6f}
-#observation .plant-facts p{font-size:13.5px;line-height:1.62;color:#cfd5c6}
-#observation .plant-evidence{border-top:1px solid #1d3a27}
-#observation .plant-evidence p{color:#80927f}
-#observation #closeObservation{top:14px;right:14px;font-size:20px;color:#4fae6f;padding:0 6px;line-height:1.2;border:0;background:none}
-#observation #closeObservation:hover{background:#4fae6f;color:#000}
-#observation .primary{width:auto;display:inline-block;padding:4px 6px;margin-top:22px;border:0;background:none;font-size:13px;letter-spacing:.1em;color:#cfd5c6}
-#observation .primary:before{content:"[ ";color:#4fae6f}
-#observation .primary:after{content:" ]";float:none;color:#4fae6f}
-#observation .primary:hover,#observation .primary:focus-visible{background:#4fae6f;color:#000}
-#observation .primary:hover:before,#observation .primary:hover:after{color:#000}
-#observation::-webkit-scrollbar{width:6px}#observation::-webkit-scrollbar-thumb{background:#2c5a3a}
-#observation{scrollbar-width:thin;scrollbar-color:#2c5a3a transparent}
+#observation,#mushroomObservation{font-family:"Consolas","Lucida Console",monospace;background:#050907f2;border:1px solid #2c5a3a;box-shadow:none;padding:22px 30px 24px}
+#observation .eyebrow,#mushroomObservation .eyebrow{font-size:12px;letter-spacing:.16em;color:#4fae6f;padding-bottom:9px;border-bottom:1px solid #1d3a27;margin-right:24px}
+#observation h2,#mushroomObservation h2{font:normal 25px/1.2 "Consolas","Lucida Console",monospace;letter-spacing:.02em;color:#e4e6d6;margin:16px 0 4px}
+#observation i,#mushroomObservation i{font-style:normal;font-size:13px;color:#9fb09d}
+#observation .plant-family,#mushroomObservation .plant-family{font-size:11px;letter-spacing:.06em;color:#6f8a72;margin:6px 0 18px}
+#observation .plant-photo,#mushroomObservation .plant-photo{background:#000;border:1px solid #1d3a27}
+#observation .plant-photo figcaption,#mushroomObservation .plant-photo figcaption{color:#80927f}
+#observation a,#mushroomObservation a{color:#7fc792}
+#observation .plant-facts,#mushroomObservation .plant-facts{gap:16px}
+#observation .plant-facts h3,#mushroomObservation .plant-facts h3{font-size:11px;letter-spacing:.14em;color:#4fae6f}
+#observation .plant-facts p,#mushroomObservation .plant-facts p{font-size:13.5px;line-height:1.62;color:#cfd5c6}
+#observation .plant-evidence,#mushroomObservation .plant-evidence{border-top:1px solid #1d3a27}
+#observation .plant-evidence p,#mushroomObservation .plant-evidence p{color:#80927f}
+#observation #closeObservation,#mushroomObservation #closeMushroom{top:14px;right:14px;font-size:20px;color:#4fae6f;padding:0 6px;line-height:1.2;border:0;background:none}
+#observation #closeObservation:hover,#mushroomObservation #closeMushroom:hover{background:#4fae6f;color:#000}
+#observation .primary,#mushroomObservation .primary{width:auto;display:inline-block;padding:4px 6px;margin-top:22px;border:0;background:none;font-size:13px;letter-spacing:.1em;color:#cfd5c6}
+#observation .primary:before,#mushroomObservation .primary:before{content:"[ ";color:#4fae6f}
+#observation .primary:after,#mushroomObservation .primary:after{content:" ]";float:none;color:#4fae6f}
+#observation .primary:hover,#mushroomObservation .primary:hover,#observation .primary:focus-visible,#mushroomObservation .primary:focus-visible{background:#4fae6f;color:#000}
+#observation .primary:hover:before,#mushroomObservation .primary:hover:before,#observation .primary:hover:after,#mushroomObservation .primary:hover:after{color:#000}
+#observation::-webkit-scrollbar,#mushroomObservation::-webkit-scrollbar{width:6px}#observation::-webkit-scrollbar-thumb{background:#2c5a3a}
+#observation,#mushroomObservation{scrollbar-width:thin;scrollbar-color:#2c5a3a transparent}
+#mushroomObservation .mushroom-attribution{color:#80927f}
+#mushroomObservation h2{margin-top:4px;margin-right:30px}
