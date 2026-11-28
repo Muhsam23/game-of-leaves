@@ -2,12 +2,16 @@
 (() => {
 'use strict';
 const KARIN_CHANCE=.08;
+// v108: the Vermesser came too often (user). 1.5 % per corridor (was 2.5 %); and while one is
+// already hunting or searching for the player, a newly built room keeps its planned Vermesser
+// only with VERMESSER_WHILE_HUNTED (25 %).
+const VERMESSER_CHANCE=.015,VERMESSER_WHILE_HUNTED=.25;
 function plan(s){
  const N=window.NovaNightHouse,result=[];
  for(const port of s.ports)for(const kind of ['vermesser','karin']){
   const id=s.seed+':'+port.id+':'+kind,seed=N.hash('house-encounter-v65:'+id);
   // v101: the backroom Karin is met more often (8 %); the Vermesser stays at 2.5 %.
-  if(window.NovaTerrain.rng(seed)()>=(kind==='karin'?KARIN_CHANCE:.025))continue;
+  if(window.NovaTerrain.rng(seed)()>=(kind==='karin'?KARIN_CHANCE:VERMESSER_CHANCE))continue;
   const side=kind==='karin'?.52:-.52;
   for(const distance of (kind==='karin'?[2.8,3.6,2,4.5]:[4.5,3.6,2.8,2])){
    const x=port.x-port.nx*distance+port.nz*side,z=port.z-port.nz*distance-port.nx*side,y=N.floorAt(s,x,z);
@@ -78,7 +82,11 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
  }
  // Every figure belongs to exactly one room at a time (r.room); a walking Vermesser changes it.
  function actors(s){
-  if(!layouts.has(s))layouts.set(s,plan(s).map(def=>{const r=record(def);if(r.room===undefined){r.room=s.seed;r.spec=s;}return r;}));
+  if(!layouts.has(s)){
+   // v108: fewer Vermesser while one is already after the player.
+   const hunted=[...records.values()].some(q=>q.kind==='vermesser'&&(q.state==='hunt'||q.state==='search'));
+   layouts.set(s,plan(s).filter(def=>def.kind!=='vermesser'||!hunted||records.has(def.id)||random()<VERMESSER_WHILE_HUNTED).map(def=>{const r=record(def);if(r.room===undefined){r.room=s.seed;r.spec=s;}return r;}));
+  }
   const own=layouts.get(s).filter(r=>r.room===s.seed&&!hidden(r));
   for(const r of records.values())if(r.room===s.seed&&!own.includes(r)&&!hidden(r))own.push(r);
   return own;}
@@ -380,5 +388,5 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
  function samples(){return['karin','vermesser',...(window.NovaBackroomEntities?['suit','flicker']:[])].map(kind=>template(kind).group.clone(true));}
  return{mount,update,target,interact,presence,figureSound,close,reset,follow,samples,get figures(){return{insideTime,spawned:[...spawned],records:[...records.values()].filter(r=>KINDS[r.kind]&&r.kind!=='vermesser').map(r=>({id:r.id,kind:r.kind,room:r.room,state:r.state||'roam',x:r.x,z:r.z}))};},debugSpawn(kind,s,player){return spawnFigure(kind,s,player);},snapshot:s=>s?actors(s).map(r=>({id:r.id,kind:r.kind,corridor:r.corridor,x:r.x,y:r.y,z:r.z,phase:r.phase,mode:r.mode})):[],get resources(){return{views:views.size,records:records.size,models:Object.keys(templates).length};}};
 }
-window.NovaHouseEncounters={plan,create,figureChance,KINDS,FIGURE_CAP};
+window.NovaHouseEncounters={plan,create,figureChance,KINDS,FIGURE_CAP,VERMESSER_CHANCE,VERMESSER_WHILE_HUNTED};
 })();

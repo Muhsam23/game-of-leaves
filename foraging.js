@@ -57,6 +57,10 @@ function createInventory(){
    psychedelic+=((psilo>0?[0,.2,.45,.7,1,1.12,1.23][Math.min(6,psiloDoses)]*Math.min(1,psilo/20):0)-psychedelic)*(1-Math.exp(-dt/5));
    if(poison>=0){poison=Math.max(0,poison-dt);if(poison<1e-8){poison=0;dead=true;}}
   },
+  // v108: save games.
+  snapshot(){return{items:[...items],harvested:[...harvested],poison,poisonId,fly,flyDoses,psilo,psiloDoses,daturaTime,daturaDoses,daturaPhantoms};},
+  restore(s){this.reset();if(!s)return;for(const [id,n]of s.items||[])if(byId.has(id)&&n>0)items.set(id,n);for(const u of s.harvested||[])harvested.add(u);
+   const num=(v,d)=>Number.isFinite(v)?v:d;poison=num(s.poison,-1);poisonId=s.poisonId||null;fly=num(s.fly,0);flyDoses=num(s.flyDoses,0);psilo=num(s.psilo,0);psiloDoses=num(s.psiloDoses,0);daturaTime=num(s.daturaTime,0);daturaDoses=num(s.daturaDoses,0);daturaPhantoms=num(s.daturaPhantoms,0);},
   reset(){items.clear();harvested.clear();poison=-1;poisonId=null;fly=0;flyDoses=0;psilo=0;psiloDoses=0;daturaTime=0;daturaDoses=0;daturaPhantoms=0;nightVision=0;dead=false;tunnel=0;psychedelic=0;},
   get state(){return{items:[...items].map(([id,quantity])=>({id,quantity})),health:dead?0:100,poison,poisonId,fly,flyDoses,psilo,psiloDoses,daturaTime,daturaDoses,daturaPhantoms,nightVision,dead,tunnel,psychedelic,harvested:harvested.size};},
   get death(){const s=byId.get(poisonId);return s?{reason:'Tödliche Pilzvergiftung durch '+s.de+' ('+s.latin+'). Todesursache: akutes Leberversagen.',mechanism:s.poisonMessage}:null;},

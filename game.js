@@ -54,6 +54,11 @@ let inventorySection='forage',documentSelection=null;
 let ready=false,assetsLoaded=false,worldBuilt=false,playing=false,view='bridge',quality='classic',elapsed=0,observation=false,spectator=false,flySpectator=false,spectatorReturn=null,soundEnabled=window.NOVA_BOOT_AUDIO?.enabled??true,nearest=null,frame=0,drag=null;
 const keys=new Set(),found=new Set(),joy={x:0,y:0,rise:0},colliders=[],assetErrors=[],clock=new THREE.Clock(),windTime={value:0};
 const jump=window.NovaJump.create();
+// v108: parts of the save game. A module registers {save()->JSON data, load(data), reset()?};
+// the save system (near the end of this file) stores every part with the slot and, after
+// loading, calls load(data) once the base state (position, night, inventory) is restored.
+const saveParts=new Map();function registerSavePart(name,part){saveParts.set(name,part);}
+let playTime=0,sessionPlay=0,lastAutosave=0,restoringSave=false;
 function jumpWorld(){return maskRoom.inside?'mask-room':biosphere.active?'biosphere':nightHouse.active?'house-'+nightHouse.revision:eyeRooms?.active?'eye-'+eyeRooms.room.kind:factoryTravel.active?'factory-'+factoryTravel.revision:'world';}
 function canJump(){return !maskRoom.inside&&maskRoom.control>.3&&playing&&!spectator&&!gameOver&&!ending&&!towerTravel.active&&!escapeEnding?.active;}
 function requestJump(){if(paeikeselinn.active)return playing&&!gameOver&&paeikeselinn.jump();return !missingno.frozen&&canJump()&&jump.start(player.walkY,jumpWorld(),player.x,player.z);}
@@ -98,12 +103,14 @@ function finishLoading(){
  // Paint the loading state before building the formerly lazy mask scenes.
  setTimeout(()=>{
   try{
-   biosphere.prepare();nightHouse.prepareMaterials();settlementVisuals.prepareDay();maskRoom.prepare();
+   biosphere.prepare();nightHouse.prepareMaterials();settlementVisuals.prepareDay();maskRoom.prepare();blissRoom.prepare(factoryVisuals.maze.scene);
    const warmup=window.NovaRenderWarmup.create(THREE,renderer),eye=camera.clone();
    eye.position.set(maskRoom.entry.x-1.1,maskRoom.entry.y+1.68,maskRoom.entry.z);eye.rotation.set(0,-Math.PI/2,0,'YXZ');eye.updateMatrixWorld(true);
    warmup.visit(scene,eye,[settlementVisuals.groups.get('housing'),apartmentPickups.root,maskRoom.entryDoor]);
    // v88: the factory backrooms were compiled on first entry, a visible stall.
    {const mazeEye=camera.clone(),O=window.NovaBackrooms.origin;mazeEye.position.set(O.x,C.floor+1.68,O.z);mazeEye.rotation.set(0,-Math.PI/2,0,'YXZ');mazeEye.updateMatrixWorld(true);warmup.visit(factoryVisuals.maze.scene,mazeEye);}
+   // v108: cellar programs (with the mushroom hook already applied) and the factory look.
+   cellar.warmup(warmup,camera,root=>interference.psilo.prepare(root,true));interference.psilo.prepare(factoryVisuals.group,true);
    maskRoom.warmup(warmup,renderer,camera);
    // v91: apartment shaders (room, torch, portal previews) compile now, not on the first visit.
    {const houseEye=camera.clone();houseEye.position.set(0,1.68,0);houseEye.rotation.set(0,0,0,'YXZ');houseEye.updateMatrixWorld(true);nightHouse.warmup(warmup,houseEye,flashlight.light,root=>interference.psilo.prepare(root,true));}
@@ -115,7 +122,7 @@ function finishLoading(){
  },0);
 }
 function graphicsFailed(error){console.error('World preparation failed',error);$('loadStatus').textContent='World preparation failed. Reload to retry.';}
-function finishGraphics(){clock.getDelta();ready=true;refreshSunShadow();$('start').disabled=false;$('newGame').disabled=false;$('flyStart').disabled=false;$('flySpectateStart').disabled=false;$('animalSpectateStart').disabled=false;$('inaSpectateStart').disabled=false;$('debugNight').disabled=journey.night;$('debugHouseRoof').disabled=false;$('debugField').disabled=false;$('debugFaceTree').disabled=!faceTree.spot;$('debugStairs').disabled=false;$('debugPaeikeselinn').disabled=false;$('debugMaskRoom').disabled=false;$('start').textContent='Play';$('loadStatus').textContent=assetErrors.length?'Some textures failed to load. Reload to retry.':`${taxa.length} species · ready to explore`;}
+function finishGraphics(){clock.getDelta();ready=true;refreshSunShadow();$('start').disabled=false;$('newGame').disabled=false;$('flyStart').disabled=false;$('flySpectateStart').disabled=false;$('animalSpectateStart').disabled=false;$('inaSpectateStart').disabled=false;$('debugNight').disabled=journey.night;$('debugHouseRoof').disabled=false;$('debugField').disabled=false;$('debugFaceTree').disabled=!faceTree.spot;$('debugStairs').disabled=false;$('debugPaeikeselinn').disabled=false;$('debugMaskRoom').disabled=false;for(const id of ['debugCellar','debugCellarStair'])if($(id))$(id).disabled=false;$('debugBliss').disabled=false;$('start').textContent='Play';$('loadStatus').textContent=assetErrors.length?'Some textures failed to load. Reload to retry.':`${taxa.length} species · ready to explore`;}
 manager.onStart=()=>{assetsLoaded=false;};
 manager.onLoad=()=>{assetsLoaded=true;finishLoading();};
 const loader=new THREE.TextureLoader(manager),textureCache=new Map();
@@ -128,6 +135,10 @@ textures.apartmentPainting=texture('night-house/framed-church-landscape.png',tru
 textures.rowanFruit=texture('rowan/sorbus-aucuparia-fruit.jpg',true);
 textures.barks=window.NovaBark.createMaterials(THREE,manager,Math.min(8,renderer.capabilities.getMaxAnisotropy()),renderer.capabilities.isWebGL2||renderer.extensions.has('EXT_shader_texture_lod'));
 const smokingTextures=Object.fromEntries(['pipe_bowl','pipe_shank','pipe_stem','pipe_char','match_paper','match_label','tin_edge','tin_lid'].map(k=>[k,texture('smoking/'+k+'.jpg',true)]));
+// v108: the Bliss Attractor room in the factory backrooms (bliss-room.js): photos load with the
+// world, the room is built in finishLoading; 'bliss' save part keeps which rooms are Bliss rooms.
+const blissRoom=window.NovaBlissRoom.init(THREE,{texture,textures,travel:factoryTravel});
+registerSavePart('bliss',{save:()=>blissRoom.save(),load:data=>blissRoom.load(data),reset:()=>blissRoom.reset()});
 
 const biosphere=window.NovaBiosphere.create({THREE,world:scene,texture,terrain:T});
 // v105: the Mundmann, met at most once per game in the biosphere backrooms.
@@ -141,6 +152,9 @@ const biosphereFigure=window.NovaBiosphereFigure.create(THREE,{biosphere,onCatch
 const outsideWalkHeight=L.walkHeight;L.walkHeight=(x,z)=>biosphere.walkHeight(x,z,outsideWalkHeight(x,z));
 
 const floraModels=F.createModels(THREE,id=>texture('flora/'+id+'.webp',true),textures,windTime),population=F.createPopulation();
+// v108: the factory look (keller-look.js) draws the plants of the factory pad itself; they are
+// left out of the game's flora drawing and targets (trees keep their trunk collision).
+{const nearby=population.nearby;population.nearby=(x,z,r)=>nearby(x,z,r).filter(p=>!C.drawsFlora(p));}
 for(const material of floraModels.materials)window.NovaInterference.applyBreathing(material,windTime);
 for(const material of textures.barks.values())window.NovaInterference.applyNightFog(material,nightFogEnabled);
 // v96: the face tree (Gesichtsbaum). It stands alone a few metres off the forest path and looks
@@ -214,7 +228,7 @@ function block(x,y,z,w,h,d,mat=mats.concrete,yaw=0,cell=0,solid=true){let g=new 
 // Solid geometry and movement share the same final building pieces.
 const equipmentMaterial=new THREE.MeshLambertMaterial({vertexColors:true});
 for(const p of L.pieces){
- if(p.vestibule)continue;
+ if(p.vestibule||p.factory)continue; // v108: the factory draws its own photo-concrete pieces (factory.js createVisuals)
  const g=p.wood?new THREE.BoxGeometry(p.sx,p.sy,p.sz):p.factory?C.pieceGeometry(THREE,p):p.geo==='cyl'||p.geo==='beam'?new THREE.CylinderGeometry(p.sx*.5,p.sx*.5,p.sy,p.geo==='beam'?5:12):new THREE.BoxGeometry(p.sx,p.sy,p.sz);
  if(!p.wood&&!p.surface&&!p.factory)atlas(g,p.cell);
  if(p.rz)g.rotateZ(p.rz);
@@ -227,7 +241,10 @@ const doorX=-86,doorZ=T.shore(-86)+18,doorY=T.height(doorX,doorZ);block(doorX-1.
 const barrelX=-286,barrelZ=342,barrelY=T.height(barrelX,barrelZ),barrel=new THREE.CylinderGeometry(.46,.46,1.25,12);barrel.translate(barrelX,barrelY+.63,barrelZ);addGeometry(barrel,mats.rust);colliders.push({kind:'circle',x:barrelX,z:barrelZ,r:.76});
 for(const p of population.logs){const g=atlas(new THREE.CylinderGeometry(p.r*.8,p.r,p.len,7),0,4,1);g.rotateX(Math.PI/2);g.rotateY(p.yaw);g.translate(p.x,p.y,p.z);addGeometry(g,mats.bark);}
 for(const [mat,list]of pools){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv','color']){const size=name==='uv'?2:3,len=list.reduce((n,a)=>n+a.attributes[name].array.length,0),data=new Float32Array(len);let n=0;for(const a of list){data.set(a.attributes[name].array,n);n+=a.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,size));}g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mat);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);list.forEach(g=>g.dispose());}pools.clear();
-const factoryVisuals=C.createVisuals(THREE,scene,textures,floraModels.models,factoryTravel);
+const factoryVisuals=C.createVisuals(THREE,scene,textures,floraModels.models,factoryTravel,{texture,windTime});
+// v108: the cellar under the factory (keller-world.js): stair in the rack room, hall, Soviet terminal.
+const cellar=window.NovaKeller.create({THREE,renderer,world:scene,look:factoryVisuals.look,factory:C,canvas,volume:()=>soundEnabled?Number($('worldVolume')?.value??100)/100:0});
+registerSavePart('cellar',{save:()=>cellar.save(player),load(data){if(cellar.load(data,player)){walkCameraY=player.walkY+1.68;clearMovement();}},reset:()=>cellar.reset(player),location:()=>cellar.location()});
 const interference=window.NovaInterference.create(THREE);
 // Match Optik Labor 2: the smoothed extra dose drives the stronger plant pulse.
 function updatePlantBreathing(){
@@ -364,6 +381,12 @@ $('debugHouseRoof').addEventListener('click',debugHouseRoof);$('debugField').add
 function debugFaceTree(){if(!ready||gameOver||!faceTree.spot)return;placeView('forest');const f=faceTree.spot,x=f.x+Math.sin(f.yaw)*3,z=f.z+Math.cos(f.yaw)*3;
  Object.assign(player,{x,z,walkY:L.walkHeight(x,z),yaw:Math.atan2(x-f.x,z-f.z),pitch:-.02});start();updateCamera();}
 $('debugFaceTree').addEventListener('click',debugFaceTree);$('debugStairs').addEventListener('click',debugStairs);
+// v108: debug jump into a Bliss Attractor room (two rooms behind the factory entrance), in its passage.
+function debugBliss(){if(!ready||gameOver)return null;placeView('ruin');const t=blissRoom.debugRoute();if(!t)return null;
+ factoryTravel.restore({active:true,path:t.path,visits:t.path.length,level:0,upperSeed:0,levelRise:0,lowerPath:[]});
+ Object.assign(player,{x:t.x,z:t.z,walkY:C.floor,yaw:t.yaw,pitch:-.02});mazeEncounter.reset();mazeEncounter.transition({x:player.x,z:player.z},player,false);
+ walkCameraY=player.walkY+1.68;clearMovement();start();updateCamera();return t;}
+$('debugBliss').addEventListener('click',debugBliss);
 upgradeKarin(apartmentEvents.karin);
 const inaTexture=texture('ina/collector-512.png',true);inaTexture.magFilter=inaTexture.minFilter=THREE.NearestFilter;inaTexture.generateMipmaps=false;
 const ina=window.NovaIna.create(THREE,scene,inaTexture,{blocked,ground:T.height,habitat:(x,z)=>{const e=T.env(x,z);return e.d>105&&e.wet<.56&&!T.inRuin(x,z,8)&&!C.contains(x,z)&&!N.reserved(x,z,4)&&!L.towerClearance(x,z,8);}});
@@ -538,9 +561,9 @@ $('endingRestart').addEventListener('click',()=>restartGame());
 $('endingMenu').addEventListener('click',()=>restartGame(true));
 $('endingAudioRetry').addEventListener('click',()=>{audioStart();Sound?.setMode('ending');escapeEnding?.retryAudio();});
 
-function restartGame(toMenu=false){maskRoom.reset();paeikeselinn.reset();missingno.reset();
+function restartGame(toMenu=false){sessionPlay=0;if(!restoringSave){playTime=0;lastAutosave=0;}for(const [name,part]of saveParts)try{part.reset?.();}catch(e){console.warn('reset part',name,e);}maskRoom.reset();paeikeselinn.reset();missingno.reset();
  escapeEnding?.reset();document.body.classList.remove('escape-ending');$('endingActions').hidden=true;$('endingAudioRetry').hidden=true;plantReturn=false;closeEyeRoom();
- Object.assign(journey,{night:false,crossing:false,escaped:false});nightEntities.reset();nightHouse.reset();biosphere.reset(player);biosphereFigure.reset();backroomDoors.reset();forestFigures.clear();paperNotes.reset();dayNotesPlaced=false;houseCameraReturn=null;$('debugNight').textContent='AUF NACHT UMSCHALTEN';$('debugNight').disabled=false;
+ Object.assign(journey,{night:false,crossing:false,escaped:false});nightEntities.reset();nightHouse.reset();biosphere.reset(player);biosphereFigure.reset();backroomDoors.reset();blissRoom.reset();forestFigures.clear();paperNotes.reset();dayNotesPlaced=false;houseCameraReturn=null;$('debugNight').textContent='AUF NACHT UMSCHALTEN';$('debugNight').disabled=false;
  inaDialogue.reset();ina.reset();gameOver=false;ending=false;endingTime=0;psiloNearby=false;mazeEncounter.reset();wildlife.reset();visions.reset();interference.reset();$('gameOver').classList.remove('poison-ending');vermesser.dying=false;found.clear();inventory.reset();apartmentPickups.reset();apartmentEvents.reset();flashlight.reset();updateFlashlightUi();kopffuessler.reset();inventorySelection=null;inventoryNearby=null;inventoryOpen=false;forage.refresh(player.x,player.z,true);$('discovered').textContent=`FIELD NOTES   0 / ${taxa.length}`;
  $('gameOver').hidden=true;document.body.classList.remove('game-over');S.resetRadios();apartmentToys.resetDay(S,apartmentPickups.records);Sound?.resetWorld?.();placeView('bridge');if(toMenu===true)pause();else start();
 }
@@ -580,6 +603,29 @@ function moveBiosphere(dt){
  const distance=biosphere.move(player,dt,{forward,right,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
  if(!biosphere.active){walkCameraY=player.walkY+1.68;flora.refresh(player.x,player.z,0,true);interference.reset();visions.reset();}return distance;
 }
+// v108: the cellar under the factory (keller-world.js). It shares the game's speeds and input;
+// near the opening both worlds are drawn, the side the eye is on being the main scene.
+function moveCellar(dt){
+ if(gameOver||!playing)return 0;
+ const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
+ const distance=cellar.move(player,dt,{forward,right,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
+ if(!cellar.active){walkCameraY=player.walkY+1.68;flora.refresh(player.x,player.z,0,true);findTarget();}return distance;
+}
+function renderCellar(dt,distance){
+ cellar.positionCamera(camera,player,dt,baseFov*(playing&&!spectator?1-inventory.visual.tunnel*.42:1));applyWorldPhase();
+ cellar.update(dt,{player,camera,playing:playing&&!gameOver,day:clamp((ambient.intensity-.016)/(.82-.016),0,1)});
+ vermesserFx.style.opacity=0;hudText('area',cellar.area(player));hudText('flightHeight','');
+ const heading=((player.yaw*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);
+ Sound?.setMissingNo(null);if(playing&&soundEnabled)Sound?.update({night:journey.night,nightHouse:'mask',x:C.stair.x,z:C.stair.z1,y:C.floor+1.68,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:distance>.001,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
+ flashlight.update(scene,camera,false);
+ const world=cellar.mainScene(camera);renderer.setRenderTarget(null);
+ if(!maskRoom.render(renderer,world,camera,dt,playing,spectator))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
+}
+function debugCellar(where='computer'){
+ if(!ready||gameOver)return;if(where==='stair'){placeView('ruin');const t=cellar.TOP;Object.assign(player,{x:t.x,z:t.z+1,walkY:t.walkY,yaw:0,pitch:-.25});walkCameraY=player.walkY+1.68;flora.refresh(player.x,player.z,0,true);updateCamera();start();return;}
+ placeView('ruin');cellar.enterAt(player,where);walkCameraY=player.walkY+1.68;start();
+}
+$('debugCellar')?.addEventListener('click',()=>debugCellar('computer'));$('debugCellarStair')?.addEventListener('click',()=>debugCellar('stair'));
 function renderBiosphere(dt,distance){
  positionCamera(dt);biosphere.update(dt,player,camera,touch);biosphereFigure.update(playing?dt:0,player,playing&&!spectator&&!gameOver);Sound?.figures?.({noise:playing&&!spectator&&!gameOver?biosphereFigure.noise():0});updateSound(dt,distance);findTarget();vermesserFx.style.opacity=0;hudText('area','');hudText('flightHeight','');
  const heading=((player.yaw*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);
@@ -609,7 +655,7 @@ function renderNightHouse(dt,distance){
  // Analogue damage follows actual indoor walking; substance effects remain layered.
  updatePlantBreathing();nightHouse.applyEffects(inventory.visual,windTime);
  nightHouse.renderEntrances(renderer,camera,false);nightHouse.renderPortals(renderer,camera);
- {const busy=nightHouse.levelLoading,el=$('houseLoading');el.hidden=!busy;if(busy)el.textContent='Laden … '+Math.round(nightHouse.levelProgress*100)+' %';}
+ {const busy=nightHouse.levelLoading,el=$('houseLoading');el.hidden=!busy;if(busy){const p=Math.max(0,Math.min(1,nightHouse.levelProgress||0)),k=Math.round(p*20);el.textContent='LADEN '+'█'.repeat(k)+'░'.repeat(20-k)+' '+Math.round(p*100)+' %';}}
 renderer.setRenderTarget(null);if(!maskRoom.render(renderer,nightHouse.scene,camera,dt,playing,spectator)&&!missingno.visual.render(renderer,nightHouse.scene,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,nightHouse.scene,camera,gameOver?0:Math.max(nightHouse.degradation*.42,houseFx),dt,playing&&!spectator&&!gameOver,{...inventory.visual,vhs:nightHouse.degradation,snow:nightHouse.degradation*.20});fieldKit.afterRender(canvas);
 }
 function moveEyeRoom(dt){
@@ -642,7 +688,7 @@ function updateAudioUi(){const a=Sound?.getState();$('sound').textContent='SOUND
 function audioStart(){try{if(!Sound?.init())throw new Error('Audio unavailable');Sound.setMode(playing?'world':observation?'observation':'menu');Sound.setEnabled(true);if(worldBuilt)maskRoom.activateAudio();}catch(e){soundEnabled=false;Sound?.setEnabled(false);}updateAudioUi();}
 function audioStop(){maskRoom.mute();Sound?.setEnabled(false);updateAudioUi();}
 function start(captureMouse=true){if(escapeEnding?.active){escapeEnding.resume();showEndingActions();return;}if(!ready||gameOver)return;document.body.classList.remove('title-screen');plantReturn=false;fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');interference.reset();playing=true;observation=false;inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');$('observation').hidden=true;$('menu').hidden=true;document.body.classList.remove('menu-open');clearMovement();if(captureMouse)capture();Sound?.setMode('world');if(soundEnabled)audioStart();}
-function pause(){maskRoom.mute();if(escapeEnding?.active){escapeEnding.pause();showEndingActions();return;}if(gameOver)return;fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');vermesserFx.style.opacity=0;playing=false;observation=false;clearMovement();Sound?.setMode('menu');$('menu').hidden=false;$('observation').hidden=true;document.body.classList.add('menu-open');$('start').textContent='Resume';window.NovaMenu?.show(null,false);$('start').focus();if(document.pointerLockElement)document.exitPointerLock();}
+function pause(){maskRoom.mute();if(escapeEnding?.active){escapeEnding.pause();showEndingActions();return;}if(gameOver)return;if(playing)autosave();fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');vermesserFx.style.opacity=0;playing=false;observation=false;clearMovement();Sound?.setMode('menu');$('menu').hidden=false;$('observation').hidden=true;document.body.classList.add('menu-open');$('start').textContent='Resume';window.NovaMenu?.show(null,false);$('start').focus();if(document.pointerLockElement)document.exitPointerLock();}
 function updateSpectatorUi(){document.body.classList.toggle('spectator',spectator);document.body.classList.toggle('fly-spectator',flySpectator);document.body.classList.toggle('animal-spectator',animalSpectator>=0);document.body.classList.toggle('ina-spectator',inaSpectator);$('inaSpectateStart').textContent=inaSpectator?'ZURÜCK INS SPIEL · N':'FIGUR BEOBACHTEN · N';$('inaSpectateStart').setAttribute('aria-pressed',String(inaSpectator));if(animalSpectator>=0)$('animalTarget').value=String(animalSpectator);$('spectatorBtn').textContent=spectator&&!flySpectator?'WALK':'SPECTATOR';$('spectatorBtn').setAttribute('aria-pressed',String(spectator&&!flySpectator));$('flySpectatorBtn').textContent=flySpectator?'WALK':'FOLLOW';$('flySpectatorBtn').setAttribute('aria-pressed',String(flySpectator));}
 // New NPCs register one live target provider and appear in the same selector.
 const npcTargets=new Map();let npcTargetPose=null,npcPreview=null;
@@ -711,9 +757,9 @@ function setSpectator(on){if(paeikeselinn.active){if(gameOver||!playing)return;s
  else{if(towerTravel.active&&spectatorReturn){Object.assign(player,spectatorReturn);}else if(spectatorReturn?.labyrinth?.active){factoryTravel.restore(spectatorReturn.labyrinth);Object.assign(player,spectatorReturn);}else if((S.nearHousing(player.x,player.z,5)||N.near(player.x,player.z,6)||blocked(player.x,player.z))&&spectatorReturn){Object.assign(player,safePoint(spectatorReturn));showNotice('Returned to your last safe walking position.');}else player.walkY=L.walkHeight(player.x,player.z);player.flyY=player.walkY+1.68;spectatorReturn=null;}
  resumeNightHouse();clearMovement();nearest=null;updateSpectatorUi();updateCamera();flora.refresh(player.x,player.z,spectator?player.flyY:0,true);
 }
-function placeView(name){if(escapeEnding?.active)return;maskRoom.abandon(player);paeikeselinn.reset();missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:false,enabled:false});biosphere.reset(player);journey.crossing=false;closeEyeRoom();nightHouse.leave(player);houseCameraReturn=null;if(gameOver)throw new Error('Begin a new game first.');towerTravel.reset();if(!Object.hasOwn(views,name))throw new Error('Choose a listed starting point.');inaDialogue.close(false);view=name;interference.reset();visions.reset();spectator=false;flySpectator=false;animalSpectator=-1;inaSpectator=false;npcSpectator=null;clearNpcPreview();spectatorReturn=null;factoryTravel.reset();mazeEncounter.reset();kopffuessler.reset();apartmentEvents.close();Object.assign(player,views[name]);player.walkY=name==='roof'?S.housing.y+9.6:L.walkHeight(player.x,player.z);clearMovement();updateSpectatorUi();for(const b of document.querySelectorAll('[data-view]'))b.classList.toggle('active',b.dataset.view===name);updateCamera();flora.refresh(player.x,player.z,0,true);relocateVermesser();}
+function placeView(name){if(escapeEnding?.active)return;cellar.abandon(player);maskRoom.abandon(player);paeikeselinn.reset();missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:false,enabled:false});biosphere.reset(player);journey.crossing=false;closeEyeRoom();nightHouse.leave(player);houseCameraReturn=null;if(gameOver)throw new Error('Begin a new game first.');towerTravel.reset();if(!Object.hasOwn(views,name))throw new Error('Choose a listed starting point.');inaDialogue.close(false);view=name;interference.reset();visions.reset();spectator=false;flySpectator=false;animalSpectator=-1;inaSpectator=false;npcSpectator=null;clearNpcPreview();spectatorReturn=null;factoryTravel.reset();mazeEncounter.reset();kopffuessler.reset();apartmentEvents.close();Object.assign(player,views[name]);player.walkY=name==='roof'?S.housing.y+9.6:L.walkHeight(player.x,player.z);clearMovement();updateSpectatorUi();for(const b of document.querySelectorAll('[data-view]'))b.classList.toggle('active',b.dataset.view===name);updateCamera();flora.refresh(player.x,player.z,0,true);relocateVermesser();}
 function inspect(){
- if(!playing||spectator)return;if(maskRoom.on){toggleMask();return;}findTarget();if(!nearest)return;if(nearest.kind==='paperNote'){paperNotes.open(nearest);return;}if(nearest.kind==='gasmask'){maskRoom.take();findTarget();return;}if(nearest.kind==='maskDoor'){if(maskRoom.inside)leaveMaskRoom();else enterMaskRoom();return;}if(nearest.kind==='radioLadder'){towerTravel.use(player,camera.position,look);clearMovement();$('towerHint').hidden=true;return;}if(nearest.kind==='apartmentPickup'){collectNearby(nearest);return;}if(nearest.kind==='flashlight'){takeFlashlight();return;}if(nearest.kind==='karin'&&nearest.house){nightHouse.interactEncounter(nearest);return;}if(['vodka','binocular','karin'].includes(nearest.kind)){const outcome=apartmentEvents.interact(nearest,showNotice);if(outcome==='dialogue')karinSpeaks(false);if(outcome==='spawn')kopffuessler.spawn('world',player.x,player.z,L.walkHeight,(x,z)=>blocked(x,z),30,true,scene);return;}if(nearest.id===M.datura.id){showPlant(M.datura.guide);return;}if(nearest.kind==='document'){documentReader.open(nearest);return;}if(nearest.kind==='megaphoneButton'){S.toggleMegaphone();Sound?.init();updateSound(.11,0);findTarget();return;}if(nearest.kind==='radio'){const station=(nightHouse.active?nightHouse:S).cycleRadio(nearest);Sound?.init();if(station){const channel=(nightHouse.active?nightHouse:S).radioMix(camera.position,camera.rotation.y).channels.find(c=>c.id===station.id);Sound?.startRadio?.(station.id,channel);}equipmentNotice(station?S.radioLabel(nearest)+(nearest.fixedStation?' · E: ausschalten':' · E: weiter'):'Radio aus · E: einschalten');updateSound(.11,0);findTarget();return;}if(nearest.kind==='wall'){inaDialogue.open('wall');return;}if(nearest.kind==='ina'){inaDialogue.open();return;}if(nearest.kind==='mushroom'){showMushroom(nearest.id);return;}
+ if(!playing||spectator)return;if(maskRoom.on){toggleMask();return;}if(factoryTravel.active&&blissRoom.toggleZoom(camera))return;findTarget();if(!nearest)return;if(nearest.kind==='paperNote'){paperNotes.open(nearest);return;}if(nearest.kind==='gasmask'){maskRoom.take();findTarget();return;}if(nearest.kind==='maskDoor'){if(maskRoom.inside)leaveMaskRoom();else enterMaskRoom();return;}if(nearest.kind==='radioLadder'){towerTravel.use(player,camera.position,look);clearMovement();$('towerHint').hidden=true;return;}if(nearest.kind==='apartmentPickup'){collectNearby(nearest);return;}if(nearest.kind==='flashlight'){takeFlashlight();return;}if(nearest.kind==='karin'&&nearest.house){nightHouse.interactEncounter(nearest);return;}if(['vodka','binocular','karin'].includes(nearest.kind)){const outcome=apartmentEvents.interact(nearest,showNotice);if(outcome==='dialogue')karinSpeaks(false);if(outcome==='spawn')kopffuessler.spawn('world',player.x,player.z,L.walkHeight,(x,z)=>blocked(x,z),30,true,scene);return;}if(nearest.id===M.datura.id){showPlant(M.datura.guide);return;}if(nearest.kind==='document'){documentReader.open(nearest);return;}if(nearest.kind==='megaphoneButton'){S.toggleMegaphone();Sound?.init();updateSound(.11,0);findTarget();return;}if(nearest.kind==='radio'){const station=(nightHouse.active?nightHouse:S).cycleRadio(nearest);Sound?.init();if(station){const channel=(nightHouse.active?nightHouse:S).radioMix(camera.position,camera.rotation.y).channels.find(c=>c.id===station.id);Sound?.startRadio?.(station.id,channel);}equipmentNotice(station?S.radioLabel(nearest)+(nearest.fixedStation?' · E: ausschalten':' · E: weiter'):'Radio aus · E: einschalten');updateSound(.11,0);findTarget();return;}if(nearest.kind==='wall'){inaDialogue.open('wall');return;}if(nearest.kind==='ina'){inaDialogue.open();return;}if(nearest.kind==='mushroom'){showMushroom(nearest.id);return;}
  showPlant(F.byId.get(nearest.id));
 }
 function showPlant(t){
@@ -792,7 +838,7 @@ $('quitGame').addEventListener('click',e=>{
  try{audioStop();}catch(e){}if(document.pointerLockElement)document.exitPointerLock();
  try{window.close();}catch(e){}
  // Browsers only let scripts close windows they opened themselves; otherwise show a quiet end screen.
- setTimeout(()=>{if(window.closed)return;let s=quitScreen;if(!s){s=quitScreen=document.createElement('section');s.id='quitScreen';s.setAttribute('role','dialog');s.innerHTML='<p>Unreal Nova 2000 ist beendet.</p><p>Du kannst dieses Fenster bzw. diesen Tab jetzt schließen (Strg + W).</p><button type="button">Zurück zum Menü</button>';document.body.appendChild(s);
+ setTimeout(()=>{if(window.closed)return;let s=quitScreen;if(!s){s=quitScreen=document.createElement('section');s.id='quitScreen';s.setAttribute('role','dialog');s.innerHTML='<p>Das Spiel ist beendet.</p><p>Du kannst dieses Fenster bzw. diesen Tab jetzt schließen (Strg + W).</p><button type="button">Zurück zum Menü</button>';document.body.appendChild(s);
   s.querySelector('button').addEventListener('click',()=>{s.remove();quitScreen=null;soundEnabled=true;audioStart();});}},150);
 });$('flyStart').addEventListener('click',()=>{start();setSpectator(true);});$('flySpectateStart').addEventListener('click',()=>{start();setFlySpectator(true);});$('flySpectatorBtn').addEventListener('click',()=>setFlySpectator(npcSpectator!=='vermesser'));$('menuBtn').addEventListener('click',pause);$('spectatorBtn').addEventListener('click',()=>setSpectator(flySpectator||animalSpectator>=0||inaSpectator||!spectator));$('closeObservation').addEventListener('click',closeObservation);$('backToWorld').addEventListener('click',closeObservation);$('touchExamine').addEventListener('click',inspect);
 for(const b of document.querySelectorAll('[data-view]'))b.addEventListener('click',()=>placeView(b.dataset.view));
@@ -805,13 +851,13 @@ document.addEventListener('nova-audio-state',updateAudioUi);
 $('menu').addEventListener('pointerdown',e=>{if(soundEnabled&&!['sound','start','flyStart','flySpectateStart'].includes(e.target.id))audioStart();});
 $('menu').addEventListener('click',e=>{if(soundEnabled&&!playing&&!observation&&e.target.id!=='sound')audioStart();});
 $('menu').addEventListener('keydown',e=>{if(soundEnabled&&!e.repeat)audioStart();});
-addEventListener('keydown',e=>{if(escapeEnding?.active){if(e.code==='Escape'){e.preventDefault();if(escapeEnding.state.playing)escapeEnding.pause();else escapeEnding.resume();showEndingActions();}return;}if(!playing&&!$('menu').hidden)return;if(!playing&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)&&e.code!=='Escape')return;if(fieldKit.key(e))return;if(documentReader.key(e))return;if(inaDialogue.isOpen){
+addEventListener('keydown',e=>{if(escapeEnding?.active){if(e.code==='Escape'){e.preventDefault();if(escapeEnding.state.playing)escapeEnding.pause();else escapeEnding.resume();showEndingActions();}return;}if(!playing&&!$('menu').hidden)return;if(!playing&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)&&e.code!=='Escape')return;if(fieldKit.key(e))return;if(documentReader.key(e))return;if(playing&&cellar.key(e,player))return;if(inaDialogue.isOpen){
  if(e.code==='Escape'){e.preventDefault();inaDialogue.close();}
  else if(e.code==='KeyE'&&!e.repeat&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();inaDialogue.answer();}
  return;
- }if((playing||inventoryOpen)&&e.code==='KeyF'){e.preventDefault();if(!e.repeat)toggleFlashlight();return;}if((playing||inventoryOpen)&&!e.repeat&&['KeyK','KeyV','KeyJ'].includes(e.code)){e.preventDefault();if(e.code==='KeyK')fieldKit.open('map');else if(e.code==='KeyJ')fieldKit.open('photos');else fieldKit.toggleCamera();return;}if(playing&&fieldKit.cameraOn&&e.code==='Space'){e.preventDefault();if(!e.repeat)fieldKit.shutter();return;}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(apartmentEvents.dialogue){apartmentEvents.close();return;}if(observation)closeObservation();else if(playing||vermesser.dying)pause();return;}if(e.code==='KeyI'&&!e.repeat){if(mushroomOpen)return;if(inventoryOpen)start();else openInventory();return;}if(e.code==='KeyG'&&!e.repeat){if(playing){findTarget();collectNearby();}return;}if(e.code==='KeyP'&&!e.repeat){setSpectator(flySpectator||animalSpectator>=0||inaSpectator||!spectator);return;}if(['Digit0','Numpad0'].includes(e.code)&&!e.repeat&&playing){e.preventDefault();toggleCrosshair();return;}if(e.code==='Space'&&playing&&!spectator){e.preventDefault();if(!e.repeat)requestJump();return;}if(e.code==='Digit1'&&!e.repeat&&playing){if(apartmentEvents.binocular.owned){apartmentEvents.binocular.zoom=!apartmentEvents.binocular.zoom;showNotice(apartmentEvents.binocular.zoom?'Fernglas am Auge.':'Fernglas gesenkt.');}return;}if(e.code==='KeyN'&&!e.repeat){setNpcSpectator(npcSpectator?null:$('npcTarget').value);return;}if(playing&&npcSpectator&&['ArrowLeft','ArrowRight'].includes(e.code)){if(!e.repeat)cycleNpc(e.code==='ArrowLeft'?-1:1);return;}if(e.code==='KeyT'&&!e.repeat){setAnimalSpectator(animalSpectator>=0?-1:clamp(Number($('animalTarget').value)||0,0,wildlife.animals.length-1));return;}if(playing&&animalSpectator>=0&&['ArrowLeft','ArrowRight'].includes(e.code)){if(!e.repeat)cycleAnimal(e.code==='ArrowLeft'?-1:1);return;}if(e.code==='KeyM'&&!e.repeat){e.preventDefault();toggleMask();return;}if(e.code==='KeyE'&&!e.repeat){inspect();return;}if(playing)keys.add(e.code);});
+ }if((playing||inventoryOpen)&&e.code==='KeyF'){e.preventDefault();if(!e.repeat)toggleFlashlight();return;}if((playing||inventoryOpen)&&!e.repeat&&['KeyK','KeyV','KeyJ'].includes(e.code)){e.preventDefault();if(e.code==='KeyK')fieldKit.open('map');else if(e.code==='KeyJ')fieldKit.open('photos');else fieldKit.toggleCamera();return;}if(playing&&fieldKit.cameraOn&&e.code==='Space'){e.preventDefault();if(!e.repeat)fieldKit.shutter();return;}if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(blissRoom.zoomed){blissRoom.zoom(false);return;}if(apartmentEvents.dialogue){apartmentEvents.close();return;}if(observation)closeObservation();else if(playing||vermesser.dying)pause();return;}if(e.code==='KeyI'&&!e.repeat){if(mushroomOpen)return;if(inventoryOpen)start();else openInventory();return;}if(e.code==='KeyG'&&!e.repeat){if(playing){findTarget();collectNearby();}return;}if(e.code==='KeyP'&&!e.repeat){setSpectator(flySpectator||animalSpectator>=0||inaSpectator||!spectator);return;}if(['Digit0','Numpad0'].includes(e.code)&&!e.repeat&&playing){e.preventDefault();toggleCrosshair();return;}if(e.code==='Space'&&playing&&!spectator){e.preventDefault();if(!e.repeat)requestJump();return;}if(e.code==='Digit1'&&!e.repeat&&playing){if(apartmentEvents.binocular.owned){apartmentEvents.binocular.zoom=!apartmentEvents.binocular.zoom;showNotice(apartmentEvents.binocular.zoom?'Fernglas am Auge.':'Fernglas gesenkt.');}return;}if(e.code==='KeyN'&&!e.repeat){setNpcSpectator(npcSpectator?null:$('npcTarget').value);return;}if(playing&&npcSpectator&&['ArrowLeft','ArrowRight'].includes(e.code)){if(!e.repeat)cycleNpc(e.code==='ArrowLeft'?-1:1);return;}if(e.code==='KeyT'&&!e.repeat){setAnimalSpectator(animalSpectator>=0?-1:clamp(Number($('animalTarget').value)||0,0,wildlife.animals.length-1));return;}if(playing&&animalSpectator>=0&&['ArrowLeft','ArrowRight'].includes(e.code)){if(!e.repeat)cycleAnimal(e.code==='ArrowLeft'?-1:1);return;}if(e.code==='KeyM'&&!e.repeat){e.preventDefault();toggleMask();return;}if(e.code==='KeyE'&&!e.repeat){inspect();return;}if(playing)keys.add(e.code);});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',clearMovement);document.addEventListener('visibilitychange',()=>{Sound?.setHidden(document.hidden);if(document.hidden&&escapeEnding?.active){escapeEnding.pause();showEndingActions();return;}if(document.hidden&&(playing||observation||vermesser.dying))pause();});
-let hadPointerLock=false;document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===canvas;lookControls.reset();if(!locked&&hadPointerLock&&playing&&!touch)pause();hadPointerLock=locked;});
+let hadPointerLock=false;document.addEventListener('pointerlockchange',()=>{const locked=document.pointerLockElement===canvas;lookControls.reset();if(!locked&&hadPointerLock&&playing&&!touch&&!cellar.seated)pause();hadPointerLock=locked;});
 canvas.addEventListener('pointerdown',e=>{if(!playing)return;if(touch&&e.clientX<innerWidth*.38)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);if(!touch&&!document.pointerLockElement)capture();});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 addEventListener('pointermove',e=>{if(!playing||flySpectator||animalSpectator>=0||inaSpectator)return;let dx=0,dy=0;if(document.pointerLockElement===canvas){dx=e.movementX;dy=e.movementY;}else if(drag&&drag.id===e.pointerId){dx=e.clientX-drag.x;dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;}else return;$('towerHint').hidden=true;lookControls.add(dx,dy,e.pointerType==='touch');});
 const joystick=$('joystick');let joyId=null;
@@ -819,7 +865,7 @@ function updateJoy(e){const r=joystick.getBoundingClientRect();joy.x=clamp((e.cl
 joystick.addEventListener('pointerdown',e=>{joyId=e.pointerId;joystick.setPointerCapture(e.pointerId);updateJoy(e);});joystick.addEventListener('pointermove',e=>{if(e.pointerId===joyId)updateJoy(e);});
 function stopJoy(){joyId=null;joy.x=joy.y=0;$('stick').style.transform='';}joystick.addEventListener('pointerup',stopJoy);joystick.addEventListener('pointercancel',stopJoy);
 for(const [id,value]of [['flyUp',1],['flyDown',-1]]){const b=$(id);b.addEventListener('pointerdown',e=>{joy.rise=value;b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',()=>joy.rise=0);b.addEventListener('pointercancel',()=>joy.rise=0);}
-function move(dt){if(maskRoom.inside)return maskRoom.move(dt,player,maskInput());if(paeikeselinn.active)return movePaeikeselinn(dt);if(missingno.frozen&&!spectator)return 0;if(biosphere.active)return moveBiosphere(dt);if(nightHouse.active)return moveNightHouse(dt);if(eyeRooms?.active)return moveEyeRoom(dt);if(flySpectator||animalSpectator>=0||inaSpectator||gameOver)return 0;let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
+function move(dt){if(maskRoom.inside)return maskRoom.move(dt,player,maskInput());if(paeikeselinn.active)return movePaeikeselinn(dt);if(missingno.frozen&&!spectator)return 0;if(biosphere.active)return moveBiosphere(dt);if(nightHouse.active)return moveNightHouse(dt);if(eyeRooms?.active)return moveEyeRoom(dt);if(cellar.active)return moveCellar(dt);if(flySpectator||animalSpectator>=0||inaSpectator||gameOver)return 0;let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
  const run=keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),beforeX=player.x,beforeZ=player.z;
  if(spectator){const rise=(keys.has('Space')?1:0)-(keys.has('ControlLeft')||keys.has('ControlRight')||keys.has('KeyC')?1:0)+joy.rise,n=Math.max(1,Math.hypot(forward,right,rise)),speed=run?24:9,cp=Math.cos(player.pitch),sp=Math.sin(player.pitch),a=1-Math.exp(-dt*8);
   const vx=(-Math.sin(player.yaw)*cp*forward+Math.cos(player.yaw)*right)*speed/n,vy=(sp*forward+rise)*speed/n,vz=(-Math.cos(player.yaw)*cp*forward-Math.sin(player.yaw)*right)*speed/n;
@@ -834,6 +880,7 @@ if(factoryTravel.active){const limited=missingno.limit({x:beforeX,z:beforeZ},pla
 const distance=Math.hypot(player.x-beforeX,player.z-beforeZ);player.bob+=distance*2.1;
  if(!factoryTravel.active&&paeikeselinn.crossed({x:beforeX,z:beforeZ},player)){enterPaeikeselinn();return distance;}
  if(!factoryTravel.active&&biosphere.enterFromWorld(player)){walkCameraY=player.walkY+1.68;interference.reset();visions.reset();nearest=gatherTarget=null;return distance;}
+ if(!factoryTravel.active&&!spectator&&cellar.enterFromWorld(player)){visions.reset();nearest=gatherTarget=null;$('documentHint').hidden=true;return distance;}
  if(!factoryTravel.active&&nightHouse.enterFromWorld(player,{x:beforeX,z:beforeZ},journey.night)){walkCameraY=player.walkY+1.68;interference.reset();visions.reset();nearest=gatherTarget=null;return distance;}
  if(missingno.frozen)return distance;
  const beforePortal={x:player.x,z:player.z},wasInMaze=factoryTravel.active,eyeReturn={travel:factoryTravel.snapshot(),player:{...player,x:beforeX,z:beforeZ}};
@@ -964,7 +1011,7 @@ const fieldKit=window.NovaFieldKit.create({
  onClose(){start();}
 });
 const roomLoading=$('roomLoading');
-function animate(){requestAnimationFrame(animate);if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
+function animate(){requestAnimationFrame(animate);if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;if(playing&&!gameOver&&!document.hidden){playTime+=dt;sessionPlay+=dt;}NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing&&!blissRoom.zoomed?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}if(cellar.active){renderCellar(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
  const focusAnimal=inaSpectator?npcPose():wildlife.animals[animalSpectator],focusX=focusAnimal?focusAnimal.x:flySpectator||ending?vermesser.x:player.x,focusZ=focusAnimal?focusAnimal.z:flySpectator||ending?vermesser.z:player.z;
  if(frame++%6===0){if(!factoryTravel.active||ending)flora.refresh(focusX,focusZ,spectator||ending||towerTravel.active?camera.position.y:0);if(!factoryTravel.active)forage.refresh(focusX,focusZ);findTarget();hudText('area',factoryTravel.active?(factoryTravel.level<0?'UNTERGESCHOSS':factoryTravel.level>0?'KINDERETAGE':'UNREGISTERED FACTORY WING'):N.near(focusX,focusZ,15)?'OVERGROWN LIGHTHOUSE':C.contains(focusX,focusZ)?'COMPUTER FACTORY':Math.hypot(focusX-L.tower.x,focusZ-L.tower.z)<24?'OLD RADIO TOWER':T.area(focusX,focusZ));const heading=(((flySpectator?vermesser.yaw:player.yaw)*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);hudText('flightHeight',inaSpectator?(npcTargets.get(npcSpectator)?.name||'NPC')+' · KAMERA':flySpectator?'FLY CAM · AUTO FOLLOW':spectator?Math.round(camera.position.y)+' m · FLIGHT':'');}
  biosphere.update(dt,player,camera,touch);coastalVisuals.update(focusX,focusZ);settlementVisuals.update(focusX,focusZ,performanceSettings.distance);apartmentToys.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;apartmentPickups.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;loreWorld.update();forestMotes.update(dt,camera,renderer,!journey.night&&!factoryTravel.active&&!ending);
@@ -977,6 +1024,78 @@ function animate(){requestAnimationFrame(animate);if(quitScreenShown())return;ro
  if(!maskRoom.render(renderer,activeWorld,camera,dt,playing,spectator)&&!missingno.visual.render(renderer,activeWorld,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,activeWorld,camera,fx,dt,playing&&!spectator,{...inventory.visual,snow:maze?labState.snow:0});
  fieldKit.afterRender(canvas);
 }
+// v108: save games. Nine slots (0 = AUTO) in this browser's localStorage. A save keeps the place,
+// day or night, the play time, the field notes, the field bag (forage, effects, harvested spots),
+// the torch, the gas mask, the binocular, the vodka, the apartment finds and every registered
+// part (saveParts). Places inside a sub-world are saved at its door in the forest: the factory
+// backrooms at the passage in the computer room, the apartment backrooms in front of the block
+// (night), the biosphere at its entrance, Päikeselinn at its gate. Collected documents and photos
+// were already kept in the browser across games and stay that way.
+const SAVE_KEY='nova.saves.v1',SAVE_VERSION=1;
+function saveStore(){try{const s=JSON.parse(loreStorage?.getItem(SAVE_KEY)||'null');if(s&&s.slots)return s;}catch{}return{version:SAVE_VERSION,slots:{}};}
+function placeLabel(x,z){return N.near(x,z,15)?'LEUCHTTURM':S.nearHousing(x,z,12)?'WOHNBLOCK':T.inSettlement(x,z,10)?'SÄGEWERK':C.contains(x,z)?'COMPUTERFABRIK':T.inRuin(x,z)?'SCHWEINEMAST':Math.hypot(x-L.tower.x,z-L.tower.z)<25?'FUNKSTATION':Math.hypot(x-T.biosphereSite.x,z-T.biosphereSite.z)<45?'BIOSPHÄRE':L.onBridge(x,z)?'BRÜCKE':'KÜSTENWALD';}
+function saveLocation(){
+ for(const part of saveParts.values()){const l=part.location?.();if(l)return l;}
+ const at=(v,label,extra={})=>({x:v.x,z:v.z,walkY:Number.isFinite(v.walkY)?v.walkY:L.walkHeight(v.x,v.z),yaw:v.yaw||0,pitch:v.pitch||0,label:label||placeLabel(v.x,v.z),...extra});
+ const P=C.passage,factoryDoor=()=>at({x:P.doorX-3.2,z:P.z,yaw:-Math.PI/2,pitch:0},'COMPUTERFABRIK · BACKROOMS');
+ if(factoryTravel.active||(eyeRooms?.active&&!eyeRoomHouse)||spectatorReturn?.labyrinth?.active)return factoryDoor();
+ if(nightHouse.active||eyeRoomHouse){const r=nightHouse.worldReturn;return at(r&&Number.isFinite(r.x)?r:views.housing,'WOHNBLOCK · NACHT',{night:true});}
+ if(maskRoom.inside)return at({x:maskRoom.entry.x-1.1,z:maskRoom.entry.z,walkY:maskRoom.entry.y,yaw:-Math.PI/2},'WOHNBLOCK · MASKENRAUM');
+ if(biosphere.active)return at(views.biosphere,'BIOSPHÄRE');
+ if(paeikeselinn.active)return at(views.paeikeselinnField,'PÄIKESELINN · MESSFELD');
+ if(towerTravel.active)return at(views.tower,'FUNKSTATION');
+ if(spectator&&spectatorReturn)return at(spectatorReturn);
+ return at(player);
+}
+function saveBlocked(){
+ if(!ready)return 'Die Welt wird noch geladen.';
+ if(gameOver)return 'Nach dem Ende des Spiels kann nicht gespeichert werden.';
+ if(ending||escapeEnding?.active)return 'Im Abspann kann nicht gespeichert werden.';
+ return null;
+}
+function snapshotGame(){
+ const loc=saveLocation(),parts={};
+ for(const [name,part]of saveParts){try{const d=part.save?.();if(d!==undefined)parts[name]=d;}catch(e){console.warn('save part',name,e);}}
+ return{version:SAVE_VERSION,ts:Date.now(),secs:Math.round(playTime),ort:loc.label,notes:found.size,total:taxa.length,
+  night:!!(journey.night||loc.night),location:{x:loc.x,z:loc.z,walkY:loc.walkY,yaw:loc.yaw,pitch:loc.pitch},found:[...found],inventory:inventory.snapshot(),
+  flashlight:{owned:flashlight.state.owned,on:flashlight.state.on},mask:{owned:maskRoom.owned},apartment:{shots:apartmentEvents.bottle.shots,binocular:apartmentEvents.binocular.owned},
+  pickups:Object.fromEntries(apartmentPickups.items),parts};
+}
+function writeSave(slot){
+ slot=Math.floor(slot);if(!(slot>=0&&slot<=8))throw new Error('Platz 0–8');const why=saveBlocked();if(why)throw new Error(why);
+ const store=saveStore(),data=snapshotGame();store.slots[slot]=data;
+ try{loreStorage.setItem(SAVE_KEY,JSON.stringify(store));}catch(e){throw new Error('Der Browserspeicher ist voll oder gesperrt.');}
+ if(slot===0)lastAutosave=playTime;return{slot,ort:data.ort,ts:data.ts};
+}
+function autosave(){if(restoringSave||sessionPlay<8||saveBlocked())return false;try{writeSave(0);return true;}catch(e){console.warn('Autosave',e);return false;}}
+function loadSave(slot){
+ const data=saveStore().slots[slot];if(!data||!ready)return false;
+ restoringSave=true;
+ try{
+  if(escapeEnding?.active)escapeEnding.reset();
+  restartGame(true);
+  const loc=data.location||views.bridge;
+  if(data.night)beginNight();
+  for(const id of data.found||[])if(taxa.some(t=>t.id===id))found.add(id);
+  $('discovered').textContent=`FIELD NOTES   ${found.size} / ${taxa.length}`;
+  inventory.restore(data.inventory);
+  flashlight.restore(data.flashlight);updateFlashlightUi();
+  if(data.mask?.owned)maskRoom.restoreOwnership({owned:true,inBag:true});
+  apartmentEvents.restore(data.apartment);apartmentPickups.restore(data.pickups);
+  Object.assign(player,{x:loc.x,z:loc.z,walkY:Number.isFinite(loc.walkY)?loc.walkY:L.walkHeight(loc.x,loc.z),yaw:loc.yaw||0,pitch:loc.pitch||0,vx:0,vy:0,vz:0});
+  if(!factoryTravel.active&&blocked(player.x,player.z,player.walkY)&&!S.nearHousing(player.x,player.z,2)&&!N.near(player.x,player.z,3))Object.assign(player,safePoint(player));
+  player.flyY=player.walkY+1.68;walkCameraY=player.walkY+1.68;clearMovement();
+  flora.refresh(player.x,player.z,0,true);forage.refresh(player.x,player.z,true);relocateVermesser();updateCamera();
+  for(const [name,d]of Object.entries(data.parts||{})){const part=saveParts.get(name);if(!part?.load)continue;try{part.load(d);}catch(e){console.warn('load part',name,e);}}
+  playTime=data.secs||0;lastAutosave=playTime;sessionPlay=0;
+ }finally{restoringSave=false;}
+ start();findTarget();showNotice('Geladen · '+(data.ort||'')+' · '+[playTime/3600|0,(playTime/60|0)%60].map(n=>String(n).padStart(2,'0')).join(':')+' h');
+ return true;
+}
+function saveList(){const out={};for(const [k,v]of Object.entries(saveStore().slots))if(v)out[k]={ort:v.ort,notes:v.notes,total:v.total,secs:v.secs,ts:v.ts};return out;}
+function removeSave(slot){const store=saveStore();delete store.slots[slot];try{loreStorage.setItem(SAVE_KEY,JSON.stringify(store));}catch{}}
+// Autosave every five minutes of play (and whenever the menu opens, see pause()).
+setInterval(()=>{if(playing&&!spectator&&playTime-lastAutosave>=300)autosave();},5000);
 for(const root of [scene,visions.group])root.traverse(o=>{if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])window.NovaInterference.applyNightFog(m,nightFogEnabled);});
 // v89: zero-length or NaN normals (sliver triangles in merged landmark meshes, e.g. the
 // lighthouse) give NaN lighting that shows as black specks even in full fog. Repair once.
@@ -994,12 +1113,23 @@ const api={viewIna:(side=-1)=>{if(!ready||gameOver)return null;placeView('forest
  teleport:(x,z,yaw=player.yaw,pitch=0,y=null)=>{if(!ready||gameOver)throw new Error('The world is not ready.');if(![x,z,yaw,pitch].every(Number.isFinite))throw new Error('x, z, yaw and pitch must be numbers');player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.walkY=Number.isFinite(y)?y:L.walkHeight(x,z);player.flyY=player.walkY+1.68;walkCameraY=player.walkY+1.68;clearMovement();updateCamera();return api.getState();},
  restart:()=>{restartGame();return api.getState();},startAt:name=>{if(!Object.hasOwn(views,name))throw new Error('Choose a starting point from the menu.');if(!ready)throw new Error('The world is still loading.');placeView(name);start(false);return api.getState();},pause:()=>{pause();return api.getState();},setSpectator:on=>{if(typeof on!=='boolean')throw new Error('enabled must be a boolean');setSpectator(on);return api.getState();},setFlySpectator:on=>{if(typeof on!=='boolean')throw new Error('enabled must be a boolean');setFlySpectator(on);return api.getState();},inspect:()=>{findTarget();if(!nearest||!playing||spectator)throw new Error('Look at a nearby plant while walking.');const id=nearest.id;inspect();return{species:id,observed:[...found]};},openInventory:()=>{openInventory();return api.getState();},collect:()=>{findTarget();return collectNearby();},getFlora:()=>({counts:{...population.counts},anchors:{...population.anchors}})};
 window.nova=api;
+// v108: save games (used by the terminal menu, menu-terminal.js).
+api.save={list:saveList,write:writeSave,read:loadSave,remove:removeSave,blocked:saveBlocked,snapshot:snapshotGame,autosave,get playTime(){return playTime;},parts:()=>[...saveParts.keys()]};
 // v105: handles for checking the new figures from the console.
 api.notes=paperNotes;
+// v108: Bliss Attractor room. force(): in the maze a neighbour room becomes one now, elsewhere the debug jump.
+api.bliss={state:()=>blissRoom.state(),force:()=>factoryTravel.active?blissRoom.force():debugBliss(),enter:()=>debugBliss(),zoom:on=>blissRoom.zoom(on),reset:()=>blissRoom.reset(),save:()=>blissRoom.save(),load:data=>blissRoom.load(data)};
 api.forestProbe=()=>({night:journey.night,ending,escape:!!escapeEnding?.active,maze:factoryTravel.active,spot:forestFigureSpot(60,140),player:{x:player.x,z:player.z},count:forestFigures.list.length,calls:forestCalls});
 api.figures={house:houseEncounters,biosphere:biosphereFigure,biosphereRooms:biosphere,nightHouse,forest:forestFigures};
 // v106: the salvia mask room (nova.maskRoom.controller.toBau() jumps to the WOHNBLOCK episode).
 api.maskRoom=maskRoom;
+// v108: the cellar under the factory. nova.cellar.enter('computer'|'hall'|'foot'|'stair'),
+// nova.cellar.top() (factory floor by the stair), .sit() / .stand(), .submit(), .finish(), .state.
+api.cellar={get state(){return cellar.state;},places:Object.keys(cellar.PLACES),module:cellar,
+ enter:(where='computer')=>{debugCellar(where);return cellar.state;},top:()=>{debugCellar('stair');return api.getState().location;},
+ sit:()=>{if(!cellar.active||!cellar.nearComputer)debugCellar('computer');return cellar.sit(player);},stand:()=>cellar.stand(player,false),
+ submit:()=>cellar.submit(),finish:()=>cellar.finishText(),leave:()=>{if(cellar.active)placeView('ruin');return cellar.state;},
+ view:(yaw=player.yaw,pitch=player.pitch)=>{player.yaw=yaw;player.pitch=pitch;return cellar.state;}};
 // v106: the rare doors (force one into the current room: nova.doors.force()).
 api.doors={state:()=>backroomDoors.state,context:()=>{const c=doorContext();return c&&{key:c.key,context:c.context,eligible:c.eligible!==false};},force(destination=null){const c=doorContext();if(!c||c.eligible===false)return null;return backroomDoors.force(c.key,c.context,c.place,destination)?.spot||null;},travel:d=>doorTravel(d)};
 function registerTools(){const context=document.modelContext;if(!context?.registerTool)return;const lifecycle=new AbortController();const defs=[

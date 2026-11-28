@@ -50,7 +50,9 @@ function create(THREE,scene,S,textures,occluders){
   }return best;
  }
  function collect(record){const r=records.find(r=>r.uid===record?.uid);if(!r||r.collected)return false;r.collected=true;r.mesh.visible=false;items.set(r.id,(items.get(r.id)||0)+1);return true;}
- reset();return{root,items,records,target,collect,reset,definitions,get state(){return{rooms:[...selected],items:Object.fromEntries(items),remaining:records.filter(r=>!r.collected).length};}};
+ // v108: a loaded game: the picked-up items, and as many of this game's copies taken away.
+ function restore(saved){items.clear();for(const [id,n]of Object.entries(saved||{})){const k=Math.max(0,n|0);if(!k)continue;items.set(id,k);let left=k;for(const r of records)if(left>0&&r.id===id&&!r.collected){r.collected=true;r.mesh.visible=false;left--;}}}
+ reset();return{root,items,records,target,collect,reset,restore,definitions,get state(){return{rooms:[...selected],items:Object.fromEntries(items),remaining:records.filter(r=>!r.collected).length};}};
 }
 window.NovaApartmentPickups={create,definitions};
 })();

@@ -5,7 +5,8 @@
 const $=id=>document.getElementById(id),sound=window.CoastalSound,menu=$('menu');
 // v103: the title picture for the title menu and the house loading screen (game.css).
 // The offline file carries it as embedded data; the dev server loads the file.
-{const title='assets/title-background.jpg',src=window.NOVA_ASSET_DATA?.[title]||title;document.documentElement?.style?.setProperty('--nova-title-image','url("'+src+'")');}
+// v108: the foggy-field photo of the new terminal menu (GUI-Entwurf), also on the house loading screen.
+{const title='assets/menu-background.webp',src=window.NOVA_ASSET_DATA?.[title]||title;document.documentElement?.style?.setProperty('--nova-title-image','url("'+src+'")');}
 let enabled=true;
 const pages={controls:$('controlsMenu'),debug:$('debugMenu')};let menuPage=null;
 function showMenuPage(name,focus=true){

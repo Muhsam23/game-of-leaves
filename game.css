@@ -162,3 +162,149 @@ body.title-screen #menu #loadStatus{color:#eeeee2;text-shadow:0 1px 3px #000,0 0
 #inaQuestion::placeholder{color:#b7bfae}
 #inaQuestion:focus-visible{outline:none}
 
+
+/* v108: menu as a quiet system terminal (GUI-Entwurf). Black, phosphor green, mono; Debug amber.
+   The old menu panel stays in the page (hidden) because the terminal drives its controls. */
+body.nova-terminal #menu{display:block;padding:0;background:none!important;pointer-events:auto;overflow:hidden}
+body.nova-terminal #menu[hidden]{display:none}
+body.nova-terminal #menu .menu-panel{position:fixed;left:-10000px;top:0;width:300px;height:10px;overflow:hidden;opacity:0;pointer-events:none}
+body.nova-terminal.menu-open:not(.title-screen) #world{filter:brightness(.3) saturate(.4) blur(3px)}
+#novaTerm{--ph:#5fe889;--ph-hi:#b9f7cb;--ph-dim:#2f7d4b;--ph-faint:#123a22;--inv:#000;--glow:0 0 6px rgba(95,232,137,.28);
+ position:fixed;inset:0;z-index:11;color:var(--ph);text-shadow:var(--glow);background:#000;font-family:"Consolas","Lucida Console","Courier New",monospace}
+body.nt-debug #novaTerm{--ph:#f2a93b;--ph-hi:#ffdca3;--ph-dim:#9a6420;--ph-faint:#3d270b;--glow:0 0 6px rgba(242,169,59,.28)}
+body:not(.title-screen) #novaTerm{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1040px,94vw);height:min(680px,90vh);background:rgba(0,0,0,.9);border:1px solid var(--ph-faint)}
+#novaTerm::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:20;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+body.nt-nocrt #novaTerm::after{display:none}
+#menu #novaTerm button{font:inherit;color:inherit;text-shadow:inherit;background:none;border:0;padding:0;margin:0;min-height:0;width:auto;cursor:pointer;letter-spacing:inherit;text-align:inherit;border-radius:0;box-shadow:none}
+#novaTerm #ntTerm{position:absolute;inset:0;display:grid;grid-template-rows:1fr auto;gap:18px;padding:6vh 5vw 3vh;font-size:15px;line-height:1.45;letter-spacing:.03em}
+body:not(.title-screen) #novaTerm #ntTerm{padding:28px 30px 16px}
+#novaTerm.on #ntTerm{animation:ntOn .35s ease-out}
+@keyframes ntOn{0%{transform:scale(1,.004);filter:brightness(3)}50%{transform:scale(1,.004)}100%{transform:none;filter:none}}
+#novaTerm.off #ntTerm{animation:ntOff .35s ease-in forwards}
+@keyframes ntOff{60%{transform:scale(1,.004);filter:brightness(3)}100%{transform:scale(0,0)}}
+#novaTerm .dim{color:var(--ph-dim)}#novaTerm .hi{color:var(--ph-hi)}
+#novaTerm #ntMain{display:grid;grid-template-columns:230px 1fr;gap:44px;min-height:0}
+#novaTerm #ntMenu{display:flex;flex-direction:column;min-height:0;padding-top:4px}
+#menu #novaTerm .nt-mi{display:grid;grid-template-columns:1.4em 1fr;width:100%;text-align:left;padding:4px 8px;letter-spacing:.08em}
+#novaTerm .nt-mi .cur::before{content:" ";white-space:pre}
+#menu #novaTerm .nt-mi.open{color:var(--ph-hi)}
+#novaTerm .nt-mi.open .cur::before{content:"·"}
+#menu #novaTerm .nt-mi:hover,#menu #novaTerm .nt-mi.sel,#menu #novaTerm .nt-mi:focus-visible{background:var(--ph);color:var(--inv);text-shadow:none;outline:none}
+#novaTerm .nt-mi:hover .cur::before,#novaTerm .nt-mi.sel .cur::before{content:"►"}
+#menu #novaTerm .nt-mi.off{color:var(--ph-dim)}
+#menu #novaTerm .nt-mi.off.sel,#menu #novaTerm .nt-mi.off:hover{color:var(--inv);background:var(--ph-dim)}
+#novaTerm .nt-sep{height:14px}
+#menu #novaTerm .nt-mi.nt-debug-entry{margin-top:auto;color:var(--ph-dim);font-size:13px}
+#menu #novaTerm .nt-mi.nt-debug-entry:hover,#menu #novaTerm .nt-mi.nt-debug-entry.sel{color:var(--inv)}
+#novaTerm #ntPaneBox{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--ph-faint);padding-left:40px}
+#novaTerm #ntPane{flex:1;min-height:0;overflow:auto;padding-right:10px;scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent}
+#novaTerm #ntPane::-webkit-scrollbar{width:6px}#novaTerm #ntPane::-webkit-scrollbar-thumb{background:var(--ph-dim)}
+#novaTerm .nt-phead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:8px;margin:2px 0 14px;border-bottom:1px solid var(--ph-faint)}
+#novaTerm .nt-phead .t{letter-spacing:.14em}
+#novaTerm h3{margin:20px 0 8px;font-size:13px;font-weight:normal;letter-spacing:.14em;color:var(--ph-dim)}
+#novaTerm p{margin:6px 0;font-size:inherit;line-height:inherit;color:inherit}
+#novaTerm .note{color:var(--ph-dim);font-size:13px}
+#novaTerm .nt-pic{position:relative;flex:1;min-height:240px;overflow:hidden}
+#novaTerm .nt-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#menu #novaTerm .tb{display:inline-block;padding:2px 3px;margin:3px 10px 3px 0;letter-spacing:.07em;white-space:nowrap}
+#novaTerm .tb::before{content:"[ "}#novaTerm .tb::after{content:" ]"}
+#menu #novaTerm .tb:hover,#menu #novaTerm .tb:focus-visible{background:var(--ph);color:var(--inv);text-shadow:none;outline:none}
+#menu #novaTerm .tb.pri{color:var(--ph-hi)}#menu #novaTerm .tb.pri:hover{color:var(--inv)}
+#menu #novaTerm .tb.off{color:var(--ph-dim)}
+#novaTerm .nt-actions{margin-top:12px}
+#novaTerm .nt-slots{width:100%;border-collapse:collapse}
+#novaTerm .nt-slots th{font-weight:normal;color:var(--ph-dim);text-align:left;padding:2px 8px;white-space:nowrap;font-size:13px}
+#novaTerm .nt-slots td{padding:3px 8px;white-space:nowrap}
+#novaTerm .nt-credits td{white-space:normal}
+#novaTerm .nt-slots tr.s{cursor:pointer}
+#novaTerm .nt-slots tr.s:hover td,#novaTerm .nt-slots tr.s.sel td{background:var(--ph);color:var(--inv);text-shadow:none}
+#novaTerm .nt-slots tr.ro td{color:var(--ph-dim);cursor:default}
+#novaTerm .nt-slots tr.ask td{padding:4px 8px 10px}
+#menu #novaTerm .nt-slots .x{padding:0 4px;color:var(--ph-dim)}
+#menu #novaTerm .nt-slots tr.s:hover .x{color:var(--inv)}
+#novaTerm .nt-prog{margin-top:14px;min-height:2.4em}
+#novaTerm .nt-credtext{margin-top:12px;font-size:13px;color:var(--ph-dim)}
+#novaTerm .nt-credtext a{color:var(--ph)}
+#novaTerm .nt-set{display:grid;grid-template-columns:minmax(180px,auto) 1fr;align-items:center;gap:4px 16px;max-width:700px}
+#novaTerm .nt-set>.l{white-space:nowrap}
+#menu #novaTerm .opt{padding:1px 4px;margin-right:8px;white-space:nowrap}
+#menu #novaTerm .opt:hover{background:var(--ph);color:var(--inv);text-shadow:none}
+#novaTerm .opt .r::before{content:"( ) "}#novaTerm .opt.on .r::before{content:"(•) "}
+#menu #novaTerm .opt:not(.on){color:var(--ph-dim)}#menu #novaTerm .opt:not(.on):hover{color:var(--inv)}
+#novaTerm .sl{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#menu #novaTerm .sl-a{padding:0 3px;color:var(--ph-dim)}
+#menu #novaTerm .sl-a:hover{background:var(--ph);color:var(--inv);text-shadow:none}
+#novaTerm .sl-bar{cursor:pointer;touch-action:none;letter-spacing:0;outline:none;user-select:none}
+#novaTerm .sl-bar:focus-visible{outline:1px dotted var(--ph)}
+#novaTerm .sl-v{min-width:6em}
+#novaTerm .nt-tabs{display:flex;gap:18px;margin-bottom:14px}
+#menu #novaTerm .tab{padding:1px 6px;letter-spacing:.1em;color:var(--ph-dim)}
+#menu #novaTerm .tab.on{background:var(--ph);color:var(--inv);text-shadow:none}
+#menu #novaTerm .tab:not(.on):hover{color:var(--ph)}
+#novaTerm .kbwrap{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+#novaTerm .kb .r{display:flex}
+#novaTerm .kc{min-width:26px;height:23px;margin:2px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ph-faint);color:var(--ph-faint);font-size:11px;letter-spacing:0;text-shadow:none}
+#novaTerm .kc.b{border-color:var(--ph-dim);color:var(--ph);text-shadow:var(--glow);cursor:help}
+#novaTerm .kc.hl{background:var(--ph);color:var(--inv);text-shadow:none;border-color:var(--ph)}
+#novaTerm .kc.gap{border:0;visibility:hidden}
+#novaTerm .arrows{display:grid;grid-template-columns:repeat(3,auto)}
+#novaTerm .mouse{display:grid;grid-template-columns:repeat(3,auto);border:1px solid var(--ph-faint);border-radius:12px 12px 20px 20px;padding:3px 3px 18px}
+#novaTerm .mouse .kc{min-width:20px}
+#novaTerm #ntKbInfo{min-height:1.5em;margin:6px 0 2px}
+#novaTerm .krow{display:grid;grid-template-columns:1fr auto 118px 118px;align-items:center;gap:8px;padding:1px 4px}
+#novaTerm .krow:hover{background:rgba(95,232,137,.1)}
+#novaTerm .krow.flash{animation:ntFlash .9s}
+@keyframes ntFlash{0%,40%{background:rgba(95,232,137,.3)}}
+#novaTerm .krow .ctx{font-size:12px;color:var(--ph-dim);white-space:nowrap}
+#menu #novaTerm .kcell{border:1px solid var(--ph-faint);padding:1px 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu #novaTerm .kcell:hover{background:var(--ph);color:var(--inv);text-shadow:none;border-color:var(--ph)}
+#menu #novaTerm .kcell.empty{color:var(--ph-dim)}
+#menu #novaTerm .kcell.cap-on{background:var(--ph);color:var(--inv);text-shadow:none;animation:ntBlink .7s steps(1) infinite}
+@keyframes ntBlink{50%{opacity:0}}
+#novaTerm .kcell.locked{border-style:dashed;cursor:not-allowed;color:var(--ph-dim)}
+#novaTerm #ntConflict{border:1px solid var(--ph);padding:8px 10px;margin:8px 0}
+#novaTerm .nt-testfeld{position:relative;height:140px;border:1px solid var(--ph-faint);margin-top:12px;overflow:hidden;cursor:crosshair}
+#novaTerm .nt-testfeld .xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px}
+#novaTerm .nt-testfeld .lbl{position:absolute;left:8px;top:4px;font-size:12px;color:var(--ph-dim)}
+#novaTerm .nt-grid{display:flex;flex-wrap:wrap}
+#novaTerm .nt-log{margin-top:12px;font-size:13px;color:var(--ph-dim);white-space:pre-wrap}
+#menu #novaTerm select{font:inherit;background:#000;color:var(--ph);border:1px solid var(--ph-faint);padding:1px 4px;min-height:0;width:auto}
+#novaTerm #ntFoot{display:flex;justify-content:space-between;gap:14px;white-space:nowrap;overflow:hidden;font-size:13px;color:var(--ph-dim)}
+#menu #novaTerm #ntFoot button:hover{color:var(--ph);background:none}
+#novaTerm #ntMsg{flex:1;text-align:center;color:var(--ph);overflow:hidden;text-overflow:ellipsis}
+#novaTerm #ntBoot{position:absolute;inset:0;z-index:10;padding:6vh 5vw;background:#000;white-space:pre;line-height:1.6;cursor:pointer;font-size:15px}
+@media(max-width:760px){#novaTerm #ntMain{grid-template-columns:1fr;gap:14px}#novaTerm #ntPaneBox{border-left:0;padding-left:0}#novaTerm #ntMenu{flex-direction:row;flex-wrap:wrap}#menu #novaTerm .nt-mi{width:auto}#novaTerm .nt-sep{display:none}}
+/* v108: loading screens and the quit screen in the same style */
+#houseLoading{background:#000;color:#5fe889;font:15px/1.45 "Consolas","Lucida Console","Courier New",monospace;letter-spacing:.08em;text-shadow:0 0 6px rgba(95,232,137,.28);place-items:end start;padding:0 5vw 5vh}
+#houseLoading::before{content:"";position:absolute;inset:6vh 5vw 13vh;background:var(--nova-title-image,none) center/cover no-repeat}
+#houseLoading::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+#roomLoading{font-family:"Consolas","Lucida Console",monospace;color:#5fe889;text-transform:uppercase;letter-spacing:.14em}
+#quitScreen{background:#000;color:#5fe889;font-family:"Consolas","Lucida Console","Courier New",monospace;text-shadow:0 0 6px rgba(95,232,137,.28)}
+#quitScreen button{color:#5fe889;background:none;border:0;letter-spacing:.07em;font-family:inherit}
+#quitScreen button::before{content:"[ "}#quitScreen button::after{content:" ]"}
+#quitScreen button:hover,#quitScreen button:focus-visible{background:#5fe889;color:#000;text-shadow:none}
+body.nova-terminal #audioGate{font-family:"Consolas","Lucida Console","Courier New",monospace;background:#000;color:#5fe889;border:1px solid #123a22;text-shadow:0 0 6px rgba(95,232,137,.28);letter-spacing:.08em}
+/* v108: plant info card ("Nachher" from the GUI draft): mono font, near-black box, thin dim-green
+   line, no shadow. Photos and layout unchanged. */
+#observation{font-family:"Consolas","Lucida Console",monospace;background:#050907f2;border:1px solid #2c5a3a;box-shadow:none;padding:22px 30px 24px}
+#observation .eyebrow{font-size:12px;letter-spacing:.16em;color:#4fae6f;padding-bottom:9px;border-bottom:1px solid #1d3a27;margin-right:24px}
+#observation h2{font:normal 25px/1.2 "Consolas","Lucida Console",monospace;letter-spacing:.02em;color:#e4e6d6;margin:16px 0 4px}
+#observation i{font-style:normal;font-size:13px;color:#9fb09d}
+#observation .plant-family{font-size:11px;letter-spacing:.06em;color:#6f8a72;margin:6px 0 18px}
+#observation .plant-photo{background:#000;border:1px solid #1d3a27}
+#observation .plant-photo figcaption{color:#80927f}
+#observation a{color:#7fc792}
+#observation .plant-facts{gap:16px}
+#observation .plant-facts h3{font-size:11px;letter-spacing:.14em;color:#4fae6f}
+#observation .plant-facts p{font-size:13.5px;line-height:1.62;color:#cfd5c6}
+#observation .plant-evidence{border-top:1px solid #1d3a27}
+#observation .plant-evidence p{color:#80927f}
+#observation #closeObservation{top:14px;right:14px;font-size:20px;color:#4fae6f;padding:0 6px;line-height:1.2;border:0;background:none}
+#observation #closeObservation:hover{background:#4fae6f;color:#000}
+#observation .primary{width:auto;display:inline-block;padding:4px 6px;margin-top:22px;border:0;background:none;font-size:13px;letter-spacing:.1em;color:#cfd5c6}
+#observation .primary:before{content:"[ ";color:#4fae6f}
+#observation .primary:after{content:" ]";float:none;color:#4fae6f}
+#observation .primary:hover,#observation .primary:focus-visible{background:#4fae6f;color:#000}
+#observation .primary:hover:before,#observation .primary:hover:after{color:#000}
+#observation::-webkit-scrollbar{width:6px}#observation::-webkit-scrollbar-thumb{background:#2c5a3a}
+#observation{scrollbar-width:thin;scrollbar-color:#2c5a3a transparent}

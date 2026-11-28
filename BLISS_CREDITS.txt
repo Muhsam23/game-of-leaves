@@ -1,0 +1,63 @@
+Unreal Nova 2000 · Bliss-Attraktor-Raum (Computer-Backroom) · Bild- und Textquellen
+================================================================================
+
+Der Raum kommt aus der Bliss-Attractor-Teststation (Stand 28.11.2026). Die Fotos liegen in
+assets/bliss/ und sind dieselben Dateien wie in der Teststation (dort aus der Keller-Teststation,
+Zuschnitt mit deren tools/prepare_textures.py und tools/prepare_photos.py). Es wurde nichts
+dazugemalt; Verwitterung, Schimmel und Glyphen entstehen beim Laden aus diesen Fotos.
+
+Betonfassade (assets/bliss/concrete-facade.jpg) – Wände, Decke, Bildschirm-Schmutz
+  "Grey Concrete Wall", Tim Mossholder, https://www.pexels.com/photo/grey-concrete-wall-2969398/
+  Pexels License. Bearbeitung: quadratischer Ausschnitt, großflächige Helligkeit teilweise
+  ausgeglichen, Ränder nahtlos überblendet, auf 1024 px verkleinert.
+
+Beton (assets/bliss/concrete-spalled.jpg) – Boden, Pilaster, Säule
+  "Concrete Wall 006", Foto Charlotte Baglioni, Aufbereitung Dario Barresi,
+  https://polyhaven.com/a/concrete_wall_006, CC0. Auf 1024 px verkleinert.
+
+Verwitterter Beton der Säule (assets/bliss/f-wall.jpg)
+  Poly Haven concrete_wall_007 (Foto: Charlotte Baglioni; Dario Barresi, Rico Cilliers), CC0.
+  https://polyhaven.com/a/concrete_wall_007
+
+Abblätternde grüne Farbe im Schimmel (assets/bliss/f-green.jpg)
+  Poly Haven painted_concrete (Foto: Dimitrios Savva; Dario Barresi), CC0.
+  https://polyhaven.com/a/painted_concrete
+
+Moos (assets/moss.webp) und Rost (assets/rust.webp)
+  Die Texturen des Spiels (aus dem vom Nutzer bereitgestellten Projekt Rannamets 0.2, siehe
+  CREDITS.txt). Die Teststation nutzte dieselben Bilder (Rost dort als JPEG).
+
+KI-Gesichter (assets/wall-ai/portrait.png)
+  Das Porträt der Wand-Intelligenz des Spiels, siehe WALL_AI_CREDITS.txt.
+
+BESM-6-Schrank: Bedienfeld und Seitenwand (assets/bliss/besm6-panel.jpg, besm6-side.jpg)
+  https://commons.wikimedia.org/wiki/File:BESM-6_stoika_n.jpg, Radiolok, 11. März 2022,
+  CC BY-SA 4.0. Ausschnitte; die Ausschnitte stehen ebenfalls unter CC BY-SA 4.0.
+
+BESM-6-Bedienpult: Schalterfeld, Lampenreihe, Holzkante
+(assets/bliss/besm6-console.jpg, besm6-lamps.jpg, besm6-wood.jpg)
+  https://commons.wikimedia.org/wiki/File:Console_BESM-6_CU.jpg, Kristopher Doern, 6. Juni 2018,
+  CC BY-SA 4.0. Ausschnitte; ebenfalls CC BY-SA 4.0.
+
+Bildschirm (assets/bliss/iskra-monitor.jpg)
+  "Iskra 226, computer history museum, Delta Center, University of Tartu, Tartu, Estonia
+  (53709872442).jpg", Cory Doctorow, CC BY-SA 2.0. Bearbeitet: Museumsschild überdeckt,
+  Spiegelung im Glas abgedunkelt.
+  https://commons.wikimedia.org/wiki/File:Iskra_226,_computer_history_museum,_Delta_Center,_University_of_Tartu,_Tartu,_Estonia_(53709872442).jpg
+
+Lochstreifengerät A (assets/bliss/sm2103-panel.jpg)
+  "Russian Copy of a PDP-11 (407652518).jpg", Wolfgang Stief, CC0. Klebezettel überdeckt.
+  https://commons.wikimedia.org/wiki/File:Russian_Copy_of_a_PDP-11_(407652518).jpg
+
+Lochstreifengerät B (assets/bliss/e100-panel.jpg)
+  "Soviet clones, Electronika 100-25 (2323637848).jpg", Marcin Wichary, CC BY 2.0. Entzerrt.
+  https://commons.wikimedia.org/wiki/File:Soviet_clones,_Electronika_100-25_(2323637848).jpg
+
+Glyphen der Säule
+  Die Schriften des Zettel-Generators (backroom-notes.js) und kyrillische Buchstaben, in
+  Leinwand gezeichnet; keine Fotos.
+
+Dialog
+  Markov-Kette (bliss-markov.js) über den deutschen Bliss-Attractor-Korpus, den der Nutzer
+  geliefert hat (corpus/bliss_attractor_de.txt, ganz und unverändert in bliss-korpus.js).
+  Hinzugeschrieben wird nur „A>“ und „B>“ vor jeder Antwort.

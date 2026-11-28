@@ -11,6 +11,13 @@ const transitions=[
 ];
 const hash=(seed,port)=>{let h=Math.imul(seed^(port+1)*0x45d9f3b,0x27d4eb2d);h^=h>>>15;return h>>>0;};
 const cache=new Map();let currentLevel=0,upperSeed=0,levelRise=0;
+// v108: run-time room overrides (the Bliss Attractor room, bliss-room.js). The hook is asked once
+// for every newly generated spec: hook(key,spec,path,level) -> replacement spec or null. It keeps
+// its own per-key memory, so evicted specs regenerate identically. invalidate() drops the cache
+// (new game, loaded game, debug), and the visuals rebuild their rooms.
+let roomHook=null,hookGeneration=0;
+function invalidate(){hookGeneration++;cache.clear();}
+function setRoomHook(fn){roomHook=typeof fn==='function'?fn:null;invalidate();}
 function makeSpec(seed,depth,parent,previous){
  const rng=T.rng(seed),pick=rng()*100;let kind=0,sum=0;
  if(depth){for(let i=0;i<names.length;i++){sum+=transitions[Math.min(previous.kind,1)][i];if(pick<sum){kind=i;break;}}}
@@ -81,7 +88,7 @@ function spec(path){
  while(start>0&&!cache.has(prefix)){start--;prefix=start?base+path.slice(0,start).join('/'):base;}
  let s=cache.get(prefix);
  if(!s){s=makeSpec(currentLevel?hash(upperSeed,currentLevel<0?1777:777):rootSeed,0,3,null);cache.set(base,s);start=0;prefix=base;}
- for(let i=start;i<path.length;i++){prefix+=(i?'/':'')+path[i];s=makeSpec(hash(s.seed,path[i]),i+1,(path[i]+2)%4,s);cache.set(prefix,s);}
+ for(let i=start;i<path.length;i++){prefix+=(i?'/':'')+path[i];s=makeSpec(hash(s.seed,path[i]),i+1,(path[i]+2)%4,s);if(roomHook)s=roomHook(prefix,s,path.slice(0,i+1),currentLevel)||s;cache.set(prefix,s);}
  while(cache.size>256)cache.delete(cache.keys().next().value);
  return s;
 }
@@ -118,6 +125,7 @@ function wallPlacement(s){
 }
 function blockedIn(path,lx,lz,r=.29,foot=0){
  const s=spec(path),a=Math.abs(lx),b=Math.abs(lz),pool=s.pool;
+ if(s.bliss)return window.NovaBlissRoom.blocked(s,lx,lz,r);
  if(s.wallAI){const w=wallPlacement(s),along=lx*w.sx+lz*w.sz-w.u,inset=w.edge-(lx*w.dx+lz*w.dz);if(Math.abs(along)<1.6*w.scale+r&&inset<.28+1.7*w.scale+r&&foot<6*w.scale)return true;}
  if(pool&&Math.abs(lx-pool.x)<pool.w/2+r+.16&&Math.abs(lz-pool.z)<pool.d/2+r+.16)return true;
  if(s.props.some(p=>foot<p.y+p.h&&foot+1.65>p.y&&Math.abs(lx-p.x)<p.w/2+r&&Math.abs(lz-p.z)<p.d/2+r))return true;
@@ -141,6 +149,8 @@ function createTraversal(){
     if(!s.ports.includes(port))return true;const next=neighbour(p,port);if(next===null)return true;
     const shift=distance(p,port);lx-=dirs[port][0]*shift;lz-=dirs[port][1]*shift;p=next;s=spec(p);
    }
+   // v108: the Bliss Attractor room is the player's alone; no entity enters it.
+   if(s.bliss)return true;
    return s.stairs.some(st=>Math.abs(lx-st.x)<3.5&&Math.abs(lz-st.z)<3.5)||surface(s,lx,lz)>.2||blockedIn(p,lx,lz,r);
   },
   leave(player){active=false;currentLevel=0;levelRise=0;upperSeed=0;player.x=C.passage.doorX-.7;player.z=C.passage.z;player.walkY=C.floor;revision++;},
@@ -186,7 +196,9 @@ function createTraversal(){
 }
 function createVisuals(THREE,textures,travel,floraModels){
  const scene=new THREE.Scene();scene.name='Factory recursive interior';scene.background=new THREE.Color(0x172019);scene.fog=new THREE.FogExp2(0x172019,.032);
- scene.add(new THREE.HemisphereLight(0xb5bba5,0x394237,.86));const light=new THREE.PointLight(0xbac2a1,.65,32,1.3);scene.add(light);
+ const hemi=new THREE.HemisphereLight(0xb5bba5,0x394237,.86);scene.add(hemi);const light=new THREE.PointLight(0xbac2a1,.65,32,1.3);scene.add(light);
+ // v108: inside a Bliss Attractor room the maze light goes over to the room's own, dimmer light.
+ const ambience={sky:hemi.color.clone(),ground:hemi.groundColor.clone(),fog:scene.fog.color.clone(),blissSky:new THREE.Color(0x8a9298),blissGround:new THREE.Color(0x221a16),blissFog:new THREE.Color(0x070706)};
  const concrete=new THREE.MeshLambertMaterial({map:textures.ruin,color:0x89907e}),rust=new THREE.MeshLambertMaterial({map:textures.rust,color:0x69705b}),plain=new THREE.MeshLambertMaterial({color:0x7c8770}),black=new THREE.MeshLambertMaterial({color:0x101a16}),glow=new THREE.MeshBasicMaterial({color:0x96b694}),wrong=new THREE.MeshLambertMaterial({map:textures.bark,color:0x65745c});
  const courtConcrete=new THREE.MeshLambertMaterial({map:textures.ruin,color:0xb2b6a0}),sky=new THREE.MeshBasicMaterial({color:0x9da995}),bark=new THREE.MeshLambertMaterial({map:textures.bark,color:0x596348});
  const moss=new THREE.MeshLambertMaterial({map:textures.moss,color:0x75974e,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}),mold=new THREE.MeshLambertMaterial({map:textures.bark,color:0x293828,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}),art=new THREE.MeshLambertMaterial({map:textures.paintings,color:0xa3a088,side:THREE.DoubleSide});
@@ -396,8 +408,26 @@ function createVisuals(THREE,textures,travel,floraModels){
     const paper=new THREE.Mesh(new THREE.PlaneGeometry(.21,.28),new THREE.MeshLambertMaterial({color:0xbbb59a,side:THREE.DoubleSide}));paper.rotation.x=-Math.PI/2;paper.rotation.z=cover.rotation.y;paper.position.set(origin.x+px,C.floor+.044,origin.z+pz);details.add(paper);}
   }
  }
+ // v108: the Bliss Attractor room. Its hexagon is one shared instance (bliss-room.js), moved to
+ // whichever Bliss room is resident; here only the passage back to the parent room is built, the
+ // usual 6 m backroom passage, from the hexagon's doorway to the room boundary.
+ let currentBliss=null;
+ function blissRoom(s,path,x,z,rng){
+  const p=s.parent,[dx,dz]=dirs[p],sx=-dz,sz=dx,inner=window.NovaBlissRoom.A,outer=inner+.4,ch=C.passage.height;
+  const run=(a,b,y,w,hh,u=0,mat=concrete)=>{const m=(a+b)/2,l=b-a;box(x+dx*m+sx*u,y,z+dz*m+sz*u,p%2?l:w,hh,p%2?w:l,mat);};
+  run(inner,s.half+.05,-.13,4.4,.26);run(outer,s.half+.05,ch+.12,4.4,.24);
+  for(const sign of [-1,1]){
+   run(outer,s.half+.05,ch/2,.25,ch,sign*2.2);run(outer,s.half+.05,.7,.035,1.3,sign*2.055,plain);
+   if(rng()<.75){const m=(outer+s.half)/2;ivy(x+dx*m+sx*sign*2.035,z+dz*m+sz*sign*2.035,(p+(sign>0?1:3))%4,1.8,1.8,Math.min(5,(s.half-outer)*.65),rng,.7);}
+  }
+  for(let d=outer+.3;d<s.half-.2;d+=s.bay){frame(x+dx*d,z+dz*d,p);if(s.motif%2===0)frame(x+dx*(d+.27),z+dz*(d+.27),p,C.passage.height-.3,1.81,plain);}
+  const m=(outer+s.half)/2;box(x+dx*m,ch-.055,z+dz*m,p%2?1.5:.23,.04,p%2?.23:1.5,glow);
+  panel(x+dx*m,ch-.01,z+dz*m,p%2?Math.min(5,s.half-outer):3.7,p%2?3.7:Math.min(5,s.half-outer),0,moss,undefined,true);
+  currentBliss={key:roomKey(path),port:p};
+ }
  function room(path,x,z){
   residentCount++;const s=spec(path),rng=T.rng(s.seed^0x1a33f921),h=s.height,rx=s.rx,rz=s.rz;
+  if(s.bliss&&window.NovaBlissRoom){blissRoom(s,path,x,z,rng);return;}
   if(s.eyeRoom){
    // The original photo marks a leaf doorway. Crossing switches into the infinite room.
    const p=s.parent,[dx,dz]=dirs[p],at=s.half-.03;
@@ -485,7 +515,7 @@ function createVisuals(THREE,textures,travel,floraModels){
  function roomKey(path){return currentLevel+':'+upperSeed+':'+levelRise+':'+path.join('/');}
  function buildRoom(path){
   const detailStart=details.children.length,wallStart=wallActors.length,placedWindow=currentWindow,placedResidents=residentCount;currentWindow=null;leaves.length=0;batches.clear();
-  room(path,0,0);
+  currentBliss=null;room(path,0,0);const bliss=currentBliss;currentBliss=null;
   const objects=[],meshes=[];
   for(const [mat,list]of batches){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv']){const data=new Float32Array(list.reduce((n,g)=>n+g.attributes[name].array.length,0));let at=0;for(const v of list){data.set(v.attributes[name].array,at);at+=v.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,name==='uv'?2:3));}
    // A box-derived sphere is one pass over the data; the exact sphere needs two.
@@ -498,7 +528,7 @@ function createVisuals(THREE,textures,travel,floraModels){
   for(const o of objects)details.remove(o);
   const walls=wallActors.splice(wallStart).map(a=>{scene.remove(a.model.group);return{model:a.model,path:a.path,anchor:a.anchor.clone(),scale:a.scale};});
   const win=currentWindow?{port:currentWindow.port,position:currentWindow.position.clone(),anchor:currentWindow.anchor}:null;currentWindow=placedWindow;residentCount=placedResidents;
-  return{meshes,objects,walls,window:win,x:0,z:0,used:0};
+  return{meshes,objects,walls,window:win,bliss,x:0,z:0,used:0};
  }
  function freeRoom(r){
   for(const m of r.meshes)m.geometry.dispose();
@@ -509,12 +539,15 @@ function createVisuals(THREE,textures,travel,floraModels){
   const dx=x-r.x,dz=z-r.z;r.x=x;r.z=z;
   for(const o of [...r.meshes,...r.objects,...r.walls.map(w=>w.model.group)]){if(dx||dz){o.position.x+=dx;o.position.z+=dz;}o.updateMatrixWorld(true);}
  }
- let useClock=0;
+ let useClock=0,builtGeneration=hookGeneration;
  function rebuild(){
   for(const m of [...geometryGroup.children])geometryGroup.remove(m);
   for(const m of [...details.children])details.remove(m);
   for(const a of wallActors)scene.remove(a.model.group);
   wallActors.length=0;currentWindow=null;residentCount=0;useClock++;
+  // v108: room overrides changed (new game, loaded game, debug): every cached room is rebuilt.
+  if(builtGeneration!==hookGeneration){for(const r of roomCache.values())freeRoom(r);roomCache.clear();prebuildQueue=[];builtGeneration=hookGeneration;}
+  let blissAt=null;
   const path=travel.preview(),s=spec(path),wanted=[[path,0,0]];
   for(const port of s.ports){const next=neighbour(path,port);if(next!==null){const shift=distance(path,port);wanted.push([next,dirs[port][0]*shift,dirs[port][1]*shift]);}}
   const placed=new Set();
@@ -524,7 +557,9 @@ function createVisuals(THREE,textures,travel,floraModels){
    for(const m of r.meshes)geometryGroup.add(m);for(const o of r.objects)details.add(o);
    for(const w of r.walls){scene.add(w.model.group);wallActors.push({model:w.model,path:w.path,anchor:w.anchor.clone().add(new THREE.Vector3(x,0,z)),scale:w.scale});}
    if(r.window&&(p===path||!currentWindow))currentWindow={port:r.window.port,position:r.window.position.clone().add(new THREE.Vector3(x,0,z)),anchor:r.window.anchor};
+   if(r.bliss&&(p===path||!blissAt))blissAt={...r.bliss,x:origin.x+x,y:C.floor,z:origin.z+z,current:p===path};
   }
+  window.NovaBlissRoom?.place(blissAt);
   if(roomCache.size>ROOM_CACHE_LIMIT){const old=[...roomCache.entries()].filter(([,r])=>!placed.has(r)).sort((a,b)=>a[1].used-b[1].used);for(const [key,r]of old.slice(0,roomCache.size-ROOM_CACHE_LIMIT)){freeRoom(r);roomCache.delete(key);}}
   // Rooms one step beyond the neighbours are prepared ahead (see prebuild()).
   prebuildQueue=[];const queued=new Set(wanted.map(([p])=>roomKey(p)));
@@ -554,11 +589,16 @@ function createVisuals(THREE,textures,travel,floraModels){
   for(const a of wallActors){if(a.path!==key)continue;const v=a.model.group.localToWorld(new THREE.Vector3(0,3.65,1)).sub(camera.position),d=v.length();if(d<Math.max(4.5,14*a.scale)&&d>.1&&v.dot(look)/d>.87)return a;}return null;
  }
  function update(camera,dt,playing){
-  if(lastRevision!==travel.revision)rebuild();else prebuild(camera,Math.max(0,Math.min(dt||0,.1)));if(playing)time+=dt;
+  if(lastRevision!==travel.revision||builtGeneration!==hookGeneration)rebuild();else prebuild(camera,Math.max(0,Math.min(dt||0,.1)));if(playing)time+=dt;
   for(const a of wallActors)a.model.update(playing?dt:0,document.body.dataset.speaker==='wall');
   const s=travel.current,depth=s.depth,strength=travel.active?travel.sample(camera.position.x,camera.position.y,camera.position.z).strength:0;
   pulseTime.value=time;corruption.value=.12+strength*.65;scene.fog.density=s.fog;
   light.position.copy(camera.position);light.position.y+=.65-travel.rise;
+  // v108: Bliss Attractor room (dialogue, screen, discovery, E zoom; after the camera is set).
+  const k=window.NovaBlissRoom?window.NovaBlissRoom.update({camera,dt,playing,travel}):0;
+  hemi.intensity=.86-.54*k;light.intensity=.65*(1-.8*k);
+  hemi.color.copy(ambience.sky).lerp(ambience.blissSky,k);hemi.groundColor.copy(ambience.ground).lerp(ambience.blissGround,k);
+  scene.fog.color.copy(ambience.fog).lerp(ambience.blissFog,k);scene.background.copy(ambience.fog).lerp(ambience.blissFog,k);
   for(let i=0;i<dynamic.length;i++){
    const g=dynamic[i],port=i%4,[dx,dz]=dirs[port],edge=port%2?s.rx:s.rz,d=edge+.5+Math.floor(i/4)*s.bay;
    g.visible=strength>.16+i*.021&&s.ports.includes(port)&&d<s.half-.2;
@@ -572,5 +612,5 @@ function createVisuals(THREE,textures,travel,floraModels){
  rebuild();
  return{scene,vestibule,update,wallTarget,get wallActors(){return wallActors;},returnTarget,returnPortal,portalMaterial,geometryGroup,faults,details,outsideTarget,get currentWindow(){return currentWindow;},get time(){return time;},get residentCount(){return residentCount;}};
 }
-window.NovaBackrooms={origin,size,dirs,names,spec,spiralSurface,neighbour,distance,createTraversal,createVisuals};
+window.NovaBackrooms={origin,size,dirs,names,spec,spiralSurface,neighbour,distance,createTraversal,createVisuals,setRoomHook,invalidate,get generation(){return hookGeneration;}};
 })();

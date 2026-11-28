@@ -4,10 +4,15 @@
 const T=window.NovaTerrain,base=T.ruins[0].y,floor=base+.12;
 const passage={doorX:-101,thresholdX:-91,switchX:-91.18,z:210,width:4,height:6};
 const bounds={x0:-175,x1:-81,z0:178,z1:224},pieces=[],plants=[],vines=[];
+// v108: the cellar stair (keller-world.js) starts at the rack room floor. Its walls stand at
+// x -125..-123; the stair descends from z 195 towards -z (station coordinates: game x+124, z-190).
+const stair={x:-124,z0:190,z1:195,walk:1,body:1.3};
+const stairHole={x0:-124.97,x1:-123.03,z0:190.03,z1:194.97};
 const random=T.rng(20001986),range=(a,b)=>a+(b-a)*random();
-function box(out,x,y,z,sx,sy,sz,cell=0,color=null,solid=true){
+function box(out,x,y,z,sx,sy,sz,cell=0,color=null,solid=true,extra=null){
  const p={x,y:base+y,z,sx,sy,sz,cell,geo:'box',t:1,solid,factory:true};
  if(color!==null){p.surface='plain';p.color=color;}
+ if(extra)Object.assign(p,extra);
  out.push(p);return p;
 }
 const b=(...a)=>box(pieces,...a);
@@ -35,7 +40,11 @@ function facade(x0,z0,x1,z1,door=false){
  }
 }
 // Slabs, columns and beams meet exactly, with several open roof courtyards.
-b(-128,-.12,201,94,.48,46,0); // walkable top at +.12
+// v108: the slab (walkable top at +.12) has the opening of the cellar stair in the rack room
+// (keller-world.js). The four pieces overhang the stair walls by 3 cm so no two faces of the
+// factory and the cellar ever lie in one plane.
+{const X0=-175,X1=-81,Z0=178,Z1=224,h=stairHole,slab=(x0,x1,z0,z1)=>b((x0+x1)/2,-.12,(z0+z1)/2,x1-x0,.48,z1-z0,0);
+ slab(X0,h.x0,Z0,Z1);slab(h.x1,X1,Z0,Z1);slab(h.x0,h.x1,Z0,h.z0);slab(h.x0,h.x1,h.z1,Z1);}
 facade(-175,224,-81,224,true);facade(-175,178,-81,178);
 facade(-175,178,-175,224);facade(-81,178,-81,224);
 // The six metre entry sits within a larger damaged opening.
@@ -85,18 +94,19 @@ for(const x of [-151,-139]){b(x,1.65,229,.25,3.3,.25,2);rail(x,224,x,229,3.25,.2
 b(-145,3.5,226.5,12.6,.3,5.6);
 
 // Shared equipment recipe makes the deliberate repeated rooms exactly alike.
+// v108: part tags let the factory look (keller-look.js) put the Iskra 226 photographs on them.
 function workstation(out,x,z,variant=0){
  const put=(...args)=>box(out,...args),cream=0xa4a18a,dark=0x262f2c;
- put(x,.94,z,1.9,.12,.92,0,0x888b74);
+ put(x,.94,z,1.9,.12,.92,0,0x888b74,true,{part:'desk'});
  for(const dx of [-.8,.8])for(const dz of [-.33,.33])put(x+dx,.48,z+dz,.09,.86,.09,2);
- put(x,1.10,z-.1,.72,.18,.55,0,cream);
- put(x,1.47,z-.19,.84,.64,.6,0,cream);
- put(x,1.49,z+.118,.64,.43,.022,0,dark,false);
- put(x,1.46,z+.133,.54,.31,.012,0,variant?0x5f8064:0x76938b,false);
- put(x,1.016,z+.30,.68,.035,.22,0,0xbbb79d,false);
- for(let i=0;i<5;i++)put(x-.24+i*.12,1.04,z+.30,.035,.012,.12,0,0x505749,false);
- put(x+.63,1.01,z,.32,.025,.49,0,0x3a6243,false);
- for(let i=0;i<3;i++)put(x+.63,1.04,z-.15+i*.15,.17,.03,.075,0,0x232a27,false);
+ put(x,1.10,z-.1,.72,.18,.55,0,cream,true,{part:'stand'});
+ put(x,1.47,z-.19,.84,.64,.6,0,cream,true,{part:'monitor'});
+ put(x,1.49,z+.118,.64,.43,.022,0,dark,false,{part:'bezel'});
+ put(x,1.46,z+.133,.54,.31,.012,0,variant?0x5f8064:0x76938b,false,{part:'screen'});
+ put(x,1.016,z+.30,.68,.035,.22,0,0xbbb79d,false,{part:'keyboard'});
+ for(let i=0;i<5;i++)put(x-.24+i*.12,1.04,z+.30,.035,.012,.12,0,0x505749,false,{part:'keys'});
+ put(x+.63,1.01,z,.32,.025,.49,0,0x3a6243,false,{part:'pad'});
+ for(let i=0;i<3;i++)put(x+.63,1.04,z-.15+i*.15,.17,.03,.075,0,0x232a27,false,{part:'pad'});
 }
 for(const x of [-168,-164,-160,-156])for(const z of [212,216]){
  if((x===-168&&z===216)||(x===-160&&z===212))continue;
@@ -106,10 +116,10 @@ for(const x of [-132,-127,-122,-117,-112,-107])for(const z of [204,213])workstat
 // Equipment racks: boards and chips, not anonymous concrete blocks.
 for(const x of [-171,-167,-163,-132,-126,-120,-114]){
  const z=x<-150?183:182;
- b(x,1.32,z,1.65,2.4,.65,0,0x636c61);
+ b(x,1.32,z,1.65,2.4,.65,0,0x636c61,true,{part:'rack',older:x<-150});
  for(let i=0;i<5;i++){
-  b(x,.44+i*.4,z+.342,1.35,.26,.028,0,0x3d6149,false);
-  for(let j=0;j<4;j++)b(x-.48+j*.32,.44+i*.4,z+.37,.18,.16,.03,0,0x272f2a,false);
+  b(x,.44+i*.4,z+.342,1.35,.26,.028,0,0x3d6149,false,{part:'board'});
+  for(let j=0;j<4;j++)b(x-.48+j*.32,.44+i*.4,z+.37,.18,.16,.03,0,0x272f2a,false,{part:'chip'});
  }
 }
 function corridorModule(out,z){
@@ -122,6 +132,12 @@ function corridorModule(out,z){
  box(out,-145,4.048,z-3,1.5,.045,.24,0,0xb9c5a2,false);
 }
 for(const z of [201,191,181])corridorModule(pieces,z);
+// v108: railing round the cellar stair opening (solid: it also keeps walkers out of the hole).
+for(const s of [-1,1]){
+ for(let z=190.2;z<=195.01;z+=1.2)b(-124+s*1.3,.64,z,.06,1.05,.06,2);
+ b(-124+s*1.3,1.17,192.5,.08,.06,5,2);b(-124+s*1.3,.64,192.5,.04,.04,5,2,null,false);
+}
+b(-124,1.17,190,2.68,.06,.08,2);b(-124,.64,190,2.6,.04,.04,2,null,false);for(const x of [-124.6,-123.4])b(x,.64,190,.06,1.05,.06,2);
 // Rooted saplings in roof openings, shrubs on supported roof slabs, ferns in cracks.
 for(const [id,x,z,h,support]of [
  ['betula-pendula',-163,191,6.1,'courtyard'],['sorbus-aucuparia',-156,185,4.4,'courtyard'],
@@ -176,12 +192,36 @@ function pieceGeometry(THREE,p){
  return g;
 }
 
-function createVisuals(THREE,scene,textures,floraModels,travel){
- const group=new THREE.Group();group.name='Factory climbing foliage';scene.add(group);
- const leafMat=new THREE.MeshLambertMaterial({map:textures.birch,color:0x73865c,side:THREE.DoubleSide,alphaTest:.4});
- const leafGeo=new THREE.PlaneGeometry(1,1),ivy=new THREE.InstancedMesh(leafGeo,leafMat,vines.length),dummy=new THREE.Object3D();
- for(let i=0;i<vines.length;i++){const v=vines[i];dummy.position.set(v.x,v.y,v.z);dummy.rotation.set(0,v.yaw,Math.sin(i)*.2);dummy.scale.set(v.width,v.height,1);dummy.updateMatrix();ivy.setMatrixAt(i,dummy.matrix);}
- ivy.instanceMatrix.needsUpdate=true;ivy.frustumCulled=false;group.add(ivy);
+// v108: plants inside the ruin pad that the factory look (keller-look.js) draws itself; the
+// game's flora renderer leaves them out (trees keep their trunk collision in the population).
+const pad=T.ruins[0];
+function drawsFlora(p){return p.x>pad.x0&&p.x<pad.x1&&p.z>pad.z0&&p.z<pad.z1&&((!p.support&&!String(p.type||'').startsWith('tree_'))||p.support==='ruin-ground'||p.support==='masonry'||String(p.support||'').startsWith('factory'));}
+const nearStair=(x,z)=>Math.abs(x-stair.x)<2.8&&z>stair.z0-1.6&&z<stair.z1+1.6;
+// Collision of the factory solids at a given floor height (vegetation placement only).
+const solidGrid=new Map(),SG=4;
+for(const p of pieces){if(!p.solid)continue;const s={x0:p.x-p.sx/2,x1:p.x+p.sx/2,y0:p.y-p.sy/2,y1:p.y+p.sy/2,z0:p.z-p.sz/2,z1:p.z+p.sz/2};
+ for(let ix=Math.floor(s.x0/SG);ix<=Math.floor(s.x1/SG);ix++)for(let iz=Math.floor(s.z0/SG);iz<=Math.floor(s.z1/SG);iz++){const k=ix+','+iz;if(!solidGrid.has(k))solidGrid.set(k,[]);solidGrid.get(k).push(s);}}
+function solidAt(x,z,y,r){
+ for(let ix=Math.floor((x-r)/SG);ix<=Math.floor((x+r)/SG);ix++)for(let iz=Math.floor((z-r)/SG);iz<=Math.floor((z+r)/SG);iz++){
+  const l=solidGrid.get(ix+','+iz);if(!l)continue;for(const s of l)if(s.y1>y+.3&&s.y0<y+1.75&&x>s.x0-r&&x<s.x1+r&&z>s.z0-r&&z<s.z1+r)return true;}
+ return false;
+}
+function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
+ // v108: the factory look of the Keller test station replaces the old atlas boxes and ivy:
+ // photo concrete in world space, Iskra 226 workstations, rack panels, denser vegetation.
+ const group=new THREE.Group();group.name='Computerfabrik · Fotobeton und Bewuchs';scene.add(group);
+ const look=window.NovaKellerLook.create(THREE,{texture:options.texture,textures});
+ look.buildFactory(group,pieces,{floorY:floor});
+ const growth={plants:plants.filter(p=>!(Math.abs(p.x-stair.x)<2.4&&p.z>stair.z0-1.4&&p.z<stair.z1+1.4)),vines,ruinPad:{x0:pad.x0,x1:pad.x1,z0:pad.z0,z1:pad.z1},
+  plantArea:(x,z)=>plantArea(x,z)&&!nearStair(x,z),aisle,inside:contains,nearStair,pieces,bounds,
+  floorY:(x,z)=>contains(x,z)?floor:T.height(x,z),blocked:solidAt};
+ const flora=look.buildFlora(group,growth,{windTime:options.windTime,floorY:floor});
+ // Trunks of the extra young trees (the game's own factory trees collide through the population).
+ const trunks=flora.trunks.filter(t=>!t.game);
+ if(window.NovaLandmarks){const L=window.NovaLandmarks,before=L.blocked;
+  L.blocked=(x,z,r=.3)=>{if(x>pad.x0-1&&x<pad.x1+1&&z>pad.z0-1&&z<pad.z1+1)for(const t of trunks)if(Math.hypot(x-t.x,z-t.z)<t.r+r)return true;return before(x,z,r);};}
+ look.patchGround(scene.getObjectByName('Moss terrain')?.material,{bounds,hole:{x0:stair.x-stair.walk,x1:stair.x+stair.walk,z0:stair.z0,z1:stair.z1}});
+ const ambient=scene.children.find(o=>o.isHemisphereLight);
  // Local geometry corruption, kept separate from the actual wall collision.
  const faults=new THREE.Group();faults.name='Factory local geometry faults';scene.add(faults);
  const ghostMat=new THREE.MeshLambertMaterial({color:0x7f9280}),lampMat=new THREE.MeshBasicMaterial({color:0xa7b99a}),wrongMats=[
@@ -211,6 +251,9 @@ function createVisuals(THREE,scene,textures,floraModels,travel){
  const drawSize=new THREE.Vector2();
  function update(renderer,camera,state,dt,playing){
   if(playing)time+=dt;
+  // Daylight level from the game's sky light (day .82, night about .016): the added daylight
+  // term and the plant glow go dark at night.
+  if(ambient)look.setDay((ambient.intensity-.016)/(.82-.016));flora.update(playing?dt:0);
   const strength=state.strength,active=state.inside;
   maze.update(camera,dt,playing);faults.visible=active&&!travel.active;portal.visible=active&&!travel.active&&camera.position.x<passage.thresholdX+.05;
   // Brief, asynchronous faults on individual objects; no full-screen flash.
@@ -241,7 +284,7 @@ function createVisuals(THREE,scene,textures,floraModels,travel){
   if(portal.visible){maze.returnPortal.visible=true;renderer.setRenderTarget(target);renderer.render(beyond,camera);maze.returnPortal.visible=returnVisible;}
   renderer.setRenderTarget(previous);
  }
- return{update,group,faults,portal,beyond,target,maze,get time(){return time;}};
+ return{update,group,faults,portal,beyond,target,maze,look,flora,get time(){return time;}};
 }
-window.NovaFactory={passage,vestibulePieces,bounds,base,floor,pieces,plants,vines,contains,aisle,plantArea,createTraversal,pieceGeometry,createVisuals};
+window.NovaFactory={passage,vestibulePieces,bounds,base,floor,pieces,plants,vines,contains,aisle,plantArea,createTraversal,pieceGeometry,createVisuals,stair,stairHole,drawsFlora};
 })();

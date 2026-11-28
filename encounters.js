@@ -14,12 +14,13 @@ function createMaze(THREE,travel,scene,skin,random=Math.random){
   if(!travel.active){active=false;v.group.visible=false;return;}
   if(revision===travel.revision)return;revision=travel.revision;
   const path=travel.preview(),key=travel.level+':'+travel.snapshot().upperSeed+':'+path.join('/');if(visited.has(key))return;visited.add(key);rolls++;
-  const rolled=random()<.10,roomEligible=travel.current.depth>0&&travel.current.kind!==0;
+  // v108: never inside a Bliss Attractor room, nor in the passage that leads to one.
+  const rolled=random()<.10,roomEligible=travel.current.depth>0&&travel.current.kind!==0&&!travel.current.bliss;
   if(roomEligible)roomRolls++;
   const roomRolled=roomEligible&&random()<.10;if(active||(!rolled&&!roomRolled))return;
   const roomCandidates=[];
   if(roomRolled){const s=travel.current;for(const fx of [-.7,-.35,0,.35,.7])for(const fz of [-.7,-.35,0,.35,.7]){const p={x:B.origin.x+s.rx*fx,z:B.origin.z+s.rz*fz};if(!blocked(p.x,p.z)&&Math.hypot(p.x-player.x,p.z-player.z)>6)roomCandidates.push(p);}}
-  const corridorCandidates=travel.current.ports.filter(p=>B.neighbour(path,p)!==null).map(p=>({x:B.origin.x+B.dirs[p][0]*(travel.current.half+6),z:B.origin.z+B.dirs[p][1]*(travel.current.half+6)})).filter(p=>!blocked(p.x,p.z)&&Math.hypot(p.x-player.x,p.z-player.z)>10);
+  const corridorCandidates=travel.current.ports.filter(p=>{const n=B.neighbour(path,p);return n!==null&&!B.spec(n).bliss;}).map(p=>({x:B.origin.x+B.dirs[p][0]*(travel.current.half+6),z:B.origin.z+B.dirs[p][1]*(travel.current.half+6)})).filter(p=>!blocked(p.x,p.z)&&Math.hypot(p.x-player.x,p.z-player.z)>10);
   const useRoom=roomCandidates.length>0,candidates=useRoom?roomCandidates:rolled?corridorCandidates:[];
   if(!candidates.length)return;spawnZone=useRoom?'room':'corridor';if(useRoom)roomSpawns++;const p=candidates[Math.min(candidates.length-1,Math.floor(random()*candidates.length))];
   Object.assign(v,p,{yaw:Math.atan2(p.x-player.x,p.z-player.z),speed:0,angularVelocity:0,walk:0});v.brain.reset(v.yaw);controller.reset();v.encounter={phase:'roam',fx:0};active=true;spawns++;v.group.visible=true;

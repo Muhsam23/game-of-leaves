@@ -23,7 +23,9 @@ function create(THREE,scene,factory,blocked=()=>false){
   eye.getWorldDirection(direction);right.set(1,0,0).applyQuaternion(eye.quaternion);light.position.copy(eye.position).addScaledVector(right,.14);light.position.y-=.10;light.target.position.copy(eye.position).addScaledVector(direction,32);light.target.updateMatrixWorld(true);light.updateMatrixWorld(true);
  }
  function reset(){owned=on=false;root.visible=true;light.intensity=0;light.visible=false;}
- reset();return{pickup,root,light,target,collect,toggle,update,reset,get state(){return{owned,on,position:{x:pickup.x,y:pickup.y,z:pickup.z}};}};
+ // v108: restore a saved game.
+ function restore(s){reset();if(s?.owned){owned=true;root.visible=false;on=!!s.on;}}
+ reset();return{pickup,root,light,target,collect,toggle,update,reset,restore,get state(){return{owned,on,position:{x:pickup.x,y:pickup.y,z:pickup.z}};}};
 }
 window.NovaFlashlight={create};
 })();
