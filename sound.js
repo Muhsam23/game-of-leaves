@@ -27,7 +27,7 @@ const interiorScore={start:60,full:240}; // the house track fades in from 1:00 t
 const radioIds=['apartment-station','apartment-4625','apartment-catatonia',...recordedRadioIds];
 const scoreLevel=3.2; // +12 dB versus v11, only on the in-world soundtrack bus.
 const scoreAttack=.45,scoreRelease=1.5;
-let radioDry=null,radioWet=null,radioHiss=null,sfxBus=null,receiver=null;
+let radioDry=null,radioWet=null,radioHall=null,radioHiss=null,sfxBus=null,receiver=null;
 // v92: a bad receiver in the night backrooms. Each frequency has its own steady noise
 // floor: colour of the hiss, a heterodyne whistle, mains hum, how narrow and how hard
 // the signal is clipped. Switching stations sweeps the whistle across the band.
@@ -366,8 +366,16 @@ function init(){
   const wobble=ac.createGain();wobble.gain.value=.72;
   {const lfo=ac.createOscillator();lfo.frequency.value=.045;const d=ac.createGain();d.gain.value=.07;lfo.connect(d);d.connect(wobble.gain);lfo.start();}
   radioWet=ac.createGain();radioWet.gain.value=0;
-  radioBus.connect(band);band.connect(drive);drive.connect(shaper);shaper.connect(low);low.connect(wobble);wobble.connect(radioWet);radioWet.connect(master);
-  receiver={band,drive,low,station:null};}
+  // v110: the received sound now also reaches the listener through the house: a dark lowpass for
+  // the direct part that closes with distance, and the radio tower's echo (the same scattered
+  // reflections and tail as the megaphone voice) as a hall that takes over the further away the radio is.
+  const near=ac.createBiquadFilter();near.type='lowpass';near.frequency.value=3600;near.Q.value=.7;
+  const hallIn=ac.createGain(),hallDelay=ac.createDelay(1),hall=ac.createConvolver(),hallLp=ac.createBiquadFilter();
+  hallIn.gain.value=1;hallDelay.delayTime.value=.03;hall.buffer=megaphoneEcho();hallLp.type='lowpass';hallLp.frequency.value=2600;hallLp.Q.value=.6;
+  radioHall=ac.createGain();radioHall.gain.value=0;
+  radioBus.connect(band);band.connect(drive);drive.connect(shaper);shaper.connect(low);low.connect(wobble);wobble.connect(near);near.connect(radioWet);radioWet.connect(master);
+  wobble.connect(hallIn);hallIn.connect(hallDelay);hallDelay.connect(hall);hall.connect(hallLp);hallLp.connect(radioHall);radioHall.connect(master);
+  receiver={band,drive,low,near,hallDelay,hallLp,station:null};}
  sfxBus=ac.createGain();sfxBus.gain.value=0;sfxBus.connect(master);
  ensureMachineReceiver();
  scoreGate=ac.createGain();scoreGate.gain.value=0;scoreGate.connect(master);
@@ -445,7 +453,8 @@ function update(state,dt){
  if(!ready||!enabled||hidden||mode==='menu'||mode==='gameover'||mode==='ending')return;
  dt=clamp(dt,0,.25);clock+=dt;nightActive=!!state.night;if(nightActive&&!state.factory?.labyrinth&&mode==='world'&&musicVolume>0)nightElapsed+=dt;lastMix=spatialMix(state);const m=lastMix;
  // These isolated spaces also override the outdoor mix during daytime.
- const nextHouseZone=['mask','paeikeselinn','field'].includes(state.nightHouse)?state.nightHouse:nightActive&&Object.hasOwn(houseTracks,state.nightHouse)?state.nightHouse:null;
+ // v109: 'cellar' (under the factory) is isolated like the mask room but keeps the factory's Doom score.
+ const nextHouseZone=['mask','paeikeselinn','field','cellar'].includes(state.nightHouse)?state.nightHouse:nightActive&&Object.hasOwn(houseTracks,state.nightHouse)?state.nightHouse:null;
  if(nextHouseZone!==houseZone){houseZone=nextHouseZone;updateBuses();}
  if(houseZone==='interior'&&mode==='world')interiorTime+=dt;else if(houseZone!=='roof')interiorTime=0;
  tuneTube(houseZone==='interior'&&mode==='world'?1:0,dt);
@@ -460,7 +469,12 @@ function update(state,dt){
  const radioGain=radioAllowed?clamp(state.apartmentRadio?.gain||0,0,.85):0;
  const broken=houseZone==='interior'?1:0;
  // v101: the apartment-backroom radios a little quieter overall (about -3 dB).
- if(radioDry&&radioWet){target(radioDry.gain,1-broken*.93,.25);target(radioWet.gain,broken*.52,.25);
+ if(radioDry&&radioWet){
+  // v110: far away the radio is mostly hall (like the tower voice across the map), near it mostly direct.
+  const far=broken?Math.max(0,state.apartmentRadio?.distance??0):0,direct=1/(1+(Math.max(0,far-2)/26)**1.1),hallLevel=.3+.55*smooth(2,70,far);
+  target(radioDry.gain,1-broken*.93,.25);target(radioWet.gain,broken*.52*Math.max(.18,direct),.35);
+  if(radioHall)target(radioHall.gain,broken*.52*hallLevel,.35);
+  if(receiver?.near){target(receiver.near.frequency,Math.max(900,3600*Math.exp(-far/55)),.4);target(receiver.hallDelay.delayTime,Math.min(.6,.03+far/343),.5);}
   // The receiver's noise sources start on the first visit to the backrooms only.
   if(broken&&!radioHiss&&noiseBuf&&receiver)startReception();
   if(radioHiss)tuneReception(state.apartmentRadio?.channels,broken*radioGain);}
@@ -505,7 +519,7 @@ function update(state,dt){
  syncStreamedLayers();
  mixLayer('radio-air',(nightWorld?0:m.radio)*(.62+.38*smooth(-.5,.8,Math.sin(clock*.13)+.35*Math.sin(clock*.41))),scoreBus);
  let fracture=0;
- for(const id of scoreIds){const weight=(houseZone?0:nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);if(id==='factory-residue')fracture=weight*budget*depth*.44;}
+ for(const id of scoreIds){const weight=(houseZone?(houseZone==='cellar'&&id==='factory-residue'?1:0):nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);if(id==='factory-residue')fracture=weight*budget*depth*.44;}
  mixLayer('factory-fracture',fracture,scoreBus);
 }
   // v102: 'carpet' and 'indoor' are the steps inside the night house. The house silences the

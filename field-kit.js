@@ -29,7 +29,7 @@ function create(options){
  function url(p){if(!urls.has(p.id))urls.set(p.id,URL.createObjectURL(p.blob));return urls.get(p.id);}
  function close(resume=true){const wasOpen=!!mode;mode=null;$('fieldMap').hidden=true;$('photoAlbum').hidden=true;body.classList.remove('field-kit-open');if(wasOpen&&resume){options.onClose();previousFocus?.focus?.();}}
  function open(next){if(!options.canOpen())return;previousFocus=document.activeElement;options.onOpen();mode=next;pending=false;body.classList.add('field-kit-open');$('fieldMap').hidden=next!=='map';$('photoAlbum').hidden=next!=='photos';if(next==='map'){updateMap();$('closeMap').focus();}else{renderPhotos();$('closePhotos').focus();}}
- function toggleCamera(){if(!options.canShoot())return;cameraOn=!cameraOn;body.classList.toggle('camera-equipped',cameraOn);$('cameraViewfinder').hidden=!cameraOn;options.clearMovement();options.notice(cameraOn?'Kamera bereit · Leertaste: Aufnahme · J: Fotos · V: wegstecken':'Kamera weggesteckt');}
+ function toggleCamera(){if(!options.canShoot())return;cameraOn=!cameraOn;body.classList.toggle('camera-equipped',cameraOn);$('cameraViewfinder').hidden=!cameraOn;options.clearMovement();options.notice(cameraOn?'Kamera bereit':'Kamera weggesteckt');}
  function shutter(){if(!cameraOn||!options.canShoot()||encoding||pending)return;pending=true;options.clearMovement();}
  function afterRender(canvas){
   if(!pending)return;pending=false;if(!options.canShoot())return;encoding=true;
@@ -41,7 +41,7 @@ function create(options){
     if(!blob||blob.size===0)throw new Error('Leere Aufnahme');
     const p={id,created,blob,x:pose.x,z:pose.z,bearing:bearing(pose.yaw),place:pose.place,width:canvas.width,height:canvas.height};
     photos.unshift(p);selected=p.id;let saved=true;try{await store.save(p);}catch{saved=false;}p.sessionOnly=!saved;
-    options.notice(saved?'Aufnahme gespeichert · J: Fotos / PNG herunterladen':'Aufnahme bereit · J öffnen und PNG speichern. Browserspeicher nicht verfügbar.');
+    options.notice(saved?'Aufnahme gespeichert':'Aufnahme bereit · Browserspeicher nicht verfügbar.');
     $('photoCount').textContent=String(photos.length);if(mode==='photos')renderPhotos();
    }catch{options.notice('Aufnahme fehlgeschlagen. Bitte erneut versuchen.');}finally{encoding=false;}
   },'image/png');}catch{encoding=false;options.notice('Der Browser konnte das Bild nicht aufnehmen.');}

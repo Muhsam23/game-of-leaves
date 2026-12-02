@@ -10,7 +10,8 @@ const PATCHES={
  ceilingLight:{source:'corridorPhoto',quad:[[246,59],[499,44],[499,85],[266,97]]},
  door:{source:'corridorPhoto',quad:[[632,271],[670,247],[670,573],[632,526]]},
  // v90: the damp yellow carpet of the same photograph, rectified from the corridor floor.
- backroomCarpet:{source:'corridorPhoto',quad:[[232,600],[618,600],[758,792],[44,792]],tile:true,flatten:true,calm:.5,resolution:512},
+ // v109: greyer (the user's wish), the material colour adds only a slight yellow cast.
+ backroomCarpet:{source:'corridorPhoto',quad:[[232,600],[618,600],[758,792],[44,792]],tile:true,flatten:true,calm:.5,grey:.72,resolution:512},
  grass:{source:'grassPhoto',quad:[[220,455],[630,449],[640,570],[210,570]],tile:true,resolution:512},
  siding:{source:'dreamPhoto',quad:[[164,86],[190,91],[190,119],[164,113]],tile:true},
  facade:{source:'dreamPhoto',quad:[[204,65],[254,65],[256,127],[204,134]]},
@@ -72,6 +73,7 @@ function create(THREE,textures){
    for(let k=0;k<3;k++)out.data[b+k]=pixels[a+k];out.data[b+3]=255;
   }
   if(patch.flatten)flattenSeamless(out.data,size,patch.calm||0);
+  if(patch.grey)for(let i=0;i<size*size*4;i+=4){const d=out.data,l=.3*d[i]+.59*d[i+1]+.11*d[i+2];for(let k=0;k<3;k++)d[i+k]=Math.round(l+(d[i+k]-l)*(1-patch.grey));}
   // Opposite margins blend only source pixels, removing a hard repeated edge.
   else if(patch.tile){const raw=out.data.slice(),edge=Math.round(size*.07);for(let y=0;y<size;y++)for(let x=0;x<size;x++)for(let k=0;k<3;k++){
    const i=(y*size+x)*4+k,wx=Math.max(0,1-Math.min(x,last-x)/edge)*.5,wy=Math.max(0,1-Math.min(y,last-y)/edge)*.5;

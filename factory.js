@@ -8,6 +8,9 @@ const bounds={x0:-175,x1:-81,z0:178,z1:224},pieces=[],plants=[],vines=[];
 // x -125..-123; the stair descends from z 195 towards -z (station coordinates: game x+124, z-190).
 const stair={x:-124,z0:190,z1:195,walk:1,body:1.3};
 const stairHole={x0:-124.97,x1:-123.03,z0:190.03,z1:194.97};
+// v111: the machine hall (maschinenhalle.js, from Unreal_Nova_2000_Maschinenhalle_Teststation v3)
+// roofs the old south-west courtyard again. Its data is ready before this file runs.
+const MH=window.NovaMaschinenhalle?.data||null;
 const random=T.rng(20001986),range=(a,b)=>a+(b-a)*random();
 function box(out,x,y,z,sx,sy,sz,cell=0,color=null,solid=true,extra=null){
  const p={x,y:base+y,z,sx,sy,sz,cell,geo:'box',t:1,solid,factory:true};
@@ -167,9 +170,11 @@ for(let x=-174;x<-82;x+=1.45){
 for(let z=179;z<224;z+=1.5){climb(-175.29,z,-Math.PI/2,9.7);if(random()>.2)climb(-80.71,z,Math.PI/2,9.4);}
 for(const x of [-150,-128,-105])for(const z of [200,224])climb(x,z+.34,0,8.6);
 function contains(x,z){return x>bounds.x0&&x<bounds.x1&&z>bounds.z0&&z<bounds.z1;}
+// v111: ceiling slabs of the hall (attic floor) and the plants that stay under the new roof.
+if(MH){pieces.push(...MH.slabPieces);const kept=MH.plants(plants);plants.length=0;plants.push(...kept);}
 function aisle(x,z){return (Math.abs(x+145)<3.4&&z>178&&z<240)||(x>-173&&x<-83&&Math.abs(z-209.5)<1.4);}
 function plantArea(x,z){
- if(aisle(x,z))return false;
+ if(aisle(x,z)||MH?.excludes(x,z))return false;
  if(!contains(x,z))return true;
  return (x<-151&&z<198)||(x>-104&&z<198)||(z>220&&Math.abs(x+145)>6);
 }
@@ -196,7 +201,7 @@ function pieceGeometry(THREE,p){
 // game's flora renderer leaves them out (trees keep their trunk collision in the population).
 const pad=T.ruins[0];
 function drawsFlora(p){return p.x>pad.x0&&p.x<pad.x1&&p.z>pad.z0&&p.z<pad.z1&&((!p.support&&!String(p.type||'').startsWith('tree_'))||p.support==='ruin-ground'||p.support==='masonry'||String(p.support||'').startsWith('factory'));}
-const nearStair=(x,z)=>Math.abs(x-stair.x)<2.8&&z>stair.z0-1.6&&z<stair.z1+1.6;
+const nearStair=(x,z)=>(Math.abs(x-stair.x)<2.8&&z>stair.z0-1.6&&z<stair.z1+1.6)||!!MH?.nearStair(x,z);
 // Collision of the factory solids at a given floor height (vegetation placement only).
 const solidGrid=new Map(),SG=4;
 for(const p of pieces){if(!p.solid)continue;const s={x0:p.x-p.sx/2,x1:p.x+p.sx/2,y0:p.y-p.sy/2,y1:p.y+p.sy/2,z0:p.z-p.sz/2,z1:p.z+p.sz/2};
@@ -211,10 +216,13 @@ function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
  // photo concrete in world space, Iskra 226 workstations, rack panels, denser vegetation.
  const group=new THREE.Group();group.name='Computerfabrik · Fotobeton und Bewuchs';scene.add(group);
  const look=window.NovaKellerLook.create(THREE,{texture:options.texture,textures});
+ // v111: machine hall and attic (models, ivy, weathering). The game's loading screen waits for it.
+ const hall=MH&&options.binary?window.NovaMaschinenhalle.prepare(THREE,{texture:options.texture,binary:options.binary,textures,look,scene,renderer:options.renderer,camera:options.camera,loading:options.loading}):null;
  look.buildFactory(group,pieces,{floorY:floor});
+ if(hall)hall.patchFactoryMaterials(look.materials);
  const growth={plants:plants.filter(p=>!(Math.abs(p.x-stair.x)<2.4&&p.z>stair.z0-1.4&&p.z<stair.z1+1.4)),vines,ruinPad:{x0:pad.x0,x1:pad.x1,z0:pad.z0,z1:pad.z1},
   plantArea:(x,z)=>plantArea(x,z)&&!nearStair(x,z),aisle,inside:contains,nearStair,pieces,bounds,
-  floorY:(x,z)=>contains(x,z)?floor:T.height(x,z),blocked:solidAt};
+  floorY:(x,z)=>contains(x,z)?floor:T.height(x,z),blocked:solidAt,runnerSeeds:MH?MH.runnerSeeds:[]};
  const flora=look.buildFlora(group,growth,{windTime:options.windTime,floorY:floor});
  // Trunks of the extra young trees (the game's own factory trees collide through the population).
  const trunks=flora.trunks.filter(t=>!t.game);
@@ -253,7 +261,7 @@ function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
   if(playing)time+=dt;
   // Daylight level from the game's sky light (day .82, night about .016): the added daylight
   // term and the plant glow go dark at night.
-  if(ambient)look.setDay((ambient.intensity-.016)/(.82-.016));flora.update(playing?dt:0);
+  if(ambient)look.setDay((ambient.intensity-.016)/(.82-.016));flora.update(playing?dt:0);hall?.update(dt,camera);
   const strength=state.strength,active=state.inside;
   maze.update(camera,dt,playing);faults.visible=active&&!travel.active;portal.visible=active&&!travel.active&&camera.position.x<passage.thresholdX+.05;
   // Brief, asynchronous faults on individual objects; no full-screen flash.
@@ -284,7 +292,8 @@ function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
   if(portal.visible){maze.returnPortal.visible=true;renderer.setRenderTarget(target);renderer.render(beyond,camera);maze.returnPortal.visible=returnVisible;}
   renderer.setRenderTarget(previous);
  }
- return{update,group,faults,portal,beyond,target,maze,look,flora,get time(){return time;}};
+ return{update,group,faults,portal,beyond,target,maze,look,flora,hall,get time(){return time;}};
 }
-window.NovaFactory={passage,vestibulePieces,bounds,base,floor,pieces,plants,vines,contains,aisle,plantArea,createTraversal,pieceGeometry,createVisuals,stair,stairHole,drawsFlora};
+window.NovaFactory={passage,vestibulePieces,bounds,base,floor,pieces,plants,vines,contains,aisle,plantArea,createTraversal,pieceGeometry,createVisuals,stair,stairHole,drawsFlora,hall:MH,
+ hallGround:(x,z,y)=>MH?MH.groundAt(x,z,y):null,hallBlocked:(x,z,y,r)=>MH?MH.blocked(x,z,y,r):false,hallUpper:(x,z,y)=>!!MH?.upper(x,z,y)};
 })();

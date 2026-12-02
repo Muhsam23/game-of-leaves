@@ -69,9 +69,9 @@ window.NovaMaskGame={create({THREE,scene,waterMaterial,settlements:S,textures,te
  function target(eye,look,player,allowed=true){
   if(!allowed)return null;
   if(inside){
-   if(aim(eye,look,exit))return{id:'mask-room-exit',kind:'maskDoor',label:'E · öffnen'};
-   if(!owned&&aim(eye,look,spaces.maskPosition,3.0,0))return{id:'gasmask',kind:'gasmask',label:'E · aufsetzen'};
-  }else if(Math.abs(player.walkY-entry.y)<.4&&eye.x<entry.x&&aim(eye,look,entry))return{id:'mask-room-entry',kind:'maskDoor',label:'E · öffnen'};
+   if(aim(eye,look,exit))return{id:'mask-room-exit',kind:'maskDoor',label:'Tür'};
+   if(!owned&&aim(eye,look,spaces.maskPosition,3.0,0))return{id:'gasmask',kind:'gasmask',label:'Gasmaske'};
+  }else if(Math.abs(player.walkY-entry.y)<.4&&eye.x<entry.x&&aim(eye,look,entry))return{id:'mask-room-entry',kind:'maskDoor',label:'Tür'};
   return null;
  }
  function take(){if(owned||!inside)return false;owned=true;tableLift=true;return toggle();}

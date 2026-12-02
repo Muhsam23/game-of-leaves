@@ -4,6 +4,8 @@
 // is drawn from its own random number, with the settings the user chose in the test station: every
 // kind at 3, chemistry and ageing at 0, interference at its maximum (2.5), paper and print mixed.
 // E reads a sheet in a full-screen view (E, Esc or a click closes it).
+// v109: the reader's inline display:flex beat the hidden attribute, so a read sheet stayed in front
+// for good (both backrooms). Its display is now switched directly.
 (() => {
 'use strict';
 const OPTIONS={weights:{glyph:3,neural:3,stat:3,chem:0,xrow:3,glitch:3,error:3,ascii:3},glitch:2.5,age:0,paper:'auto',medium:'auto'};
@@ -87,16 +89,15 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,document:
  function ensureReader(){
   if(reader)return reader;
   const wrap=doc.createElement('div');wrap.id='paperReader';wrap.hidden=true;
-  wrap.style.cssText='position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(6,6,5,.82)';
+  wrap.style.cssText='position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(6,6,5,.82)';
   const c=doc.createElement('canvas');c.width=READER.w;c.height=READER.h;c.style.cssText='height:min(calc(100vh - 80px),calc((100vw - 32px)*4/3));width:auto;aspect-ratio:3/4;filter:drop-shadow(0 14px 34px rgba(0,0,0,.55))';
-  const hint=doc.createElement('div');hint.textContent='E · Esc · Klick: weglegen';hint.style.cssText='font:13px monospace;color:#c9c2a8;letter-spacing:.08em';
-  wrap.append(c,hint);doc.body.appendChild(wrap);wrap.addEventListener('click',close);
+  wrap.append(c);doc.body.appendChild(wrap);wrap.addEventListener('click',close);
   // Above the game's own key handling while the sheet is up.
   globalThis.addEventListener('keydown',ev=>{if(!openSeed&&openSeed!==0)return;ev.stopImmediatePropagation();ev.preventDefault();if(['KeyE','Escape','Space','Enter'].includes(ev.code))close();},true);
   reader={wrap,canvas:c};return reader;
  }
- function open(t){const r=ensureReader(),s=t.sheet||t;openSeed=s.seed;NB.render(r.canvas,s.seed,OPTIONS);r.wrap.hidden=false;stats.opened++;onOpen?.(s);return true;}
- function close(){if(openSeed===null)return;openSeed=null;if(reader)reader.wrap.hidden=true;onClose?.();}
+ function open(t){const r=ensureReader(),s=t.sheet||t;openSeed=s.seed;NB.render(r.canvas,s.seed,OPTIONS);r.wrap.hidden=false;r.wrap.style.display='flex';stats.opened++;onOpen?.(s);return true;}
+ function close(){if(openSeed===null)return;openSeed=null;if(reader){reader.wrap.hidden=true;reader.wrap.style.display='none';}onClose?.();}
  function reset(){for(const slot of [...shown.keys()])hide(slot);rooms.clear();queue.length=0;stats.rolled=stats.rooms=stats.sheets=stats.opened=0;close();}
  return{room,fixed,show,hide,setVisible,target,open,close,pump,reset,makeSheets,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
 }

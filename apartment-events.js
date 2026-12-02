@@ -38,7 +38,7 @@ function create(THREE,scene,settlements,karinTexture,environment={}){
   goal=null;searchDelay=3;
  }
  const generator=new window.NovaKarinMarkov.WaldegraveMarkov(window.NovaKarinCorpus);let near=false,dialogue=false,time=0;
- const speech=document.createElement('div');speech.id='karinSpeech';speech.hidden=true;speech.innerHTML='<p></p><small>E · weiter &nbsp; Esc · schließen</small>';document.body.appendChild(speech);
+ const speech=document.createElement('div');speech.id='karinSpeech';speech.hidden=true;speech.innerHTML='<p></p>';document.body.appendChild(speech);
  // v108: a loaded game keeps the binocular and the vodka shots.
  function restore(s){if(!s)return;bottle.shots=Math.max(0,Math.min(10,s.shots|0));if(bottle.shots>=10)bottleRoot.visible=false;if(s.binocular){binocular.owned=true;binoRoot.visible=false;}}
  function reset(){bottle.shots=0;binocular.owned=false;binocular.zoom=false;bottleRoot.visible=binoRoot.visible=true;dialogue=false;speech.hidden=true;near=false;resetKarin();}

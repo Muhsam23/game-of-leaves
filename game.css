@@ -284,29 +284,84 @@ body:not(.title-screen) #novaTerm #ntTerm{padding:28px 30px 16px}
 #quitScreen button::before{content:"[ "}#quitScreen button::after{content:" ]"}
 #quitScreen button:hover,#quitScreen button:focus-visible{background:#5fe889;color:#000;text-shadow:none}
 body.nova-terminal #audioGate{font-family:"Consolas","Lucida Console","Courier New",monospace;background:#000;color:#5fe889;border:1px solid #123a22;text-shadow:0 0 6px rgba(95,232,137,.28);letter-spacing:.08em}
-/* v108: plant and mushroom info cards ("Nachher" from the GUI draft): mono font, near-black box, thin dim-green
-   line, no shadow. Photos and layout unchanged. */
-#observation,#mushroomObservation{font-family:"Consolas","Lucida Console",monospace;background:#050907f2;border:1px solid #2c5a3a;box-shadow:none;padding:22px 30px 24px}
-#observation .eyebrow,#mushroomObservation .eyebrow{font-size:12px;letter-spacing:.16em;color:#4fae6f;padding-bottom:9px;border-bottom:1px solid #1d3a27;margin-right:24px}
-#observation h2,#mushroomObservation h2{font:normal 25px/1.2 "Consolas","Lucida Console",monospace;letter-spacing:.02em;color:#e4e6d6;margin:16px 0 4px}
-#observation i,#mushroomObservation i{font-style:normal;font-size:13px;color:#9fb09d}
-#observation .plant-family,#mushroomObservation .plant-family{font-size:11px;letter-spacing:.06em;color:#6f8a72;margin:6px 0 18px}
-#observation .plant-photo,#mushroomObservation .plant-photo{background:#000;border:1px solid #1d3a27}
-#observation .plant-photo figcaption,#mushroomObservation .plant-photo figcaption{color:#80927f}
-#observation a,#mushroomObservation a{color:#7fc792}
-#observation .plant-facts,#mushroomObservation .plant-facts{gap:16px}
-#observation .plant-facts h3,#mushroomObservation .plant-facts h3{font-size:11px;letter-spacing:.14em;color:#4fae6f}
-#observation .plant-facts p,#mushroomObservation .plant-facts p{font-size:13.5px;line-height:1.62;color:#cfd5c6}
-#observation .plant-evidence,#mushroomObservation .plant-evidence{border-top:1px solid #1d3a27}
-#observation .plant-evidence p,#mushroomObservation .plant-evidence p{color:#80927f}
-#observation #closeObservation,#mushroomObservation #closeMushroom{top:14px;right:14px;font-size:20px;color:#4fae6f;padding:0 6px;line-height:1.2;border:0;background:none}
-#observation #closeObservation:hover,#mushroomObservation #closeMushroom:hover{background:#4fae6f;color:#000}
-#observation .primary,#mushroomObservation .primary{width:auto;display:inline-block;padding:4px 6px;margin-top:22px;border:0;background:none;font-size:13px;letter-spacing:.1em;color:#cfd5c6}
-#observation .primary:before,#mushroomObservation .primary:before{content:"[ ";color:#4fae6f}
-#observation .primary:after,#mushroomObservation .primary:after{content:" ]";float:none;color:#4fae6f}
-#observation .primary:hover,#mushroomObservation .primary:hover,#observation .primary:focus-visible,#mushroomObservation .primary:focus-visible{background:#4fae6f;color:#000}
-#observation .primary:hover:before,#mushroomObservation .primary:hover:before,#observation .primary:hover:after,#mushroomObservation .primary:hover:after{color:#000}
-#observation::-webkit-scrollbar,#mushroomObservation::-webkit-scrollbar{width:6px}#observation::-webkit-scrollbar-thumb{background:#2c5a3a}
-#observation,#mushroomObservation{scrollbar-width:thin;scrollbar-color:#2c5a3a transparent}
-#mushroomObservation .mushroom-attribution{color:#80927f}
-#mushroomObservation h2{margin-top:4px;margin-right:30px}
+/* v109: plant and mushroom cards as windows of the menu terminal (Feldnotizen-Teststation, approved without
+   scanlines, without amber and without the fold-open effect). Header: name left, number right; no "FELDNOTIZ".
+   Photo left, text right behind the menu's vertical divider; only the text scrolls. Photos unchanged. */
+.nc{--ph:#5fe889;--ph-hi:#b9f7cb;--ph-dim:#2f7d4b;--ph-faint:#123a22;--inv:#000;--glow:0 0 6px rgba(95,232,137,.28)}
+#observation.nc,#mushroomObservation.nc{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);
+ width:min(1040px,94vw);height:min(680px,90vh);max-width:none;max-height:none;padding:0;overflow:hidden;
+ display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+ background:rgba(0,0,0,.9);border:1px solid var(--ph-faint);box-shadow:none;
+ color:var(--ph);text-shadow:var(--glow);font:15px/1.45 "Consolas","Lucida Console","Courier New",monospace;letter-spacing:.03em}
+.nc[hidden]{display:none!important}
+.nc button{font:inherit;color:inherit;text-shadow:inherit;background:none;border:0;padding:0;margin:0;width:auto;letter-spacing:inherit;text-align:inherit}
+.nc button:hover,.nc button:focus-visible{background:var(--ph);color:var(--inv);text-shadow:none;outline:none}
+.nc .nc-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:26px 30px 0;padding-bottom:8px;border-bottom:1px solid var(--ph-faint)}
+#observation.nc h2,#mushroomObservation.nc h2{margin:0;font-weight:normal;font-size:17px;line-height:1.3;font-family:inherit;letter-spacing:.14em;text-transform:uppercase;color:var(--ph-hi)}
+.nc .nc-right{display:flex;align-items:baseline;gap:18px;white-space:nowrap;color:var(--ph-dim);font-size:13px;letter-spacing:.1em}
+.nc .nc-nr b{font-weight:normal;color:var(--ph)}
+#observation.nc #closeObservation,#mushroomObservation.nc #closeMushroom{position:static;font-size:13px;padding:0 3px;color:var(--ph-dim);line-height:inherit;border:0;background:none}
+#observation.nc #closeObservation:hover,#mushroomObservation.nc #closeMushroom:hover,#observation.nc #closeObservation:focus-visible,#mushroomObservation.nc #closeMushroom:focus-visible{color:var(--inv);background:var(--ph)}
+.nc .nc-sub{margin:9px 30px 0;font-size:13px;color:var(--ph-dim)}
+#observation.nc i,#mushroomObservation.nc i{font-style:normal;font-size:13px;color:var(--ph)}
+#observation.nc .plant-family{display:inline;margin:0;font-size:13px;letter-spacing:.03em;color:var(--ph-dim)}
+.nc .plant-grid{display:grid;grid-template-columns:minmax(240px,.82fr) minmax(300px,1fr);gap:0;align-items:stretch;min-height:0;margin:18px 30px 0}
+#observation.nc .plant-photo,#mushroomObservation.nc .plant-photo{position:relative;align-self:start;margin:0 30px 0 0;padding:6px;background:#000;border:1px solid var(--ph-faint);text-shadow:none}
+.nc .plant-photo img{height:auto;max-height:clamp(200px,calc(min(680px,90vh) - 250px),430px)}
+#observation.nc .plant-photo figcaption,#mushroomObservation.nc .plant-photo figcaption{font-size:11px;line-height:1.5;color:var(--ph-dim);padding:8px 2px 2px}
+.nc a,#observation.nc a,#mushroomObservation.nc a{font-size:inherit;color:var(--ph);text-decoration:underline dotted;text-underline-offset:3px}
+.nc a:hover,.nc a:focus-visible{background:var(--ph);color:var(--inv);text-decoration:none;outline:none}
+#observation.nc .plant-facts,#mushroomObservation.nc .plant-facts{display:block;min-height:0;overflow:auto;padding:0 12px 6px 30px;border-left:1px solid var(--ph-faint);scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent;overscroll-behavior:contain}
+.nc .plant-facts::-webkit-scrollbar{width:6px}.nc .plant-facts::-webkit-scrollbar-thumb{background:var(--ph-dim)}
+.nc .plant-facts section{margin:0 0 18px}
+#observation.nc .plant-facts h3,#mushroomObservation.nc .plant-facts h3{margin:0 0 6px;font-size:13px;letter-spacing:.14em;color:var(--ph-dim);text-transform:uppercase;font-weight:normal}
+#observation.nc .plant-facts p,#mushroomObservation.nc .plant-facts p{margin:0;font-size:14.5px;line-height:1.55;color:var(--ph)}
+.nc #speciesDescription{white-space:pre-line}
+#observation.nc .plant-evidence{border-top:1px solid var(--ph-faint);padding-top:12px}
+#observation.nc .plant-evidence p{font-size:13px;color:var(--ph-dim)}
+#mushroomObservation.nc .mushroom-attribution{margin:0 0 6px;padding-top:12px;border-top:1px solid var(--ph-faint);font-size:12px;color:var(--ph-dim)}
+#mushroomObservation.nc .mushroom-attribution a{font-size:12px}
+#observation.nc #speciesPhotoError,#mushroomObservation.nc #mushroomPhotoError{padding:18px;font-size:13px;color:var(--ph-dim)}
+.nc .nc-foot{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:14px 30px 0;padding:12px 0 14px;border-top:1px solid var(--ph-faint);font-size:13px;color:var(--ph-dim);white-space:nowrap;overflow:hidden}
+#observation.nc .primary,#mushroomObservation.nc .primary{width:auto;display:inline-block;margin:0;padding:2px 3px;border:0;background:none;font-size:15px;letter-spacing:.07em;color:var(--ph-hi)}
+#observation.nc .primary:before,#mushroomObservation.nc .primary:before{content:"[ ";color:inherit}
+#observation.nc .primary:after,#mushroomObservation.nc .primary:after{content:" ]";float:none;color:inherit}
+#observation.nc .primary:hover,#mushroomObservation.nc .primary:hover,#observation.nc .primary:focus-visible,#mushroomObservation.nc .primary:focus-visible{background:var(--ph);color:var(--inv);text-shadow:none}
+#observation.nc .primary:hover:before,#observation.nc .primary:hover:after,#mushroomObservation.nc .primary:hover:before,#mushroomObservation.nc .primary:hover:after{color:var(--inv)}
+.nc .nc-keys,.nc .nc-clock{flex:1 1 0;overflow:hidden;text-overflow:ellipsis}
+.nc .nc-clock{text-align:right}
+@media(max-width:760px){
+ #observation.nc,#mushroomObservation.nc{width:96vw;height:94vh}
+ .nc .plant-grid{grid-template-columns:1fr;overflow:auto;margin:14px 18px 0}
+ #observation.nc .plant-photo,#mushroomObservation.nc .plant-photo{margin:0 0 16px}
+ .nc .plant-photo img{height:230px}
+ #observation.nc .plant-facts,#mushroomObservation.nc .plant-facts{overflow:visible;padding:0;border-left:0}
+ .nc .nc-head,.nc .nc-foot,.nc .nc-sub{margin-left:18px;margin-right:18px}
+}
+/* the game behind a card is dimmed like behind the pause menu; the HUD hides as with the mushroom card */
+body:has(#observation:not([hidden])) #world,body.mushroom-open #world{filter:brightness(.3) saturate(.4) blur(3px)}
+body:has(#observation:not([hidden])) #hud,body:has(#observation:not([hidden])) #bottom,body:has(#observation:not([hidden])) #reticle,body:has(#observation:not([hidden])) #touchControls,body:has(#observation:not([hidden])) #notice{display:none!important}
+/* v110: Inhaltsstoffe und Quellen auf Pflanzen und Pilzkarten */
+.nc .plant-facts section[hidden]{display:none}
+.nc .plant-refs{border-top:1px solid var(--ph-faint);padding-top:12px}
+#observation.nc .nc-refs,#mushroomObservation.nc .nc-refs{margin:0;padding:0 0 0 2.2em;font-size:13px;line-height:1.5;color:var(--ph-dim)}
+.nc .nc-refs li{margin:0 0 5px}
+.nc .nc-refs li::marker{color:var(--ph-dim)}
+#observation.nc .nc-refs a,#mushroomObservation.nc .nc-refs a{font-size:13px;overflow-wrap:anywhere}
+/* v110: interaction hints are only the bound letters, faint and borderless at the bottom right. */
+#keyHint{position:fixed;z-index:8;right:28px;bottom:20px;color:#e8e6da;opacity:.38;font:13px/1 Consolas,"Lucida Console",monospace;letter-spacing:.06em;white-space:pre;text-shadow:0 1px 2px #000a;background:none;border:0;padding:0;pointer-events:none;user-select:none}
+#keyHint[hidden],.menu-open #keyHint,.inventory-open #keyHint,.document-open #keyHint,.mushroom-open #keyHint,.game-over #keyHint{display:none!important}
+/* v110: sheets of the Rechenstelle with glyph systems and footnotes (document-glyphs.js) */
+.document-body.dg-sheet{white-space:normal}
+.document-body .dg-p{margin:0 0 1.15em;white-space:pre-wrap}
+.document-body .dg-ref{font-size:.6em;line-height:0;vertical-align:super;margin-left:1px}
+.document-body .dg-strike{text-decoration:line-through;text-decoration-color:#9c2a22;text-decoration-thickness:2px}
+.document-body .dg-block{font:13px/1.0 Consolas,'Lucida Console','Courier New','Segoe UI Symbol',monospace;white-space:pre;overflow:hidden;margin:.2em 0 1.5em;padding:0;color:inherit;background:none;border:0}
+.document-body .dg-formula,.document-body .dg-glyph,.document-body .dg-neural,.document-body .dg-xrow{line-height:1.45}
+.document-body .dg-blue{color:#27408f}
+.terminal-document .document-body .dg-blue{color:#8fb3e8}
+.document-body .dg-mirror{transform:scaleX(-1);font-size:16px;white-space:pre-wrap;text-align:right}
+.document-body .dg-stair{font-size:16px}
+.document-body .dg-notes{margin-top:1.8em;padding-top:.8em;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 35%,transparent);font:13px/1.5 'Courier New',monospace;white-space:normal}
+.document-body .dg-note{margin:0 0 .55em;padding-left:2.4em;text-indent:-2.4em}
+.document-body .dg-note sup{display:inline-block;min-width:2.1em;text-indent:0;font-size:.85em;vertical-align:baseline}

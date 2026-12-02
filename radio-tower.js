@@ -30,7 +30,7 @@ function create(landmarks,{onImpact=()=>{},blocked=()=>false}={}){
    near=Math.max(near,Math.min(a,b));far=Math.min(far,Math.max(a,b));if(near>far)return null;
   }
   if(look.y<0){const floorHit=(t.platformY-eye.y)/look.y;if(floorHit>0&&floorHit<near&&supported(eye.x+look.x*floorHit,eye.z+look.z*floorHit))return null;}
-  return{id:'radio-ladder',kind:'radioLadder',label:'E · Absteigen'};
+  return{id:'radio-ladder',kind:'radioLadder',label:'Leiter'};
  }
  function begin(p,to,next,duration){transition={from:{x:p.x,z:p.z,walkY:p.walkY},to,next,time:0,duration};mode='landing';}
  function tryGrab(p){

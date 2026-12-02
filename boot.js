@@ -37,7 +37,7 @@ let gate=null;
 function hideGate(){if(gate){gate.remove();gate=null;}}
 function showGate(){
  if(gate||!enabled||!menu||window.nova?.getState?.().playing)return;
- gate=document.createElement('button');gate.id='audioGate';gate.type='button';gate.textContent='Klicken oder Taste drücken · Ton einschalten';
+ gate=document.createElement('button');gate.id='audioGate';gate.type='button';gate.textContent='Ton einschalten';
  const unlock=e=>{e.preventDefault();e.stopPropagation();activate();};
  gate.addEventListener('pointerdown',unlock);gate.addEventListener('click',unlock);
  document.body.appendChild(gate);gate.focus({preventScroll:true});

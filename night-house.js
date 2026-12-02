@@ -58,7 +58,7 @@ function buildSpec(seed,path=[],toySeed=0){
   // Leave the central cross and all four door approaches clear in every seed.
   const x=-s.rx+2.15,z=-s.rz+2.05;
   if(s.theme===0||s.theme===1){
-   add(x,z,2,3,.35,'wood');add(x,z,1.9,2.9,.22,'cloth',.46);add(x,z-1.48,2.1,.16,1.1,'wood');
+   // v109: the bed (frame, mattress, headboard) is gone from every apartment of the backroom.
    add(s.rx-1.3,-s.rz+1.3,1.3,.7,1.9,'wood');
   }else if(s.theme===2){
    add(x,z,3,.9,.6,'cloth');add(x,z-.43,3,.2,1.2,'cloth');add(x,z+1.35,1.3,.85,.08,'wood',.6);add(x,z+1.35,.55,.45,.55,'wood',.28);
@@ -217,7 +217,9 @@ function furnishRooms(s){
  function addFurniture(kind,x,z,yaw=0){if(S?.furniturePieces)s.furniture.push(...S.furniturePieces(kind,x,z,yaw));}
  function addRadio(x,z,room,end=-1){
   const yaw=end===1?Math.PI:0;addFurniture('sideboard',x,z,yaw);addFurniture('radio',x,z,yaw);
-  s.radios.push({id:'night-radio-'+s.seed+'-'+s.radios.length,kind:'radio',number:s.radios.length+1,x,y:1.095,z,end,floor:0,on:false,station:0,room});
+  // v110: the backroom radios receive the radio tower's machine station as their first frequency
+  // (synthetic voice, as on the tower) and the music stations after it. 'path' places them in the house graph.
+  s.radios.push({id:'night-radio-'+s.seed+'-'+s.radios.length,kind:'radio',number:s.radios.length+1,x,y:1.095,z,end,floor:0,on:false,station:0,room,band:'night',path:s.path});
  }
  for(const [i,b]of s.branches.entries()){
   const roll=r(),kind=roll<.22?'pool':roll<.39?'hall':roll<.56?'playroom':'furnished';
@@ -444,7 +446,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
  mats.water=new THREE.MeshPhongMaterial({color:0x3d929b,transparent:true,opacity:.52,depthWrite:false,shininess:80,side:THREE.DoubleSide});mats.water.userData.time={value:0};
  mats.water.onBeforeCompile=shader=>{shader.uniforms.poolTime=mats.water.userData.time;shader.vertexShader='varying vec3 poolPosition;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npoolPosition=position;');shader.fragmentShader='uniform float poolTime;varying vec3 poolPosition;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat ripple=sin(poolPosition.x*2.7+poolTime*.5+sin(poolPosition.z*1.6-poolTime*.3));diffuseColor.rgb*=.92+.12*ripple;');};
  mat('blindPanel',0xcfc8a4);mat('darkHall',0x3a3727);mat('darkFloor',0x2b281c);
- for(const [name,color]of [['shadeWall',0xf4f0d8],['shadeFloor',0xfff6dc],['shadeCeil',0xffffff]])mats[name]=new THREE.MeshLambertMaterial({color,vertexColors:true,side:THREE.DoubleSide});
+ for(const [name,color]of [['shadeWall',0xf4f0d8],['shadeFloor',0xf4f0e0],['shadeCeil',0xffffff]])mats[name]=new THREE.MeshLambertMaterial({color,vertexColors:true,side:THREE.DoubleSide});
  for(const name of ['wall','floor','ceiling','darkHall','darkFloor','fittedCarpet0','fittedCarpet1','fittedCarpet2','shadeWall','shadeFloor','shadeCeil'])if(mats[name])noTile(mats[name],name);
  mat('towerBrick',0xb5b3a8);mat('towerHead',0xbab8ab);mat('towerWindow',0xffffff);mat('towerRim',0x63605a);
  let photoTiles=null;
@@ -453,8 +455,9 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
   for(const [m,t]of [['wall','wallpaper'],['ceiling','ceiling'],['door','door'],['roof','roof'],['grass','grass'],['facade','facade'],['ceilingLight','ceilingLight'],['towerBrick','towerBrick'],['towerHead','towerHead'],['towerWindow','towerWindow']]){mats[m].map=photoTiles[t];mats[m].color.setHex(m==='wall'?0xf4f0d8:0xffffff);mats[m].needsUpdate=true;}
   for(let i=0;i<3;i++){mats['house'+i].map=photoTiles.siding;mats['house'+i].color.setHex(0xffffff);mats['house'+i].needsUpdate=true;}
   // v90: Backrooms carpet everywhere a plain floor was; fitted carpets keep slight tints.
-  mats.floor.map=photoTiles.backroomCarpet;mats.floor.color.setHex(0xfff6dc);mats.floor.needsUpdate=true;
-  for(const [i,c]of [0xf2e3bb,0xe8dcb6,0xf6ebc6].entries()){mats['fittedCarpet'+i].map=photoTiles.backroomCarpet;mats['fittedCarpet'+i].color.setHex(c);mats['fittedCarpet'+i].needsUpdate=true;}
+  mats.floor.map=photoTiles.backroomCarpet;mats.floor.color.setHex(0xf4f0e0);mats.floor.needsUpdate=true;
+  // v109: greyish carpet with a slight yellow cast (was clearly yellow).
+  for(const [i,c]of [0xebe5cf,0xe3decb,0xf0ead5].entries()){mats['fittedCarpet'+i].map=photoTiles.backroomCarpet;mats['fittedCarpet'+i].color.setHex(c);mats['fittedCarpet'+i].needsUpdate=true;}
   mats.darkHall.map=photoTiles.wallpaper;mats.darkHall.needsUpdate=true;mats.darkFloor.map=photoTiles.backroomCarpet;mats.darkFloor.needsUpdate=true;
   mats.blindPanel.map=photoTiles.wallpaper;mats.blindPanel.color.setHex(0xcfc8a4);mats.blindPanel.needsUpdate=true;
   for(const [m,t]of [['shadeWall','wallpaper'],['shadeFloor','backroomCarpet'],['shadeCeil','ceiling']]){mats[m].map=photoTiles[t];mats[m].needsUpdate=true;}
@@ -1119,21 +1122,27 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
  function cycleRadio(r){const station=settlements.cycleRadio(r);updateRadioLamps();return station;}
  function setRadioLamp(o){o.material=radioStates.get(o.userData.radioId)?.on?mats.radioOn:mats.radioOff;}
  function updateRadioLamps(){for(const o of radioLamps)setRadioLamp(o);}
+ // v110: radio level falls off very slowly with distance, also across rooms. Radios in rooms
+ // that are not loaded are placed by their distance in the house graph (doors between the rooms).
+ const ROOM_STEP=12;
+ const radioGain=d=>Math.max(.03,.85/(1+(Math.max(0,d-1.5)/22)**1.2));
+ function graphDistance(a,b){if(!a||!b)return 4*ROOM_STEP;let common=0;while(common<a.length&&common<b.length&&a[common]===b[common])common++;return(a.length-common+b.length-common)*ROOM_STEP;}
  function radioMix(eye,yaw){
-  const channels=settlements.radioStations.map(s=>({id:s.id,gain:0,pan:0}));let gain=0,pan=0;
-  if(!active||mode!=='interior')return{gain,pan,channels};
+  const channels=[...settlements.radioStations,{id:'radio-plane'}].map(s=>({id:s.id,gain:0,pan:0,distance:Infinity}));let gain=0,pan=0,distance=Infinity;
+  const pick=r=>{const st=settlements.stationOf(r);return st?channels.find(c=>c.id===st.id):null;};
+  if(!active||mode!=='interior')return{gain,pan,channels,distance:null};
   const entries=current.radios.map(r=>({r:radioRecord(r),x:r.x,y:r.y,z:r.z}));
   // Adjacent receivers keep fading through the same portals used by movement.
   for(const link of adjacent)for(const r of link.spec.radios){const mapped=window.NovaHousePortals.map(link.to,link.from,r);entries.push({r:radioRecord(r),...mapped});}
-  for(const p of entries){if(!p.r.on)continue;const dx=p.x-eye.x,dz=p.z-eye.z,d=Math.hypot(dx,p.y-eye.y,dz);if(d>=38)continue;
-   const g=.85/(1+(Math.max(0,d-1.2)/8)**1.5)*(1-window.NovaTerrain.smooth(24,38,d)),stereo=clamp((dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,d),-.85,.85),channel=channels[p.r.station-1];
-   if(channel&&g>channel.gain){channel.gain=g;channel.pan=stereo;}if(g>gain){gain=g;pan=stereo;}
+  const placed=new Set();
+  const offer=(r,g,p,d)=>{const channel=pick(r);if(channel&&g>channel.gain){channel.gain=g;channel.pan=p;channel.distance=d;}if(g>gain){gain=g;pan=p;distance=d;}};
+  for(const p of entries){if(!p.r.on)continue;const dx=p.x-eye.x,dz=p.z-eye.z,d=Math.hypot(dx,p.y-eye.y,dz);placed.add(p.r.id);
+   const stereo=clamp((dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,d),-.85,.85);offer(p.r,radioGain(d),stereo,d);
   }
-  // v91: a radio once switched on in the backrooms follows the player everywhere, from no
-  // particular direction, until it is switched off again.
-  for(const r of radioStates.values()){if(!r.on)continue;const channel=channels[r.station-1],g=.5,drift=.3*Math.sin(nowMs()*.00017+r.number*1.7);
-   if(channel&&g>channel.gain){channel.gain=g;channel.pan=drift;}if(g>gain){gain=g;pan=drift;}}
-  return{gain,pan,channels};
+  // v91: a radio once switched on in the backrooms stays on air everywhere until it is switched off;
+  // since v110 it only gets quieter the further away it is, from no particular direction.
+  for(const r of radioStates.values()){if(!r.on||placed.has(r.id))continue;const d=Math.max(ROOM_STEP,graphDistance(r.path,current.path)),drift=.3*Math.sin(nowMs()*.00017+r.number*1.7);offer(r,radioGain(d),drift,d);}
+  return{gain,pan,channels,distance:Number.isFinite(distance)?distance:null};
  }
  function renderEntrances(renderer,camera,night,effects,time){
   entranceGroup.visible=!!night&&!active;if(!entranceGroup.visible||!outsideView)return;window.NovaHousePortals.beginFrame();ensurePhotos();ensureEffects();pumpPrefetch(3);if(effects&&time)applyEffects(effects,time);

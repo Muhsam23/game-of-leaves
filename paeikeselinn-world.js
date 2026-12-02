@@ -44,7 +44,7 @@ const EXIT4 = { 'SURVEY FIELD': { x: 5, z: 2.8, yaw: PI / 2 } };
 const CHUNK = 32, CH = 48, PR = .3, STEP = 1.05, EYE = 1.68;
 const markov = new Markov(CORPORA), digits = new DigitBag();
 
-const TABLE = TAXA.ids.map((id, i) => TAXA.lat[i].toUpperCase() + ' ' + TAXA.de[i].toUpperCase()).join(' · ') + ' · WASD MOVE · Q / SHIFT RUN · E EXAMINE · OLD RADIO TOWER · FIELD NOTES 57 · NÕVA · ESTONIA · ';
+const TABLE = TAXA.ids.map((id, i) => TAXA.lat[i].toUpperCase() + ' ' + TAXA.de[i].toUpperCase()).join(' · ') + ' · OLD RADIO TOWER · FIELD NOTES 57 · NÕVA · ESTONIA · ';
 const GLYPHS = '▖▘▝▗▚▞▌▐░▒▓┼Ŀ';
 function garble(b, len = 120) {
   let out = '', pos = (b * 211) % TABLE.length, k = 0;

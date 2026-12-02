@@ -24,7 +24,9 @@ const ABBR='Profs?|Dr|St|Ph|Hon|Rev|ca|gest|[Gg]eb|verh|betr|N[rR]|Ref|Mrs?|Ms|[
 const WORD='[\\p{L}\\p{N}]+(?:[-–’\'/][\\p{L}\\p{N}]+)*';
 // Ohne Lookbehind (ältere Safari-Versionen): WORD verbraucht jedes Wort ganz, deshalb beginnt
 // jede Alternative von selbst an einem Wortanfang.
+// v110: a removed real name, [entfernt], stays one token.
 const TOKEN=new RegExp([
+ '\\[entfernt\\]',
  '(?:\\p{L}{1,4}\\.){2,}',
  '(?:'+ABBR+'|\\p{L})\\.(?![\\p{L}\\p{N}])',
  '\\p{L}{2,4}\\.(?=\\s+[\\p{Ll}\\d])',

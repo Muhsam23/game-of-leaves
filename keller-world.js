@@ -390,7 +390,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
 
  // ---------- At the computer ----------
  let hintEl=null,hintText='';
- const TERM_HINT='Enter · abschicken / Text sofort fertig  ·  Mausrad, Bild↑↓, Pfeil↑↓ · blättern  ·  E oder Esc · aufstehen';
+ const TERM_HINT='';// v109: no control hints in the game (controls live in the menu)
  function setHint(t){if(t===hintText)return;hintText=t;hintEl??=document.getElementById('documentHint');if(!hintEl)return;hintEl.textContent=t;hintEl.hidden=!t;}
  function sit(p){
   if(!active||seated)return false;seated=true;savedLook={yaw:p.yaw,pitch:p.pitch};startAudio();audio?.ac.resume?.();
@@ -442,7 +442,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
  function update(dt,{player:p,camera:cam,playing=true,day=1}){
   look.setDay(day);syncFog(cam);
   if(active&&!seated){const l=toLocal(p.x,p.z),dx=computer.look.x-p.x,dz=computer.look.z-p.z,dist=Math.hypot(dx,dz),facing=(-Math.sin(p.yaw)*dx-Math.cos(p.yaw)*dz)/(dist||1);
-   const near=p.walkY-OY<-20&&dist<3.4&&facing>.55&&l.z<-100;if(near!==nearComputer){nearComputer=near;setHint(near?'E · an den Computer setzen':'');}}
+   const near=p.walkY-OY<-20&&dist<3.4&&facing>.55&&l.z<-100;if(near!==nearComputer){nearComputer=near;setHint(near?'Computer':'');}}
   if(playing)termTick(dt);if(active||blend>0)termDraw();
   if(audio){const d=cam.position.distanceTo(computer.look),v=active&&playing?volume():0;audio.out.gain.value=v*Math.min(1,1.6/Math.max(1,d*d*.08));}
  }

@@ -73,7 +73,8 @@ function createWorld(THREE,scene,mazeScene,travel,mazeGeometry,collection){
   const canvas=document.createElement('canvas');canvas.width=384;canvas.height=512;const ctx=canvas.getContext('2d');
   ctx.fillStyle='#c7bea0';ctx.fillRect(0,0,384,512);ctx.fillStyle='#45453b';ctx.font='20px monospace';
   const words=p.title.split(' ');let line='',y=55;for(const word of words){if((line+word).length>23){ctx.fillText(line,26,y);line='';y+=27;}line+=word+' ';}ctx.fillText(line,26,y);
-  ctx.globalAlpha=.45;for(let i=0;i<12;i++)ctx.fillRect(27,150+i*23,260-(i%4)*28,3);ctx.globalAlpha=.65;ctx.strokeRect(25,440,150,34);ctx.font='15px monospace';ctx.fillText('RECHENSTELLE',33,463);
+  // v110: later sheets show glyph rows instead of some of the text lines.
+  const rows=window.NovaDocumentGlyphs?.textureRows(p.docIds[0])||[];ctx.globalAlpha=.45;ctx.font='17px monospace';for(let i=0;i<12;i++){if(rows[i]){ctx.globalAlpha=.6;ctx.fillText(rows[i],27,156+i*23);ctx.globalAlpha=.45;}else ctx.fillRect(27,150+i*23,260-(i%4)*28,3);}ctx.font='20px monospace';ctx.globalAlpha=.65;ctx.strokeRect(25,440,150,34);ctx.font='15px monospace';ctx.fillText('RECHENSTELLE',33,463);
   const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;const mat=new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide});materials.set(key,mat);return mat;
  }
  function prop(p,parent){const g=new THREE.Group();g.position.set(p.x,p.y,p.z);g.rotation.y=p.yaw;parent.add(g);
@@ -105,11 +106,13 @@ function createWorld(THREE,scene,mazeScene,travel,mazeGeometry,collection){
 function createReader(collection,{onOpen,onClose,onCollect}){
  const $=id=>document.getElementById(id);let current=null,index=0,fromInventory=false;
  const collected=()=>current?.docIds.every(id=>collection.has(id));
- function render(){const d=byId.get(current.docIds[index]);$('documentTitle').textContent=d.title;$('documentBody').textContent=d.body;$('documentSource').textContent=current.title;
+ function render(){const d=byId.get(current.docIds[index]);$('documentTitle').textContent=d.title;
+  // v110: the later the sheet, the more glyph systems and footnotes (document-glyphs.js).
+  if(window.NovaDocumentGlyphs)window.NovaDocumentGlyphs.render($('documentBody'),d);else $('documentBody').textContent=d.body;$('documentSource').textContent=current.title;
   $('documentMeta').textContent=(places[d.landmark]||'Fundstück')+' · '+d.date.split('-').reverse().join('.')+(d.medium==='printout'?' · Ausdruck':'');
   $('documentPage').textContent=`Blatt ${index+1} von ${current.docIds.length}`;$('documentPrev').disabled=index===0;$('documentNext').disabled=index===current.docIds.length-1;
-  $('documentPaging').hidden=current.docIds.length===1;$('documentCollect').disabled=collected();$('documentCollect').textContent=collected()?'In der Feldtasche':current.docIds.length>1?`G · Alle ${current.docIds.length} Blätter einpacken`:'G · Einpacken';
-  $('documentClose').textContent=fromInventory?'Zurück zur Feldtasche · Esc':'Schließen · E / Esc';$('documentBody').scrollTop=0;
+  $('documentPaging').hidden=current.docIds.length===1;$('documentCollect').disabled=collected();$('documentCollect').textContent=collected()?'In der Feldtasche':current.docIds.length>1?`Alle ${current.docIds.length} Blätter einpacken`:'Einpacken';
+  $('documentClose').textContent=fromInventory?'Zurück zur Feldtasche':'Schließen';$('documentBody').scrollTop=0;
  }
  function close(resume=true){if(!current)return;const back=fromInventory;current=null;$('documentReader').hidden=true;document.body.classList.remove('document-open');if(resume)onClose(back);}
  function collect(){if(!current||collected())return;const n=collection.collect(current.docIds);$('documentFeedback').textContent=collection.persistent?`${n} ${n===1?'Schriftstück':'Schriftstücke'} eingepackt.`:'Eingepackt. Dauerhaftes Speichern ist in diesem Browser nicht verfügbar.';render();onCollect();}

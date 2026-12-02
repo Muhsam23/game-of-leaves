@@ -1,0 +1,38 @@
+Maschinenhalle und Dachboden · Quellen
+======================================
+
+Fotos (über Europeana, aus MuIS und anderen Sammlungen)
+  Juku E5101: Saaremaa Museum, „personal computer JUKU“, CC0
+    https://www.europeana.eu/item/401/item_4BNIQN47YUX4X3G3BRPKKHYNBDGVKCN2
+  Elektronika Terminal: Foundation of Haapsalu and Läänemaa Museums, „Computer display from the system АВТОМАТ“, CC0
+    https://www.europeana.eu/item/401/item_MOPHHTGTR4SDEGRU32DX4PL2UHA6AALL
+  Iskra 112: Foundation of Haapsalu and Läänemaa Museums, „Computer. Desktop Искра-112“, CC0
+    https://www.europeana.eu/item/401/item_4FXJB3L2WHKMMQHDEUDETG65SMVA2VTD
+  Iskra 111I geöffnet (Platine): Foundation of Haapsalu and Läänemaa Museums, CC0
+    https://www.europeana.eu/item/401/item_J4B6R4Y4FPGDHCHHAZEZRPQU5V4NJXFV
+  Oszilloskop SP 21011: Foundation of Haapsalu and Läänemaa Museums, CC0
+    https://www.europeana.eu/item/401/item_4W2SCFM7G3CX4M2I7OIFIJXRE3LPJVZX
+  Baugruppenträger (Golddraht Dioden Automat, 1969): Industriesalon Schöneweide, CC BY-SA 4.0
+    https://www.europeana.eu/item/666/item_RJUKWFSM5POGIRKAXREHUF4MGSNMVL5P
+  Leiterplatte (Platine, 1971): Industriesalon Schöneweide, CC BY-SA 4.0
+    https://www.europeana.eu/item/666/item_4I3MQACCSZAWHVAJFDCQ5DYUGX5JIQ4R
+  Efeu (Hedera helix, Herbarbeleg): Biologiezentrum Linz (ZOBODAT), CC BY-SA 3.0
+    https://www.europeana.eu/item/11603/ZOBODAT_LANDOOE_AUSTRIA_100299645
+  Gelbflechte (Xanthoria parietina): Nynorsk kultursentrum, CC BY-SA 4.0
+    https://www.europeana.eu/item/779/_0210211747548
+  Parmelia conspersa: Karl Blossfeldt, Deutsche Fotothek, Public Domain Mark
+    https://www.europeana.eu/item/440/item_Y7BN6Z3BA7XKERNUNP6RG7F723IJMQI7
+Vorbilder für die Maschinen (nur als Referenz, nicht als Textur): Fotos der Fabrik „Punane RET“
+(Tallinna Linnamuuseum, Eesti Ajaloomuuseum) und des Industriesalons Schöneweide.
+
+Materialien (ambientCG, CC0): Rust009, Metal021, Metal022, PaintedMetal006, PaintedMetal012,
+PaintedMetal013, Planks021, WoodSiding008, Wood087, Chipboard005, Concrete036, Bricks060, Moss002,
+CorrugatedSteel007A. https://ambientcg.com
+
+Aus dem Spiel übernommen: moss.webp, rust.webp, Fotos in assets/keller und assets/flora
+(siehe KELLER_CREDITS.txt im Spiel), factory.js, keller-look.js, three.js r128 (MIT).
+Selbst erzeugt: Bedienfelder mit kyrillischer Beschriftung, Kistenschablonen, Lochstreifen,
+Bauteilgurte, Asbestzementplatten, Holzwolle, Flechtenkrusten.
+
+Abgeleitete Texturen aus CC BY-SA Fotos (ivy_leaves.png, lichen_atlas.png, cardrack.jpg, pcb.jpg)
+stehen unter derselben Lizenz.
