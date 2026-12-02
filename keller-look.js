@@ -371,6 +371,9 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
   // clumps; every sprig is the bough photo pointing along the runner, slightly tilted, so
   // neighbouring sprigs intersect instead of lying in one plane (no depth fighting).
   const rg=rng(3307),ivyMats=[],seeds=[];
+  // v112: every runner also lays a woody stem on the floor (paths: lists of [x,z]); a branch starts
+  // on its parent's stem, so the ground ivy reads as one plant instead of loose leaf patches.
+  const paths=[];
   const free=(x,z)=>!G.nearStair(x,z)&&x>pad.x0-6&&x<pad.x1+6&&z>pad.z0-6&&z<pad.z1+6&&!G.blocked(x,z,G.floorY(x,z),.05);
   // One step of a runner: a sprig along the heading and often one or two to the side.
   function sprig(x,z,h,w,side=.7){const dx=Math.cos(h),dz=-Math.sin(h),fy=G.floorY(x,z);
@@ -378,29 +381,37 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
    for(const sd of [1,-1])if(rg()<side*(sd>0?1:.6)){ivyMats.push({x:x+dx*w*.3-dz*sd*.13,z:z+dz*w*.3+dx*sd*.13,y:fy+.025+rg()*.03,yaw:h+sd*(.7+rg()*.6),tilt:(rg()-.5)*.22,roll:(rg()-.5)*.22,s:w*.8});}}
   // v109: runners no longer stop at random in the aisles (that left loose patches; the user:
   // "Efeu am Boden hängt noch nicht zusammen"). They only stop at walls, columns and the stair.
-  function runner(x,z,h,len,depth){
+  function runner(x,z,h,len,depth,path=null){
    let turn=0;if(depth<=1)seeds.push({x,z});
+   const own=[];if(path)own.push(path);paths.push(own);
    for(let i=0;i<len;i++){
     const w=.5+rg()*.28,dx=Math.cos(h),dz=-Math.sin(h);
     if(!free(x,z))return;
-    sprig(x,z,h,w,G.aisle(x,z)?.45:.75);
-    if(depth<3&&rg()<.09)runner(x,z,h+(rg()<.5?1:-1)*(.6+rg()*.7),Math.floor(len*(.3+rg()*.4)),depth+1);
-    turn=turn*.7+(rg()-.5)*.5;h+=turn;x+=dx*w*.5;z+=dz*w*.5;
+    own.push([x,z]);sprig(x,z,h,w,G.aisle(x,z)?.45:.75);
+    if(depth<3&&rg()<.09)runner(x,z,h+(rg()<.5?1:-1)*(.6+rg()*.7),Math.floor(len*(.3+rg()*.4)),depth+1,[x,z]);
+    turn=turn*.7+(rg()-.5)*.5;h+=turn;x+=dx*w*.42;z+=dz*w*.42;
    }
   }
   // v109: every patch sends a runner to its nearest neighbouring patch (up to 16 m), so the
   // patches join into one network. The runner wanders a little but keeps heading for it and
   // walks around obstacles by simply not growing where something stands.
+  // v112: the link no longer crosses an obstacle invisibly (that left gaps): it bends around it,
+  // trying wider and wider turns, and stops only where it cannot go on at all.
   function link(a,b){
-   let x=a.x,z=a.z,turn=0,h=Math.atan2(-(b.z-z),b.x-x);
-   for(let i=0,blocked=0;i<80;i++){
-    const d=Math.hypot(b.x-x,b.z-z);if(d<.5)return;
+   let x=a.x,z=a.z,turn=0,h=Math.atan2(-(b.z-z),b.x-x);if(!free(x,z))return;
+   const own=[[x,z]];paths.push(own);
+   for(let i=0,steps=Math.ceil(Math.hypot(b.x-x,b.z-z)/.2)+40;i<steps;i++){
+    const d=Math.hypot(b.x-x,b.z-z);if(d<.5){own.push([b.x,b.z]);return true;}
     const want=Math.atan2(-(b.z-z),b.x-x);let diff=want-h;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
     turn=turn*.6+(rg()-.5)*.45;h+=diff*.35+turn;
-    const w=.5+rg()*.25,dx=Math.cos(h),dz=-Math.sin(h);
-    if(free(x,z)){blocked=0;sprig(x,z,h,w,.6);if(rg()<.05)runner(x,z,h+(rg()<.5?1:-1)*(.8+rg()*.6),4+Math.floor(rg()*8),2);}else if(++blocked>6)return;
-    x+=dx*w*.5;z+=dz*w*.5;
+    const w=.5+rg()*.25,st=w*.42;let ok=false;
+    for(const o of [0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6]){const hh=h+o;if(free(x+Math.cos(hh)*st,z-Math.sin(hh)*st)){h=hh;ok=true;break;}}
+    if(!ok)return false;
+    // a link is a thin tendril: a leaf on every other step, rarely one to the side
+    if(i%2===0)sprig(x,z,h,w*.85,.15);if(rg()<.03)runner(x,z,h+(rg()<.5?1:-1)*(.8+rg()*.6),4+Math.floor(rg()*8),2,[x,z]);
+    x+=Math.cos(h)*st;z-=Math.sin(h)*st;own.push([x,z]);
    }
+   return false;
   }
   for(const v of vines.filter(v=>v.y-G.floorY(v.x,v.z)<.5)){const out=v.yaw+Math.PI/2;for(let k=0,n=1+Math.floor(rg()*3);k<n;k++)runner(v.x+Math.sin(v.yaw)*.15,v.z+Math.cos(v.yaw)*.15,out+(rg()-.5)*2.2,8+Math.floor(rg()*22),0);}
   for(const t of trunks)for(let k=0;k<5;k++)runner(t.x,t.z,rg()*6.283,10+Math.floor(rg()*20),0);
@@ -415,21 +426,51 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
   for(const r of G.runnerSeeds||[])for(let k=0;k<2;k++){const h=rg()*6.283;let x=r.x,z=r.z;
    for(let s=0;s<6&&!free(x,z);s++){x+=Math.cos(h)*.12;z-=Math.sin(h)*.12;}
    if(free(x,z))runner(x,z,h,8+Math.floor(rg()*14),1);}
-  {// Join the patches: a coarse grid finds each seed's nearest other seed quickly.
-   const CELL=8,grid=new Map(),key=(i,j)=>i+','+j;
+  {// v112: join the patches as a spanning tree (Kruskal): the shortest links first, each only
+   // between patches that are not yet joined, up to 26 m. A link that cannot get through (walls)
+   // does not count; the next shorter way between those two groups is tried instead. So every
+   // patch hangs on the network wherever a way along the floor exists (v109 only linked each
+   // patch to its nearest neighbour, which left separate islands).
    const pts=[];for(const p of seeds)if(!pts.some(q=>Math.abs(q.x-p.x)<1.2&&Math.abs(q.z-p.z)<1.2))pts.push(p);
+   const CELL=13,grid=new Map(),key=(i,j)=>i+','+j;
    pts.forEach((p,i)=>{const k=key(Math.floor(p.x/CELL),Math.floor(p.z/CELL));if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);});
-   const done=new Set();
-   pts.forEach((p,i)=>{let best=-1,bd=16;const ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);
-    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(const j of grid.get(key(ci+a,cj+b))||[]){if(j===i)continue;const d=Math.hypot(pts[j].x-p.x,pts[j].z-p.z);if(d>1.5&&d<bd){bd=d;best=j;}}
-    if(best<0)return;const pair=i<best?i+':'+best:best+':'+i;if(done.has(pair))return;done.add(pair);link(p,pts[best]);});
+   const edges=[];
+   pts.forEach((p,i)=>{const ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);
+    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(const j of grid.get(key(ci+a,cj+b))||[]){if(j<=i)continue;const d=Math.hypot(pts[j].x-p.x,pts[j].z-p.z);if(d<26)edges.push([d,i,j]);}});
+   edges.sort((a,b)=>a[0]-b[0]);
+   const up=pts.map((_,i)=>i),root=i=>{while(up[i]!==i){up[i]=up[up[i]];i=up[i];}return i;};
+   // Which patches already touch: the grown runners are laid into a 0.2 m floor grid (finer than any wall, so nothing joins through one); seeds on
+   // the same connected stretch of ivy start out joined, so only real islands get new links.
+   {const R=.2,cells=new Map(),ck=(x,z)=>Math.floor(x/R)+','+Math.floor(z/R);
+    paths.forEach((pp,pi)=>{for(let i=0;i<pp.length;i++){const a=pp[i],b=pp[Math.min(pp.length-1,i+1)],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(R*.5)));
+     for(let t=0;t<=n;t++){const k=ck(a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n);if(!cells.has(k))cells.set(k,-1);}}});
+    let comp=0;for(const [k,v]of cells){if(v>=0)continue;const st=[k];cells.set(k,comp);
+     while(st.length){const [i,j]=st.pop().split(',').map(Number);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const q=(i+a)+','+(j+b);if(cells.get(q)===-1){cells.set(q,comp);st.push(q);}}}comp++;}
+    const first=new Map();pts.forEach((p,i)=>{const c=cells.get(ck(p.x,p.z));if(c===undefined)return;if(first.has(c))up[root(i)]=root(first.get(c));else first.set(c,i);});}
+   const tried=new Map();
+   for(const [d,i,j]of edges){const a=root(i),b=root(j);if(a===b)continue;
+    if(d<=1.2){up[a]=b;continue;}
+    // at most six failed tries between the same two groups (keeps the build time bounded)
+    const tk=a<b?a+':'+b:b+':'+a,n=tried.get(tk)||0;if(n>=6)continue;
+    if(link(pts[i],pts[j]))up[a]=b;else tried.set(tk,n+1);}
   }
+  {// The stems: flat bark ribbons just above the floor, thinning towards each runner's tip.
+   const P=[],N=[],U=[],I=[];
+   for(const pts of paths){if(pts.length<2)continue;const b0=P.length/3,n=pts.length;
+    for(let i=0;i<n;i++){const a=pts[Math.max(0,i-1)],c=pts[Math.min(n-1,i+1)],dx=c[0]-a[0],dz=c[1]-a[1],l=Math.hypot(dx,dz)||1,
+      w=.026*(1-.55*i/n)+.006,px=-dz/l*w,pz=dx/l*w,[x,z]=pts[i],y=G.floorY(x,z)+.012;
+     P.push(x+px,y,z+pz,x-px,y,z-pz);N.push(0,1,0,0,1,0);U.push(0,i*.35,1,i*.35);
+     if(i<n-1){const q=b0+i*2;I.push(q,q+1,q+2,q+1,q+3,q+2);}}}
+   if(I.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+    const m=new THREE.MeshLambertMaterial({map:textures.bark,emissiveMap:textures.bark,emissive:new THREE.Color(.17,.16,.14),color:0x6f6a5c,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});glow.push([m,m.emissive.clone()]);
+    const mesh=new THREE.Mesh(g,m);mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);}}
   const groundMat=ivyMat.clone();Object.assign(groundMat,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});glow.push([groundMat,groundMat.emissive.clone()]);
   const groundIvy=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),groundMat,ivyMats.length);
   ivyMats.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(-Math.PI/2+m.tilt,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();groundIvy.setMatrixAt(i,dummy.matrix);});
   groundIvy.frustumCulled=false;groundIvy.receiveShadow=true;group.add(groundIvy);
   let count=0;for(const l of items.values())count+=l.length;
-  return{trunks,group,stats:{plants:count,vines:vines.length,climbers:stacks.length,twigs:twigs.length,groundIvy:ivyMats.length},update(dt){wind.value+=dt;}};
+  return{trunks,group,stats:{plants:count,vines:vines.length,climbers:stacks.length,twigs:twigs.length,groundIvy:ivyMats.length,groundStems:paths.length},update(dt){wind.value+=dt;}};
  }
  // Glow of the plant photos by day: the station's emissive daylight, weaker in the game (the
  // game's sun and sky light the plants as well) and dark at night.

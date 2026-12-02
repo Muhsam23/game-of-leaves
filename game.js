@@ -126,7 +126,17 @@ function finishGraphics(){clock.getDelta();ready=true;refreshSunShadow();$('star
 manager.onStart=()=>{assetsLoaded=false;};
 manager.onLoad=()=>{assetsLoaded=true;finishLoading();};
 const loader=new THREE.TextureLoader(manager),textureCache=new Map();
-function texture(path,clamped=false){const key=path+':'+clamped;if(textureCache.has(key))return textureCache.get(key);const t=loader.load('assets/'+path);textureCache.set(key,t);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
+// v112: a texture that fails to load over the network (GitHub Pages, ~600 files) is tried again up
+// to three times (fresh request each time); only if all tries fail does it count as missing.
+// The loading screen waits for the retries (manager items), so the world never starts half-textured.
+function retryTexture(t,url,n){
+ if(n>3||window.NOVA_ASSET_DATA?.[url])return;const tag='retry:'+url+':'+n;manager.itemStart(tag);
+ setTimeout(()=>new THREE.ImageLoader().load(url+(url.includes('?')?'&':'?')+'retry='+n+'-'+Date.now(),img=>{
+  t.image=img;t.format=/\.jpe?g$/i.test(url)?THREE.RGBFormat:THREE.RGBAFormat;t.needsUpdate=true;
+  for(let i=assetErrors.length-1;i>=0;i--)if(assetErrors[i]===url)assetErrors.splice(i,1);manager.itemEnd(tag);
+ },undefined,()=>{retryTexture(t,url,n+1);manager.itemEnd(tag);}),700*n);
+}
+function texture(path,clamped=false){const key=path+':'+clamped;if(textureCache.has(key))return textureCache.get(key);const url='assets/'+path,t=loader.load(url,undefined,undefined,()=>retryTexture(t,url,1));textureCache.set(key,t);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
 const textures={grassPhoto:texture('night-house/grass-reference.webp',true),towerPhoto:texture('night-house/skrunda-reference.jpg',true),dreamPhoto:texture('night-house/dreamcore-original.webp',true),corridorPhoto:texture('night-house/corridor-original.webp',true),bark:texture('bark.jpg'),sand:texture('sand.jpg'),floor:texture('floor.jpg'),moss:texture('moss.webp'),ruin:texture('ruin.jpg'),wood:texture('wood.webp'),rust:texture('rust.webp'),pine:texture('pine-bough.png',true),birch:texture('birch-bough.png',true),paintings:texture('backroom-paintings.webp',true),wallPortrait:texture('wall-ai/portrait.png',true),roadCarpet:texture('road-carpet.webp',true),kopffuesslerFace:texture('kopffuessler-face.png',true),karinAtlas:texture('karin-study-atlas-v1.png',true),karinAtlasClassic:texture('karin-study-atlas-classic.png',true),datura:texture('datura-plant-v41.png',true),networkFace:texture('night/photo-face.jpg',true),networkSinew:texture('night/black-sinew.png'),wispFace:texture('night/irrlicht-thin-mouth.png',true),eyeBarn:texture('eye-rooms/barn.jpg',true),eyeField:texture('eye-rooms/field.jpg',true)};
 const sky=new THREE.CubeTextureLoader(manager).setPath('assets/sky/').load(['px.webp','nx.webp','py.webp','ny.webp','pz.webp','nz.webp']);sky.encoding=THREE.sRGBEncoding;
 for(const n of ['01','03','10','13','15','16','19'])textures['dayPhoto'+n]=texture('day-apartment/Soviet-Innerness_'+n+'.jpg');
@@ -284,10 +294,10 @@ function collectDocument(record){
  renderDocumentInventory();findTarget();return n>0;
 }
 function documentTarget(){camera.getWorldDirection(look);return loreWorld.target(camera.position,look,player.walkY);}
+// v112: no label box under a sheet any more (it showed "Zettel" or the sheet's title, e.g. "Dank").
 function updateDocumentHint(record){
- const p=record?.kind==='document'?record:null;$('documentHint').hidden=!p||!playing||spectator;
+ const p=record?.kind==='document'?record:null;$('documentHint').hidden=true;
  if(!p)return;const has=p.docIds.every(id=>documentCollection.has(id));
- $('documentHint').textContent=p.title+(has?' · in der Feldtasche':'');
  $('touchExamine').setAttribute('aria-label','Schriftstück lesen');$('touchCollect').setAttribute('aria-label','Schriftstück einpacken');$('touchCollect').hidden=has;
 }
 
@@ -321,7 +331,7 @@ const wildlifeTextures=Object.fromEntries(['deer','bear','fox','hare'].map(kind=
 const wildlife=window.NovaWildlife.create(THREE,scene,wildlifeTextures,{blocked,ground:T.height,habitat:(x,z)=>{const e=T.env(x,z);return e.d>95&&e.wet<.64&&!T.inRuin(x,z,4)&&!C.contains(x,z)&&!N.near(x,z,10);}});
 const animalNames={deer:'Reh',bear:'Braunbär',fox:'Fuchs',hare:'Hase'},animalCounts={};
 $('animalTarget').replaceChildren();for(const [i,a]of wildlife.animals.entries()){const option=document.createElement('option');option.value=String(i);const n=animalCounts[a.kind]=(animalCounts[a.kind]||0)+1;option.textContent=animalNames[a.kind]+(['deer','hare'].includes(a.kind)?' '+n:'');$('animalTarget').appendChild(option);}
-const houseEncounters=window.NovaHouseEncounters.create(THREE,{vermesserSkin:vermesserModel.hips.children[0].material.map,karinTexture:textures.karinAtlas,onScream(level){Sound?.scream?.(level);},onAlert(){Sound?.prepareScream?.();},onCatch(kind){apartmentEvents.close();endGame(kind==='suit'?'Der Anzugmann hat dich erreicht.':kind==='flicker'?'Der Zitterer hat dich erreicht.':'Der Vermesser hat dich erreicht.');},speak:()=>{apartmentEvents.interact({kind:'karin'},showNotice);karinSpeaks(true);},closeSpeech:()=>apartmentEvents.close(),isSpeechOpen:()=>apartmentEvents.dialogue});
+const houseEncounters=window.NovaHouseEncounters.create(THREE,{vermesserSkin:vermesserModel.hips.children[0].material.map,karinTexture:textures.karinAtlas,onScream(level,kind){Sound?.scream?.(level,kind);},onAlert(kind){Sound?.prepareScream?.(kind);},onCatch(kind){apartmentEvents.close();endGame(kind==='suit'?'Der Anzugmann hat dich erreicht.':kind==='flicker'?'Der Zitterer hat dich erreicht.':'Der Vermesser hat dich erreicht.');},speak:()=>{apartmentEvents.interact({kind:'karin'},showNotice);karinSpeaks(true);},closeSpeech:()=>apartmentEvents.close(),isSpeechOpen:()=>apartmentEvents.dialogue});
 const nightHouse=window.NovaNightHouse.create({THREE,textures,toys:apartmentToys,floraModels:floraModels.models,poolProps:window.NovaPoolProps.create(THREE,path=>texture(path,true)),encounters:houseEncounters,settlements:S,furnitureMaterials:settlementVisuals.materials,outsideView:{scene,beforeRender(){this.ambient=ambient.intensity;this.sun=sun.intensity;this.fog=scene.fog.density;ambient.intensity=.12;sun.intensity=.035;scene.fog.density=.038;},afterRender(){ambient.intensity=this.ambient;sun.intensity=this.sun;scene.fog.density=this.fog;}},onEyeRoom:enterHouseEyeRoom,onExit(){interference.reset();nearest=gatherTarget=null;}});
 
 const maskRoom=window.NovaMaskGame.create({THREE,scene,waterMaterial:water.material,settlements:S,textures,texture,wallpaper:settlementVisuals.dayMaterials.photo15.map,interference,visual:()=>inventory.visual});
@@ -501,7 +511,7 @@ function doorTravel(destination){
 // they hunt on sight like in the backrooms and catch like the Vermesser.
 const FIGURE_LABELS={suit:'Der Anzugmann',flicker:'Der Zitterer',mouth:'Der Mundmann'};
 const forestFigures=window.NovaOpenFigures.create(THREE,{scene,ground:(x,z)=>L.walkHeight(x,z),walkable:(x,z)=>!blocked(x,z),lead:.3,
- onCatch:kind=>{if(!gameOver)endGame(FIGURE_LABELS[kind]+' hat dich erreicht.');},onScream:level=>Sound?.scream?.(level)});
+ onCatch:kind=>{if(!gameOver)endGame(FIGURE_LABELS[kind]+' hat dich erreicht.');},onScream:(level,kind)=>Sound?.scream?.(level,kind)});
 function forestFigureSpot(minD,maxD){
  for(let i=0;i<220;i++){const a=Math.random()*Math.PI*2,d=minD+Math.random()*(maxD-minD),x=player.x+Math.sin(a)*d,z=player.z+Math.cos(a)*d,e=T.env(x,z);
   if(e.d<60||e.wet>.72||T.inSettlement(x,z,6)||C.contains(x,z)||T.inRuin(x,z,2)||N.near(x,z,8)||blocked(x,z))continue;return{x,z,yaw:a+Math.PI};}
@@ -517,7 +527,7 @@ function updateForestFigures(dt){forestCalls++;
   else if(f.state!=='chase'&&Math.hypot(f.x-player.x,f.z-player.z)>230){const p=forestFigureSpot(80,150);if(p)Object.assign(f,{x:p.x,z:p.z,yaw:p.yaw,wander:null,speed:0});}
  }
  const live=playing&&!spectator&&!gameOver&&!towerTravel.active;
- for(const f of forestFigures.list){forestFigures.step(f,live?dt:0,player,live,true);if(f.kind==='flicker'&&f.distance<70)Sound?.prepareScream?.();}
+ for(const f of forestFigures.list){forestFigures.step(f,live?dt:0,player,live,true);if(f.kind==='flicker'&&f.distance<70)Sound?.prepareScream?.('flicker');}
  Sound?.figures?.(live?forestFigures.sound():{});
 }
 function relocateVermesser(minD=58,maxD=145){const p=pickVermesserSpawn(minD,maxD);vermesser.x=p.x;vermesser.z=p.z;vermesser.yaw=p.yaw;vermesser.speed=vermesser.angularVelocity=vermesser.walk=vermesser.gaze=0;vermesser.dying=false;vermesser.brainOut=null;vermesser.group.visible=vermesser.visible=true;vermesser.brain.reset(p.yaw);vermesserController.reset();vermesser.encounter={phase:'roam',fx:0};vermesser.group.position.set(p.x,L.walkHeight(p.x,p.z),p.z);vermesser.group.rotation.y=p.yaw;vermesserFx.classList.remove('fatal');vermesserFx.style.opacity=0;}
@@ -964,7 +974,7 @@ function findTarget(){
  $('maskHint').hidden=true;
  // v107: a generated note in view comes first.
  if(!maskRoom.inside&&playing&&!spectator){camera.getWorldDirection(look);const note=paperNotes.target(camera.position,look);
-  if(note){nearest=note;gatherTarget=null;$('reticle').classList.add('target');$('touchCollect').hidden=true;$('towerHint').hidden=true;$('documentHint').hidden=false;$('documentHint').textContent='Zettel';$('touchExamine').setAttribute('aria-label','Zettel lesen');return;}}
+  if(note){nearest=note;gatherTarget=null;$('reticle').classList.add('target');$('touchCollect').hidden=true;$('towerHint').hidden=true;$('documentHint').hidden=true;$('touchExamine').setAttribute('aria-label','Zettel lesen');return;}}
  if(maskRoom.inside){camera.getWorldDirection(look);nearest=playing&&!spectator?maskRoom.target(camera.position,look,player):null;gatherTarget=null;$('towerHint').hidden=true;$('touchCollect').hidden=true;$('reticle').classList.toggle('target',!!nearest);$('documentHint').hidden=true;$('maskHint').hidden=!nearest||maskRoom.on;if(nearest)$('maskHint').textContent=nearest.label;$('touchExamine').setAttribute('aria-label',maskRoom.on?'Gasmaske abnehmen':nearest?.label||'Untersuchen');return;}
  if(paeikeselinn.active){nearest=gatherTarget=null;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;return;}if(biosphere.active){nearest=gatherTarget=null;$('towerHint').hidden=true;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;return;}$('towerHint').hidden=true;if(playing&&!spectator&&!factoryTravel.active&&!nightHouse.active&&!eyeRooms?.active&&towerTravel.active){camera.getWorldDirection(look);const ladder=towerTravel.target(player,camera.position,look),radio=towerTravel.state.mode==='platform'?S.radioTarget(camera.position,look):null;nearest=radio||ladder;gatherTarget=null;$('reticle').classList.toggle('target',!!nearest);$('touchCollect').hidden=true;$('documentHint').hidden=true;$('towerHint').hidden=!ladder||!!radio;$('touchExamine').setAttribute('aria-label',radio?(radio.on?(radio.fixedStation?'Radio ausschalten: ':'Frequenz wechseln: ')+S.radioLabel(radio):'Radio einschalten'):ladder?.label||'Untersuchen');return;}if(nightHouse.active){
   camera.getWorldDirection(look);nearest=playing&&!spectator?(nightHouse.encounterTarget(camera.position,look)||nightHouse.radioTarget(camera.position,look)):null;gatherTarget=null;

@@ -38,9 +38,10 @@ const ROAM={speed:1.6,turn:2.4,pause:[1,4],lead:.65};
 const KINDS={
  vermesser:{...STALK,roam:1.6,roamTurn:2.4,accel:3,scream:true},
  suit:{sight:12,speed:3.2,turn:4.5,hesitate:.7,doubt:1.5,catch:.85,blink:.6,searchRun:6,searchTime:8,roam:1.3,roamTurn:2.4,accel:4,noise:true},
- // Bursts of .05 to 2.4 times its pace (on average about 8.5 m/s, peaks near 18 m/s), now and
- // then a hop of 2 to 3.6 m. Never steady.
- flicker:{sight:24,speed:7.5,turn:30,hesitate:.5,doubt:1,catch:.95,blink:.6,searchRun:9,searchTime:10,roam:3.4,roamTurn:9,accel:16,scream:true,burst:true}
+ // Bursts of .05 to 2.4 times its pace, now and then a hop of 2 to 3.6 m. Never steady.
+ // v112: base pace 4.3 m/s (was 7.5), hops half as often: on average about 6 m/s, a little
+ // slower than the sprinting player (7.5 m/s), so he can get away.
+ flicker:{sight:24,speed:4.3,turn:30,hesitate:.5,doubt:1,catch:.95,blink:.6,searchRun:9,searchTime:10,roam:3.4,roamTurn:9,accel:16,scream:true,burst:true}
 };
 const FIGURE_NAMES={vermesser:'Der Vermesser',suit:'Der Anzugmann',flicker:'Der Zitterer',karin:'Karin'};
 const smooth01=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -213,7 +214,7 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
  }
  // A short hop forwards (Zitterer only), never through a wall or an opening.
  function hop(s,r,dt,distance){
-  if(!P(r).burst||distance<6||r.rng()>=dt*.7)return;
+  if(!P(r).burst||distance<6||r.rng()>=dt*.35)return;
   const length=2+r.rng()*1.6,dx=-Math.sin(r.yaw),dz=-Math.cos(r.yaw);let reach=0;
   for(let d=.3;d<=length;d+=.3){if(walkBlocked(s,r,r.x+dx*d,r.z+dz*d,null))break;reach=d;}
   if(reach<1)return;r.x+=dx*reach;r.z+=dz*reach;r.walk+=reach;r.y=N().floorAt(s,r.x,r.z)??r.y;r.hide=.06+r.rng()*.1;
@@ -268,7 +269,8 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
   for(const r of actors(s))add(r);
   // v104: a Vermesser in this room loads the recorded scream now, so it is ready when he sees the player.
   // v105: the Zitterer uses the same scream.
-  if(actors(s).some(r=>P(r).scream&&r.kind!=='karin'))onAlert?.();
+  // v112: each kind loads its own scream (the Zitterer has its own recording).
+  for(const kind of new Set(actors(s).filter(r=>P(r).scream&&r.kind!=='karin').map(r=>r.kind)))onAlert?.(kind);
   const view={s,root,get entries(){return[...entries.values()];},drop(id){const e=entries.get(id);if(e){root.remove(e.group);entries.delete(id);}},sync(){
    // A hunter may walk in (or out) while this room is shown.
    for(const r of actors(s))if(!entries.has(r.id))add(r);

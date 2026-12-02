@@ -349,7 +349,7 @@ body:has(#observation:not([hidden])) #hud,body:has(#observation:not([hidden])) #
 .nc .nc-refs li::marker{color:var(--ph-dim)}
 #observation.nc .nc-refs a,#mushroomObservation.nc .nc-refs a{font-size:13px;overflow-wrap:anywhere}
 /* v110: interaction hints are only the bound letters, faint and borderless at the bottom right. */
-#keyHint{position:fixed;z-index:8;right:28px;bottom:20px;color:#e8e6da;opacity:.38;font:13px/1 Consolas,"Lucida Console",monospace;letter-spacing:.06em;white-space:pre;text-shadow:0 1px 2px #000a;background:none;border:0;padding:0;pointer-events:none;user-select:none}
+#keyHint{position:fixed;z-index:8;left:50%;transform:translateX(-50%);bottom:20px;color:#e8e6da;opacity:.38;font:13px/1 Consolas,"Lucida Console",monospace;letter-spacing:.06em;white-space:pre;text-shadow:0 1px 2px #000a;background:none;border:0;padding:0;pointer-events:none;user-select:none}
 #keyHint[hidden],.menu-open #keyHint,.inventory-open #keyHint,.document-open #keyHint,.mushroom-open #keyHint,.game-over #keyHint{display:none!important}
 /* v110: sheets of the Rechenstelle with glyph systems and footnotes (document-glyphs.js) */
 .document-body.dg-sheet{white-space:normal}

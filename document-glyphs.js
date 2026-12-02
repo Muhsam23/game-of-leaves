@@ -70,7 +70,10 @@ const FAKE=[
  ['Lepikson 1979',1979,'V. Lepikson: Licht als Meldung. Das Leuchtfeuer im Informationssystem der Küste. In: Arbeitsblätter zur Meldedisziplin 7 (1979).'],
  ['o. V. 19__',1979,'Ohne Verfasser: Was die Rechenstelle weiß. Tallinn 19[unleserlich].']
 ];
-const LEAD=['Vgl. ','Siehe ','Dazu grundlegend ','Zum Begriff ','Ausführlich ','Anders ','',''];
+// v112: meist "Siehe dazu", nur selten "Dazu grundlegend" (vorher jede achte Anmerkung).
+// Gewichte in Promille.
+const LEAD=[['Siehe dazu ',460],['Vgl. ',140],['',160],['Zum Begriff ',60],['Ausführlich ',60],['Anders ',50],['Siehe ',40],['Dazu grundlegend ',30]];
+function lead(r){let x=r()*1000;for(const [t,w]of LEAD){if((x-=w)<0)return t;}return '';}
 // Kommentare im Ton eines Herausgebers, der dem Bestand nicht mehr traut. {c}: Kurzform einer Quelle, {n}/{m}: Anmerkungsnummern.
 const REMARKS=[
  'Der Begriff wird hier im Sinne von {c} gebraucht, nicht im Sinne der Rechenstelle.',
@@ -186,7 +189,7 @@ function build(d){
  for(let i=0;i<noteCount;i++){
   const n=i+1;let text;
   if(i>0&&remarks.length&&r()<.12+L*.18){text=remarks.shift().replace('{n}',String(n)).replace('{m}',String(n+2+Math.floor(r()*9)));const src=(r()<.5?realPool:fakePool)[0]||pool[0];text=text.replace('{c}',src?src.c[0]:'Kask 1974');}
-  else{const from=r()<realShare&&realPool.length?realPool:fakePool.length?fakePool:realPool;const x=from.shift();if(!x)break;text=pick(r,LEAD)+x.c[2];
+  else{const from=r()<realShare&&realPool.length?realPool:fakePool.length?fakePool:realPool;const x=from.shift();if(!x)break;text=lead(r)+x.c[2];
    if(!x.real&&r()<.25){const extra=plainRemark();if(extra)text+=' '+extra;}}
   if(L>.75)text=corruptText(r,text,(L-.75)*.5);
   notes.push({n:String(n),text});

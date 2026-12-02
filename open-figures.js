@@ -6,10 +6,12 @@
 // the aggressive white noise, the Zitterer crackles nearby (sound.js figures()).
 (() => {
 'use strict';
+// v112: the Zitterer hunts at 4.3 m/s base pace (was 7.5) and hops half as often: on average
+// about 6 m/s with bursts and hops (measured 5.2 to 6.9), a little slower than the sprinting player (7.5 m/s).
 const PACE={
  mouth:{walk:1.7,chase:4.6,leap:8.5,leapRange:4.5,detect:16,lose:7,catch:.95,turn:4.5,accel:5,noise:true,name:'Der Mundmann'},
  suit:{walk:1.3,chase:3.2,detect:12,lose:7,catch:.85,turn:4.5,accel:5,noise:true,name:'Der Anzugmann'},
- flicker:{walk:3.4,chase:7.5,detect:24,lose:7,catch:.95,turn:30,accel:16,burst:true,scream:true,crackle:true,name:'Der Zitterer'}
+ flicker:{walk:3.4,chase:4.3,detect:24,lose:7,catch:.95,turn:30,accel:16,burst:true,scream:true,crackle:true,name:'Der Zitterer'}
 };
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -60,7 +62,7 @@ function create(THREE,{scene,ground,walkable,random=Math.random,onCatch,onScream
   if(goal){const dx=goal.x-f.x,dz=goal.z-f.z;if(Math.hypot(dx,dz)>.05){const diff=wrap(Math.atan2(dx,dz)-f.yaw);f.yaw=wrap(f.yaw+clamp(diff,-K.turn*dt,K.turn*dt));want=speed*Math.max(0,Math.cos(diff));}}
   f.speed+=(want-f.speed)*(1-Math.exp(-dt*K.accel));
   const moved=move(f,Math.sin(f.yaw)*f.speed*dt,Math.cos(f.yaw)*f.speed*dt);f.walk+=moved;
-  if(K.burst&&f.state==='chase'&&see&&d>6&&random()<dt*.7){const hop=2+random()*1.6;f.walk+=move(f,Math.sin(f.yaw)*hop,Math.cos(f.yaw)*hop);f.hide=.06+random()*.1;}
+  if(K.burst&&f.state==='chase'&&see&&d>6&&random()<dt*.35){const hop=2+random()*1.6;f.walk+=move(f,Math.sin(f.yaw)*hop,Math.cos(f.yaw)*hop);f.hide=.06+random()*.1;}
   f.hide-=dt;
   if(f.state!=='chase'&&want>.5&&moved<want*dt*.2)f.wanderT=0; // walked into something: pick a new goal
   if(playing&&f.state==='chase'&&see&&d<K.catch)onCatch?.(f.kind,f);

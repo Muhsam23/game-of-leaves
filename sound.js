@@ -15,7 +15,9 @@ const streamedTracks=new Set([...slowTracks,'backroom-black-hole',forestMeltingI
 const natureTracks=new Set(['night-taiga','night-shore']);
 // v94: the recorded Vermesser scream (made by the player's author); since v104 the only one.
 // v105: a new recording (13.6 s, "vermesser screaming3.mp3"); the Zitterer uses it too.
-const screamPath='assets/audio/vermesser-scream.mp3';let screamBuf=null,screamVoice=null;
+// v112: the Zitterer screams with its own recording ("vermesser screaming3 glitch3 rechner.mp3").
+const screamPaths={vermesser:'assets/audio/vermesser-scream.mp3',flicker:'assets/audio/zitterer-scream.mp3'};const screamBufs={};let screamVoice=null;
+const screamKind=k=>k==='flicker'?'flicker':'vermesser';
 const natureLevel=3.2*.35; // Preserve v45's default listening level on the WORLD bus.
 let backroomTracks=backroomPlaylists.main,backroomTrack=0,backroomWanted=0,backroomZone=null;
 let nightElapsed=0,nightActive=false,nightCoast=0,houseZone=null;
@@ -576,24 +578,25 @@ function update(state,dt){
 // v104: only the recorded scream remains; the old synth scream is gone. If a hunt starts
 // before the file is decoded, the scream waits and plays as soon as it is ready.
 // Loaded only once a Vermesser is near (no download at start).
-let screamLoading=false,screamPending=null;
-function playScream(level){
+const screamLoading={},screamPending={};
+function playScream(level,kind){
  // One scream at a time (13.6 s since v105): a hunt that starts meanwhile lets it run on.
- if(screamVoice||!screamBuf)return;const t=ac.currentTime;
- const source=src(screamBuf,false),gain=ac.createGain();gain.gain.value=clamp(level,0,1)*.8;source.connect(gain);gain.connect(sfxBus);source.start(t);
+ const buf=screamBufs[kind];if(screamVoice||!buf)return;const t=ac.currentTime;
+ const source=src(buf,false),gain=ac.createGain();gain.gain.value=clamp(level,0,1)*.8;source.connect(gain);gain.connect(sfxBus);source.start(t);
  const voice=screamVoice={source,gain};source.onended=()=>{try{gain.disconnect();}catch(e){}if(screamVoice===voice)screamVoice=null;};
 }
-function prepareScream(){
- if(!ready||screamBuf||screamLoading)return;screamLoading=true;
- fetch(window.NOVA_ASSET_DATA?.[screamPath]||screamPath).then(r=>{if(!r.ok)throw new Error('scream unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{
-  screamBuf=b;const p=screamPending;screamPending=null;
-  if(p&&ac.currentTime-p.at<6&&enabled&&!hidden&&mode==='world'&&sfxBus)playScream(p.level);
- }).catch(()=>{screamLoading=false;screamPending=null;});
+function prepareScream(who){
+ const kind=screamKind(who),path=screamPaths[kind];
+ if(!ready||screamBufs[kind]||screamLoading[kind])return;screamLoading[kind]=true;
+ fetch(window.NOVA_ASSET_DATA?.[path]||path).then(r=>{if(!r.ok)throw new Error('scream unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{
+  screamBufs[kind]=b;const p=screamPending[kind];screamPending[kind]=null;
+  if(p&&ac.currentTime-p.at<6&&enabled&&!hidden&&mode==='world'&&sfxBus)playScream(p.level,kind);
+ }).catch(()=>{screamLoading[kind]=false;screamPending[kind]=null;});
 }
-function scream(level=1){
- if(!ready||!enabled||hidden||mode!=='world'||!sfxBus)return;
- if(screamBuf){playScream(level);return;}
- screamPending={level,at:ac.currentTime};prepareScream();
+function scream(level=1,who){
+ if(!ready||!enabled||hidden||mode!=='world'||!sfxBus)return;const kind=screamKind(who);
+ if(screamBufs[kind]){playScream(level,kind);return;}
+ screamPending[kind]={level,at:ac.currentTime};prepareScream(kind);
 }
 // v105: a fluorescent tube in the apartment backrooms. Mains buzz at 100 Hz with its
 // harmonics, a thin rattle of the choke above it, and the light's slow, uneven flutter.
