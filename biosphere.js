@@ -54,6 +54,8 @@ function initMaterials(){
  materials.tunnel=new T.MeshBasicMaterial({map:repeated(textures.concreteFacade),color:0x9a9c91,fog:false});materials.tread=new T.MeshBasicMaterial({map:repeated(textures.concreteSpalled),color:0xa0a89e,fog:false});
  materials.cloud=new T.MeshBasicMaterial({map:textures.cloud,transparent:true,depthWrite:false,side:T.DoubleSide,opacity:.94,fog:true});
  scene.background=materials.ceiling.color;
+ // v113: a few lichens growing into concrete, plaster, rock and wood (lichens.js): yellow-green crust and Parmelia.
+ if(window.NovaLichens?.ready)for(const k of ['plaster','panel','concrete','rock','mosswall','wood'])window.NovaLichens.inject(materials[k],{kinds:[5,6,3,5],chance:.05,large:.7,surfaces:[.5,1,.6],seed:3.1});
 }
 
 class Batch{

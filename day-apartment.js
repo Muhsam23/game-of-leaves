@@ -6,6 +6,8 @@ function create(THREE,textures,original,housing,cores){
  const mat=(map,color)=>new THREE.MeshLambertMaterial({map,color,side:THREE.DoubleSide,vertexColors:true});
  const materials={floor:mat(textures.wood,0x85816d),wood:mat(textures.wood,0x9a8b72),cabinet:mat(textures.wood,0xb0a486),ceiling:mat(textures.dayPhoto13,0xb3b1a0)};
  for(const n of photos)materials['photo'+n]=mat(textures['dayPhoto'+n],0xd5d0b9);
+ // v113 (user): only very few lichens, in the flats by day (grey crusts on walls and ceilings; lichens.js).
+ if(window.NovaLichens?.ready)for(const m of [materials.ceiling,...photos.map(n=>materials['photo'+n])])window.NovaLichens.inject(m,{kinds:[4,6,6,4],chance:.012,large:.75,surfaces:[0,1,.6],seed:5.3});
  function wallPhoto(x,y,z,nx,nz){
   const core=cores.reduce((a,b)=>Math.abs(x-a.x)<Math.abs(x-b.x)?a:b),px=x-core.x+nx*.2,pz=z-housing.z+nz*.2,level=Math.max(0,Math.min(2,Math.floor((y-housing.y)/3.2)));
   if(Math.abs(px)<3)return 'photo19';

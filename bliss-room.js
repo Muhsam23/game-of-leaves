@@ -12,13 +12,18 @@
 // CHANCE, by true chance (crypto, not the room seed), to become a Bliss room. The answer is kept
 // per room key, so a room keeps what it is when the player returns. Discovered = the player has
 // stepped through its doorway into the hexagon. After that no new Bliss rooms are made.
+// v113 (user): exactly one Bliss room per game, at a random place during the FIRST visit of the
+// computer backrooms, never one of the first rooms: of the eligible rooms generated in that visit
+// (depth >= MIN_DEPTH, three rooms from the entrance at least) the PICK-th becomes the Bliss room,
+// PICK drawn once per game by true chance from PICK_RANGE. After the first visit no Bliss room is made.
 // backrooms.js asks hook() for every new spec and builds the passage; this module builds the room
 // once while the game loads (one shared instance: two Bliss rooms are never resident together,
 // KEEP_APART) and moves it to whichever Bliss room is resident.
 (() => {
 'use strict';
-const CHANCE=.30;          // chance per newly generated eligible room, until one is discovered
-const MIN_DEPTH=2;         // rooms right beside the entrance room keep their usual form
+const CHANCE=.30;          // v108 rule (kept for the debug info); v113 picks exactly one room, see PICK_RANGE
+const MIN_DEPTH=3;         // v113: never one of the first rooms (v108: 2)
+const PICK_RANGE=[2,8];    // v113: the n-th eligible new room of the first visit (n from 2 to 8)
 const KEEP_APART=5;        // rooms between two Bliss rooms (graph distance), so one instance suffices
 const KEEP_ROLLS=400;      // decided room keys kept in a save
 // ---------- Dimensions (metres), as in the test station ----------
@@ -75,7 +80,7 @@ function blocked(s,lx,lz,r=.29){const p=toHex(s.bliss.port,lx,lz);return hexBloc
 function along(s,lx,lz){const p=toHex(s.bliss.port,lx,lz);return p.x*ENT.nx+p.z*ENT.nz;}
 
 // ---------- Which rooms become Bliss rooms ----------
-const state={discovered:false,rooms:new Map(),made:0,rolled:0,forced:0,discoveredAt:null};
+const state={discovered:false,rooms:new Map(),made:0,rolled:0,forced:0,discoveredAt:null,visits:0,pick:0,inside:false};
 let travel=null,roll=trueRandom;
 function eligible(s){return s&&s.depth>=MIN_DEPTH&&s.kind<9&&!s.eyeRoom&&!(s.stairs&&s.stairs.length);}
 function toSpec(s){
@@ -89,12 +94,19 @@ function graphDistance(a,b){if(a.base!==b.base)return Infinity;let c=0;while(c<a
 function currentKey(){if(!travel?.active)return null;const q=travel.snapshot();return q.level+':'+q.upperSeed+':'+q.levelRise+':'+q.path.join('/');}
 function hook(key,s){
  if(state.rooms.has(key))return state.rooms.get(key)?toSpec(s):null;
- if(!eligible(s)||state.discovered)return null;
+ if(!eligible(s))return null;
+ // Not before the first visit has begun (rooms prepared while the world loads stay undecided);
+ // after one was made, or after the first visit, every new room is an ordinary room for good.
+ // (A spec asked for while the backrooms are active already belongs to a visit, even before update() ran.)
+ if(state.visits<1&&travel?.active){state.visits=1;state.inside=true;}
+ if(state.visits<1)return null;
+ if(state.made>0||state.discovered||state.visits>1){state.rooms.set(key,false);return null;}
  const here=parseKey(key),cur=currentKey();
  // Never the room the player stands in or came through (also right after loading a save).
  if(cur!==null){const c=parseKey(cur);if(c.base===here.base&&here.path.length<=c.path.length&&here.path.every((p,i)=>p===c.path[i])){state.rooms.set(key,false);return null;}}
  for(const [k,v]of state.rooms)if(v&&graphDistance(parseKey(k),here)<KEEP_APART){state.rooms.set(key,false);return null;}
- state.rolled++;const yes=roll()<CHANCE;state.rooms.set(key,yes);if(yes)state.made++;
+ if(!state.pick)state.pick=PICK_RANGE[0]+Math.floor(roll()*(PICK_RANGE[1]-PICK_RANGE[0]+1));
+ state.rolled++;const yes=state.rolled>=state.pick;state.rooms.set(key,yes);if(yes)state.made++;
  return yes?toSpec(s):null;
 }
 function invalidate(){window.NovaBackrooms?.invalidate?.();}
@@ -650,6 +662,8 @@ function place(p){
 function inRoom(local){return local.al<A-.3;}
 // Returns how much the player is inside the Bliss room (0..1, for the ambience of the maze).
 function update({camera,dt=0,playing=false,travel:t=travel}={}){
+ // v113: count the visits of the computer backrooms (the Bliss room belongs to the first one).
+ {const on=!!t?.active;if(on&&!state.inside)state.visits++;state.inside=on;}
  if(!inst){return 0;}
  const step=playing?dt:0;time+=step;
  dialogueTick(step);
@@ -704,16 +718,19 @@ function toggleZoom(camera){
 function zoom(on){zoomed=!!on&&!!placed?.current;}
 
 // ---------- New game, save, debug ----------
-function reset(){state.discovered=false;state.rooms.clear();state.made=state.rolled=state.forced=0;state.discoveredAt=null;zoomed=false;blend=0;invalidate();}
+function reset(){state.discovered=false;state.rooms.clear();state.made=state.rolled=state.forced=0;state.discoveredAt=null;state.visits=0;state.pick=0;state.inside=!!travel?.active;zoomed=false;blend=0;invalidate();}
 function save(){
  const rooms=[],rolled=[];for(const [k,v]of state.rooms)(v?rooms:rolled).push(k);
- return{discovered:state.discovered,rooms,rolled:rolled.slice(-KEEP_ROLLS),discoveredAt:state.discoveredAt};
+ return{discovered:state.discovered,rooms,rolled:rolled.slice(-KEEP_ROLLS),discoveredAt:state.discoveredAt,visits:state.visits,pick:state.pick,count:state.rolled};
 }
 function load(data){
  state.rooms.clear();state.discovered=!!data?.discovered;state.discoveredAt=data?.discoveredAt||null;
  for(const k of data?.rolled||[])state.rooms.set(String(k),false);
  for(const k of data?.rooms||[])state.rooms.set(String(k),true);
- state.made=[...state.rooms.values()].filter(Boolean).length;zoomed=false;blend=0;invalidate();
+ state.made=[...state.rooms.values()].filter(Boolean).length;state.visits=Math.max(0,+data?.visits||0);state.pick=+data?.pick||0;state.rolled=+data?.count||0;
+ // Saves from before v113: a game that already went through the backrooms gets no new Bliss room.
+ if(data&&data.visits===undefined&&(data.rolled?.length||data.rooms?.length))state.visits=2;
+ state.inside=!!travel?.active;zoomed=false;blend=0;invalidate();
 }
 // Debug: make a neighbour of the current room (in the maze) a Bliss room now.
 function force(){
@@ -736,11 +753,11 @@ function debugRoute(){
  return null;
 }
 function info(){
- return{chance:CHANCE,minDepth:MIN_DEPTH,keepApart:KEEP_APART,discovered:state.discovered,discoveredAt:state.discoveredAt,rooms:[...state.rooms].filter(([,v])=>v).map(([k])=>k),
+ return{visits:state.visits,pick:state.pick,pickRange:PICK_RANGE,chance:CHANCE,minDepth:MIN_DEPTH,keepApart:KEEP_APART,discovered:state.discovered,discoveredAt:state.discoveredAt,rooms:[...state.rooms].filter(([,v])=>v).map(([k])=>k),
   decided:state.rooms.size,rolled:state.rolled,made:state.made,forced:state.forced,prepared:!!inst,prepareMs:state.prepareMs||0,placed:placed?{key:placed.key,current:!!placed.current}:null,zoomed,
   dialogue:{turns:dlg.turns,speaker:dlg.speaker,state:dlg.state,words:dlg.model?.stats?.words||0}};
 }
-const api={CHANCE,MIN_DEPTH,KEEP_APART,R,A,H,PASSAGE,DOOR_W,init,prepare,place,update,blocked,along,toSpec,eligible,hook,toHex,fromHex,yawFor,toggleZoom,zoom,reset,save,load,force,debugRoute,state:info,trueRandom,
+const api={CHANCE,MIN_DEPTH,PICK_RANGE,KEEP_APART,R,A,H,PASSAGE,DOOR_W,init,prepare,place,update,blocked,along,toSpec,eligible,hook,toHex,fromHex,yawFor,toggleZoom,zoom,reset,save,load,force,debugRoute,state:info,trueRandom,
  get zoomed(){return zoomed||blend>.02;},get prepared(){return!!inst;},get discovered(){return state.discovered;}};
 window.NovaBlissRoom=api;
 })();

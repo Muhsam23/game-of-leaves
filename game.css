@@ -365,3 +365,60 @@ body:has(#observation:not([hidden])) #hud,body:has(#observation:not([hidden])) #
 .document-body .dg-notes{margin-top:1.8em;padding-top:.8em;border-top:1px solid currentColor;border-top-color:color-mix(in srgb,currentColor 35%,transparent);font:13px/1.5 'Courier New',monospace;white-space:normal}
 .document-body .dg-note{margin:0 0 .55em;padding-left:2.4em;text-indent:-2.4em}
 .document-body .dg-note sup{display:inline-block;min-width:2.1em;text-indent:0;font-size:.85em;vertical-align:baseline}
+/* v113: the field bag as a window of the menu terminal, like the plant and mushroom cards (v109).
+   No notes on sources, photos or storage any more; list of items left (click or arrow keys), item right. */
+#inventory.nc{position:fixed;z-index:20;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(1040px,94vw);height:min(680px,90vh);max-width:none;max-height:none;padding:0;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:rgba(0,0,0,.9);border:1px solid var(--ph-faint);box-shadow:none;color:var(--ph);text-shadow:var(--glow);font:15px/1.45 "Consolas","Lucida Console","Courier New",monospace;letter-spacing:.03em}
+#inventory.nc h2{margin:0;font:inherit;font-size:17px;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;color:var(--ph-hi)}
+#inventory.nc #closeInventory{font-size:13px;padding:0 3px;color:var(--ph-dim)}
+#inventory.nc .inventory-tabs{display:flex;gap:16px;margin:0;flex-wrap:nowrap}
+#inventory.nc .inventory-tabs button{font-size:13px;padding:0 3px;letter-spacing:.1em;color:var(--ph-dim)}
+#inventory.nc .inventory-tabs [aria-pressed="true"]{color:var(--ph-hi);background:none;border:0}
+#inventory.nc .inventory-tabs [aria-pressed="true"]:before{content:"> "}
+#inventory.nc .inventory-tabs button:hover,#inventory.nc .inventory-tabs button:focus-visible,#inventory.nc #closeInventory:hover,#inventory.nc #closeInventory:focus-visible{color:var(--inv);background:var(--ph)}
+#inventory.nc #inventoryForage{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:0;min-height:0;margin:18px 30px 0}
+#inventory.nc .bag-list{min-height:0;overflow:auto;padding:0 18px 6px 0;scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent}
+#inventory.nc #inventoryList{display:block}
+#inventory.nc .inventory-item{display:flex;justify-content:space-between;align-items:baseline;gap:14px;width:100%;min-width:0;padding:3px 6px;margin:0;font-size:15px;line-height:1.45;color:var(--ph);background:none;border:0;text-transform:uppercase;letter-spacing:.06em}
+#inventory.nc .inventory-item .bag-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inventory.nc .inventory-item .bag-count{flex:none;opacity:.85}
+#inventory.nc .inventory-item:hover{background:var(--ph-faint);color:var(--ph-hi)}
+#inventory.nc .inventory-item.selected{background:var(--ph);color:var(--inv);text-shadow:none}
+#inventory.nc .inventory-item:focus-visible{outline:1px dotted var(--ph-hi);outline-offset:1px}
+#inventory.nc #inventoryEmpty,#inventory.nc #documentsEmpty{margin:3px 6px;font-size:15px;line-height:1.45;color:var(--ph-dim);letter-spacing:.1em}
+#inventory.nc #inventoryDetail{min-height:0;overflow:auto;padding:0 12px 6px 30px;border-left:1px solid var(--ph-faint);scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent}
+#inventory.nc h3{margin:0;font:inherit;font-size:16px;line-height:1.35;letter-spacing:.12em;text-transform:uppercase;color:var(--ph-hi)}
+#inventory.nc #itemLatin{display:block;margin:4px 0 0;font-style:normal;font-size:13px;color:var(--ph-dim)}
+#inventory.nc #itemLatin:empty{display:none}
+#inventory.nc .bag-photo{margin:14px 0 0;padding:6px;max-width:440px;background:#000;border:1px solid var(--ph-faint);text-shadow:none}
+#inventory.nc .bag-photo:has(img[hidden]){display:none}
+#inventory.nc .inventory-photo{display:block;width:100%;height:auto;max-height:clamp(140px,calc(min(680px,90vh) - 340px),300px);object-fit:contain;margin:0;background:#000}
+#inventory.nc p{font-size:14.5px;line-height:1.55;margin:0}
+#inventory.nc #itemDescription{margin:12px 0 0;color:var(--ph)}
+#inventory.nc #itemDescription:empty{display:none}
+#inventory.nc .inventory-actions{display:flex;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0}
+#inventory.nc .bag-act{font-size:15px;letter-spacing:.07em;color:var(--ph-hi);padding:2px 3px}
+#inventory.nc .bag-act:before{content:"[ "}
+#inventory.nc .bag-act:after{content:" ]"}
+#inventory.nc .bag-act:disabled{color:var(--ph-dim);cursor:default;background:none}
+#inventory.nc #inventoryFeedback{margin:14px 0 0;min-height:1.55em;color:var(--ph-hi)}
+#inventory.nc #inventoryDocuments{min-height:0;overflow:auto;margin:18px 30px 0;scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent}
+#inventory.nc #documentsList{display:block;max-height:none;overflow:visible}
+#inventory.nc #documentsList button{display:block;width:100%;padding:4px 6px;margin:0 0 4px;text-align:left;font-size:15px;line-height:1.45;color:var(--ph)}
+#inventory.nc #documentsList small{display:block;font-size:12px;color:var(--ph-dim)}
+#inventory.nc #documentsList button:hover small,#inventory.nc #documentsList button:focus-visible small{color:var(--inv)}
+#inventory.nc .primary{width:auto;display:inline-block;margin:0;padding:2px 3px;border:0;background:none;font-size:15px;letter-spacing:.07em;color:var(--ph-hi)}
+#inventory.nc .primary:before{content:"[ ";color:inherit}
+#inventory.nc .primary:after{content:" ]";float:none;color:inherit}
+#inventory.nc .primary:hover,#inventory.nc .primary:focus-visible{background:var(--ph);color:var(--inv);text-shadow:none}
+body.inventory-open #world{filter:brightness(.3) saturate(.4) blur(3px)}
+@media(max-width:760px){
+ #inventory.nc{width:96vw;height:94vh}
+ #inventory.nc #inventoryForage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);margin:14px 18px 0}
+ #inventory.nc .bag-list{max-height:30vh;padding-right:0}
+ #inventory.nc #inventoryDetail{border-left:0;border-top:1px solid var(--ph-faint);padding:12px 0 0;margin-top:10px}
+ #inventory.nc #inventoryDocuments{margin:14px 18px 0}
+ #inventory.nc .nc-head{flex-wrap:wrap}
+}
+/* v113: after a fall from the attic: a red, pulsing pain screen that fades slowly (game.js updateFall). */
+#painScreen{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(ellipse 70% 62% at 50% 52%,rgba(150,12,4,0) 30%,rgba(150,14,6,.42) 66%,rgba(95,0,0,.88) 100%),rgba(140,16,8,.26);mix-blend-mode:normal}
+.menu-open #painScreen,.inventory-open #painScreen,.document-open #painScreen,.mushroom-open #painScreen{display:none}

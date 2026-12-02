@@ -10,7 +10,7 @@
 'use strict';
 const OPTIONS={weights:{glyph:3,neural:3,stat:3,chem:0,xrow:3,glitch:3,error:3,ascii:3},glitch:2.5,age:0,paper:'auto',medium:'auto'};
 const CHANCE=.25,SW=.29,SH=.40,TEX={w:448,h:640},READER={w:1152,h:1536};
-function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,document:doc=globalThis.document}={}){
+function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,prepare=null,document:doc=globalThis.document}={}){
  const NB=window.NovaBackroomNotes,rooms=new Map(),cache=new Map(),queue=[],stats={rolled:0,rooms:0,sheets:0,opened:0};
  const pinMat=new THREE.MeshBasicMaterial({color:0x2c2b28}),pinGeo=new THREE.SphereGeometry(.007,8,6),blank=new THREE.MeshLambertMaterial({color:0xcdc4a6,side:THREE.DoubleSide});
  const seed=()=>Math.floor(random()*4294967296)>>>0;
@@ -61,7 +61,10 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,document:
    for(let k=0;k<p.count;k++){const u=Math.max(0,p.getX(k)/(SW/2)*sheet.cx),v=Math.max(0,p.getZ(k)/(SH/2)*sheet.cz);p.setY(k,sheet.curl*u*u*v*v);}geo.computeVertexNormals();
    g.position.set(sheet.x,sheet.y+.012,sheet.z);g.rotation.y=sheet.yaw;
   }
-  const paper=new THREE.Mesh(geo,m.mat);g.add(paper);g.userData={sheet,material:m};m.users=(m.users||0)+1;return g;
+  const paper=new THREE.Mesh(geo,m.mat);g.add(paper);g.userData={sheet,material:m};m.users=(m.users||0)+1;
+  // v113: the game's runtime shader hooks go on at once (one program, compiled ahead), not one after another.
+  if(prepare&&!m.prepared){m.prepared=true;try{prepare(g);}catch(e){}}
+  return g;
  }
  // Exactly one set of sheets on screen: the current room's (or the day apartments').
  const shown=new Map();
@@ -99,7 +102,10 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,document:
  function open(t){const r=ensureReader(),s=t.sheet||t;openSeed=s.seed;NB.render(r.canvas,s.seed,OPTIONS);r.wrap.hidden=false;r.wrap.style.display='flex';stats.opened++;onOpen?.(s);return true;}
  function close(){if(openSeed===null)return;openSeed=null;if(reader){reader.wrap.hidden=true;reader.wrap.style.display='none';}onClose?.();}
  function reset(){for(const slot of [...shown.keys()])hide(slot);rooms.clear();queue.length=0;stats.rolled=stats.rooms=stats.sheets=stats.opened=0;close();}
- return{room,fixed,show,hide,setVisible,target,open,close,pump,reset,makeSheets,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
+ // v113: materials of the same kinds for loading screens to compile ahead (one sheet material stands for all).
+ let sampleMat=null;
+ function materials(){if(!sampleMat){const c=doc.createElement('canvas');c.width=c.height=4;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;sampleMat=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,alphaTest:.5});}return[pinMat,blank,sampleMat];}
+ return{room,fixed,show,hide,setVisible,target,open,close,pump,reset,makeSheets,materials,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
 }
 window.NovaPaperNotes={create,OPTIONS,CHANCE};
 })();

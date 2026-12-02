@@ -1,0 +1,322 @@
+{
+  "info": "Soviet cabinets from Commons photos. u/v in 0..1 of the front texture, v=0 at the TOP of the image. Fronts are perspective-rectified (homography from the 4 corners, metric aspect from EXIF focal length), colours unchanged. Credits: ../../CABINETS_CREDITS.txt",
+  "cabinets": [
+    {
+      "type": "sideboard",
+      "label": "Buffet base, 1950s (Murmansk Regional Museum, Soviet room)",
+      "files": {
+        "front": "sideboard-front.jpg",
+        "side": "sideboard-side.jpg",
+        "top": "sideboard-top.jpg"
+      },
+      "dims_m": {
+        "w": 1.35,
+        "h": 0.81,
+        "d": 0.46,
+        "leg_h": 0.06
+      },
+      "front_aspect_w_over_h": 1.801,
+      "front_regions": [
+        {
+          "name": "top_edge",
+          "u0": 0.0,
+          "v0": 0.0,
+          "u1": 1.0,
+          "v1": 0.058
+        },
+        {
+          "name": "door_left",
+          "u0": 0.0,
+          "v0": 0.06,
+          "u1": 0.297,
+          "v1": 0.979
+        },
+        {
+          "name": "door_middle",
+          "u0": 0.297,
+          "v0": 0.06,
+          "u1": 0.688,
+          "v1": 0.979
+        },
+        {
+          "name": "door_right",
+          "u0": 0.688,
+          "v0": 0.06,
+          "u1": 1.0,
+          "v1": 0.979
+        },
+        {
+          "name": "base",
+          "u0": 0.0,
+          "v0": 0.979,
+          "u1": 1.0,
+          "v1": 1.0
+        }
+      ],
+      "handles": [],
+      "keyholes": [
+        {
+          "u": 0.271,
+          "v": 0.525
+        },
+        {
+          "u": 0.334,
+          "v": 0.519
+        },
+        {
+          "u": 0.725,
+          "v": 0.53
+        }
+      ],
+      "notes": "Front texture = carcass front from the top-board edge (with light inlaid trim) down to the light bottom band; it maps onto h - leg_h = 0.75 m. Below it (leg_h 0.06 m) the photo shows a dark recessed plinth with small block feet - model geometrically (dark brown, ~3 cm recessed). Three doors, opened by key only: no knobs in the photo (keyholes are baked into the texture), so handles is empty on purpose. Real piece has rounded front corners (r ~5 cm); the texture covers the flat front, so a plain box stretches it slightly. In the museum a separate curved-glass vitrine stood on top; it is not part of this texture. Side = veneer of the right door (keyhole-free crop), top = left-door veneer rotated 90 deg and bookmatched (mirror seam in the middle, like real bookmatched veneer); both are crops from the same piece, not the real side/top (the side was dark and blocked by a shelf). w/d/h are estimates: proportions measured from the photo (front W/H 1.80, depth/width 0.34), absolute scale from typical buffet sizes."
+    },
+    {
+      "type": "wardrobe",
+      "label": "Three-door wardrobe with mirror door, 1950s (Murmansk Regional Museum, Soviet room)",
+      "files": {
+        "front": "wardrobe-front.jpg",
+        "side": "wardrobe-side.jpg",
+        "top": "wardrobe-top.jpg"
+      },
+      "dims_m": {
+        "w": 1.47,
+        "h": 1.8,
+        "d": 0.44,
+        "leg_h": 0.07
+      },
+      "front_aspect_w_over_h": 0.852,
+      "front_regions": [
+        {
+          "name": "cornice",
+          "u0": 0.0,
+          "v0": 0.0,
+          "u1": 1.0,
+          "v1": 0.054
+        },
+        {
+          "name": "door_left",
+          "u0": 0.0,
+          "v0": 0.057,
+          "u1": 0.3,
+          "v1": 0.98
+        },
+        {
+          "name": "door_middle",
+          "u0": 0.307,
+          "v0": 0.057,
+          "u1": 0.699,
+          "v1": 0.98
+        },
+        {
+          "name": "mirror",
+          "u0": 0.376,
+          "v0": 0.109,
+          "u1": 0.658,
+          "v1": 0.877
+        },
+        {
+          "name": "door_right",
+          "u0": 0.703,
+          "v0": 0.057,
+          "u1": 1.0,
+          "v1": 0.98
+        },
+        {
+          "name": "base",
+          "u0": 0.0,
+          "v0": 0.982,
+          "u1": 1.0,
+          "v1": 1.0
+        }
+      ],
+      "handles": [
+        {
+          "u": 0.268,
+          "v": 0.493,
+          "kind": "knob",
+          "w_m": 0.05,
+          "h_m": 0.05
+        },
+        {
+          "u": 0.734,
+          "v": 0.493,
+          "kind": "knob",
+          "w_m": 0.04,
+          "h_m": 0.04
+        }
+      ],
+      "keyholes": [
+        {
+          "u": 0.278,
+          "v": 0.527
+        },
+        {
+          "u": 0.735,
+          "v": 0.527
+        }
+      ],
+      "notes": "Front texture runs from the top of the cornice down to the bottom of the light base moulding and maps onto h - leg_h = 1.73 m; below it a low dark plinth with small feet (leg_h 0.07) - model geometrically. The cornice is baked in flat (in reality it projects ~2-3 cm and overhangs the sides); optionally extrude the 'cornice' band. The mirror door still shows the static reflection of the museum room (a TV cabinet, a bentwood chair, a table with a white cloth); if that looks wrong in game, give the 'mirror' rectangle an env-mapped/reflective material instead. Left knob is light reddish wood, right knob dark. Right edge = outer edge of the right door (the shaded rounded corner/stile beyond it was cut off so both edges match). Bottom-right corner (u > 0.91, v > 0.79) was hidden by a metal bed post in the main photo; that patch is filled with real pixels of the same wardrobe from a second photo of the same series (registered with SIFT + ECC, brightness matched, feathered edge). Side = right-door veneer crop, top = right-door veneer rotated 90 deg (the real side was dull and partly hidden; the top is not visible). Side texture has a faint horizontal sheen from the museum ceiling light at about 40% height. Proportions measured (front W/H 0.852, depth/width ~0.30); absolute height 1.80 m estimated (piano next to it suggests ~1.72-1.85 m)."
+    },
+    {
+      "type": "highboard",
+      "label": "Two-part highboard / сервант, 1960s, rosewood-pattern veneer, tapered legs (Kinofabrika film-set furniture, Moscow)",
+      "files": {
+        "front_upper": "highboard-front-upper.jpg",
+        "front_lower": "highboard-front-lower.jpg",
+        "side": "highboard-side.jpg",
+        "top": "highboard-top.jpg"
+      },
+      "dims_m": {
+        "w": 1.4,
+        "h": 1.39,
+        "d": 0.42,
+        "leg_h": 0.16
+      },
+      "sections": {
+        "lower": {
+          "w": 1.4,
+          "h": 0.453,
+          "d": 0.42,
+          "y0": 0.16,
+          "front_file": "highboard-front-lower.jpg",
+          "front_aspect_w_over_h": 3.088
+        },
+        "upper": {
+          "w": 1.344,
+          "h": 0.781,
+          "d": 0.32,
+          "y0": 0.613,
+          "setback_from_lower_front": 0.105,
+          "x_offset_from_lower_left": 0.017,
+          "front_file": "highboard-front-upper.jpg",
+          "front_aspect_w_over_h": 1.721
+        }
+      },
+      "front_regions_upper": [
+        {
+          "name": "frame_top",
+          "u0": 0.0,
+          "v0": 0.0,
+          "u1": 1.0,
+          "v1": 0.034
+        },
+        {
+          "name": "door_left",
+          "u0": 0.024,
+          "v0": 0.034,
+          "u1": 0.335,
+          "v1": 0.98
+        },
+        {
+          "name": "glass",
+          "u0": 0.352,
+          "v0": 0.034,
+          "u1": 1.0,
+          "v1": 0.98
+        },
+        {
+          "name": "frame_bottom",
+          "u0": 0.0,
+          "v0": 0.98,
+          "u1": 1.0,
+          "v1": 1.0
+        }
+      ],
+      "front_regions": [
+        {
+          "name": "top_edge",
+          "u0": 0.0,
+          "v0": 0.0,
+          "u1": 1.0,
+          "v1": 0.09
+        },
+        {
+          "name": "door_left",
+          "u0": 0.021,
+          "v0": 0.09,
+          "u1": 0.338,
+          "v1": 0.988
+        },
+        {
+          "name": "door_right",
+          "u0": 0.338,
+          "v0": 0.09,
+          "u1": 0.662,
+          "v1": 0.988
+        },
+        {
+          "name": "drawer",
+          "u0": 0.674,
+          "v0": 0.09,
+          "u1": 0.986,
+          "v1": 0.325
+        },
+        {
+          "name": "drawer",
+          "u0": 0.674,
+          "v0": 0.325,
+          "u1": 0.986,
+          "v1": 0.557
+        },
+        {
+          "name": "drawer",
+          "u0": 0.674,
+          "v0": 0.557,
+          "u1": 0.986,
+          "v1": 0.779
+        },
+        {
+          "name": "drawer",
+          "u0": 0.674,
+          "v0": 0.779,
+          "u1": 0.986,
+          "v1": 0.988
+        }
+      ],
+      "handles": [
+        {
+          "u": 0.815,
+          "v": 0.214,
+          "kind": "bar",
+          "w_m": 0.095,
+          "h_m": 0.012
+        },
+        {
+          "u": 0.813,
+          "v": 0.443,
+          "kind": "bar",
+          "w_m": 0.095,
+          "h_m": 0.012
+        },
+        {
+          "u": 0.811,
+          "v": 0.675,
+          "kind": "bar",
+          "w_m": 0.095,
+          "h_m": 0.012
+        },
+        {
+          "u": 0.807,
+          "v": 0.901,
+          "kind": "bar",
+          "w_m": 0.095,
+          "h_m": 0.012
+        }
+      ],
+      "handles_note": "handles / front_regions refer to highboard-front-lower.jpg; front_regions_upper to highboard-front-upper.jpg",
+      "keyholes": [
+        {
+          "file": "front_upper",
+          "u": 0.303,
+          "v": 0.471
+        },
+        {
+          "file": "front_lower",
+          "u": 0.368,
+          "v": 0.389
+        }
+      ],
+      "notes": "Two boxes: lower cabinet (2 doors + 4 drawers with light metal bar handles) on 4 tapered dark legs, and a narrower, set-back upper cabinet (left door + open display niche with one shelf at v ~0.345 of the upper texture). The niche contents are baked into the upper texture: Gzhel blue-white porcelain, cut glass, a roly-poly doll (nevalyashka), a Buratino doll, a rubber toy figure and a small framed print; no glass pane is visible in the photo (sliding glass may exist but shows no reflection) - region named 'glass' per schema, treat it as 'niche'. The Buratino doll is cut at the right edge where it disappears behind the side panel. Legs: ~4 cm square at the top tapering to ~2 cm, splayed slightly outward, inset ~5 cm from the sides, dark brown - model geometrically. Side = lower right-door veneer crop, top = lower left-door veneer rotated 90 deg and bookmatched; the real sides look plain grey-brown in the photo (raking light). The lower front is upsampled ~1.4x relative to the source pixels, slightly soft. Depth from the photo was inconsistent (lower ~0.36 m, upper ~0.43 m from the visible side panels); d values given are a plausible flush-back compromise. Width 1.40 m is an estimate; all other sizes follow from the measured proportions."
+    }
+  ]
+}

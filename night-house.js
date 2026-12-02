@@ -59,7 +59,9 @@ function buildSpec(seed,path=[],toySeed=0){
   const x=-s.rx+2.15,z=-s.rz+2.05;
   if(s.theme===0||s.theme===1){
    // v109: the bed (frame, mattress, headboard) is gone from every apartment of the backroom.
-   add(s.rx-1.3,-s.rz+1.3,1.3,.7,1.9,'wood');
+   // v113: the wooden block beside it is now a Soviet wardrobe from a museum photograph, against the
+   // right-hand wall, its front into the room (soviet-cabinets.js); kept clear of the side hall.
+   wardrobe(s);
   }else if(s.theme===2){
    add(x,z,3,.9,.6,'cloth');add(x,z-.43,3,.2,1.2,'cloth');add(x,z+1.35,1.3,.85,.08,'wood',.6);add(x,z+1.35,.55,.45,.55,'wood',.28);
   }else if(s.theme===3){
@@ -86,8 +88,9 @@ function buildSpec(seed,path=[],toySeed=0){
     railing(s,cx,zTop,-s.rz);}
   }
  }
- if(!stair&&!descent){furnishRooms(s);extraRooms(s);decorateRooms(s);growRooms(s);corridorDescent(s);clearStairwell(s);s.blindArches=blindArches(s,key);}
+ if(!stair&&!descent){furnishRooms(s);extraRooms(s);roomExits(s);decorateRooms(s);growRooms(s);corridorDescent(s);clearStairwell(s);clearExits(s);s.blindArches=blindArches(s,key);}
  s.toys=window.NovaApartmentToys?.night(s,toySeed,blocked)||[];
+ if(s.exits?.length)s.toys=s.toys.filter(t=>!Number.isFinite(t.x)||!nearExit(s,t.x,t.z,1.1));
  return s;
 }
 // v90: extra side rooms along long corridors, each behind an arched passage. They are
@@ -97,6 +100,14 @@ function buildSpec(seed,path=[],toySeed=0){
 // are any size from narrow to absurdly large (bedRoomSize: log-uniform 3.6 to 110 m per side).
 // Each uses its own random stream, so the rest of the house is laid out as before.
 const SIGN_CHANCE=.15,SIGN_SETS=['parkverbot','kinder','fussweg','salnava','pasvalys','taxi','kurven','bushalt','tankstelle','tartu'];
+function wardrobe(s){
+ const W=1.47,D=.44,b=s.branches.find(q=>q.side>0),x=s.rx-D/2-.03;
+ for(const z of [-s.rz+W/2+.25,s.rz-W/2-.25]){
+  if(b&&Math.abs(z-b.z)<W/2+HALF+.35)continue;if(Math.abs(z)<W/2+.2)continue;
+  s.furniture.push({x,z,w:D,d:W,h:1.8,y:.9,material:'wood',solid:true,hidden:true},{x,z,w:D,d:W,h:1.8,y:0,material:'wood',solid:false,cabinet:'wardrobe',ry:-Math.PI/2});
+  return;
+ }
+}
 function bedRoomSize(q){const a=Math.log(3.6),b=Math.log(110);return Math.exp(a+q()*(b-a));}
 function bedSpot(s,x,z,key){
  const q=random(hash('bed-sign-v107:'+key,s.seed));if(q()>=SIGN_CHANCE)return;
@@ -123,6 +134,65 @@ function extraRooms(s){
    if(kind==='furnished'&&S?.furniturePieces){const w=rx1-rx0,d=z1-rz0;bedSpot(s,w<4.4?(rx0+rx1)/2:rx0+2.1,d<4.4?(rz0+z1)/2:rz0+2.1,room.id);const sofa=r()<.7;if(sofa&&w>=6&&d>=5)s.furniture.push(...S.furniturePieces('sofa',rx1-2.1,rz0+2.5));}
   }
  }
+}
+// v113: now and then a side room has a second, rarely a third way out: a corridor from one of its
+// walls (not the door wall), straight or bent once, ending in an opening into a further apartment
+// (port 'g0', 'g1', … → child path like the hall ports). Own random stream: everything else in the
+// house is laid out as before. Corridors only go where their whole footprint is empty space.
+const EXIT_CHANCE=.16,THIRD_EXIT=.3;
+function roomExits(s){
+ const r=random(hash('room-exits-v113',s.seed));s.exits=[];let n=0;
+ const free=(x0,x1,z0,z1,m=.9)=>{for(let x=x0-m;x<=x1+m+1e-9;x+=.45)for(let z=z0-m;z<=z1+m+1e-9;z+=.45)if(floorAt(s,x,z)!==null)return false;return true;};
+ const lengths=()=>{const u=r();return u<.6?4+r()*8:u<.9?12+r()*14:26+r()*30;};
+ for(const room of [...s.rooms]){
+  if(room.kind==='stairwell'||r()>=EXIT_CHANCE)continue;
+  const want=r()<THIRD_EXIT?2:1,doorSide=Math.abs(room.door.z-room.z0)<Math.abs(room.door.z-room.z1)?'z0':'z1';
+  // Walls without the door: the far wall and both side walls (outward direction dx,dz).
+  const walls=[{id:doorSide==='z0'?'z1':'z0',dx:0,dz:doorSide==='z0'?1:-1},{id:'x0',dx:-1,dz:0},{id:'x1',dx:1,dz:0}];
+  let made=0;
+  for(let attempt=0;attempt<14&&made<want;attempt++){
+   const w=walls[Math.floor(r()*walls.length)],alongX=w.dz!==0,a0=alongX?room.x0:room.z0,a1=alongX?room.x1:room.z1;
+   if(a1-a0<HALF*2+1.6)continue;
+   let u=a0+HALF+.8+r()*(a1-a0-HALF*2-1.6);
+   // Side walls: keep away from the end with the door.
+   if(!alongX&&Math.abs(u-room.door.z)<HALF+2.4)continue;
+   const wx=alongX?u:w.id==='x0'?room.x0:room.x1,wz=alongX?(w.id==='z0'?room.z0:room.z1):u;
+   // Inside the room the corridor mouth must be clear of furniture, signs and radios.
+   if(blocked(s,wx-w.dx*1.3,wz-w.dz*1.3,.7)||blocked(s,wx-w.dx*.5,wz-w.dz*.5,.5))continue;
+   if(s.exits.some(e=>Math.hypot(e.wx-wx,e.wz-wz)<HALF*2+1.5))continue;
+   const L1=lengths(),bend=r()<.4,turn=r()<.5?-1:1,L2=bend?4+r()*10:0;
+   const rects=[];let px,pz,nx,nz;
+   if(!bend){
+    const ex=wx+w.dx*(L1+3),ez=wz+w.dz*(L1+3);
+    rects.push(alongX?rect(u-HALF,u+HALF,Math.min(wz,ez),Math.max(wz,ez)):rect(Math.min(wx,ex),Math.max(wx,ex),u-HALF,u+HALF));
+    px=wx+w.dx*L1;pz=wz+w.dz*L1;nx=w.dx;nz=w.dz;
+   }else{
+    // Out L1 (to the far side of the turn), then sideways L2: tx,tz is the turned direction.
+    const cx=wx+w.dx*L1,cz=wz+w.dz*L1,tx=alongX?turn:0,tz=alongX?0:turn,ex=cx+tx*(L2+3),ez=cz+tz*(L2+3);
+    rects.push(alongX?rect(u-HALF,u+HALF,Math.min(wz,cz+w.dz*HALF),Math.max(wz,cz+w.dz*HALF)):rect(Math.min(wx,cx+w.dx*HALF),Math.max(wx,cx+w.dx*HALF),u-HALF,u+HALF));
+    rects.push(alongX?rect(Math.min(cx-tx*HALF,ex),Math.max(cx-tx*HALF,ex),cz-HALF,cz+HALF):rect(cx-HALF,cx+HALF,Math.min(cz-tz*HALF,ez),Math.max(cz-tz*HALF,ez)));
+    px=cx+tx*L2;pz=cz+tz*L2;nx=tx;nz=tz;
+   }
+   // Empty space with a wall's margin (.9 m) all round; on the room's side the check starts just
+   // beyond the room wall, so the room itself does not count.
+   const ok=rects.every((q,i)=>{const E={x0:q.x0-.9,x1:q.x1+.9,z0:q.z0-.9,z1:q.z1+.9};
+    if(i===0){if(w.dx>0)E.x0=wx+.06;if(w.dx<0)E.x1=wx-.06;if(w.dz>0)E.z0=wz+.06;if(w.dz<0)E.z1=wz-.06;}
+    return free(E.x0,E.x1,E.z0,E.z1,0);});
+   if(!ok)continue;
+   const id='g'+n++;
+   for(const q of rects)s.rects.push(q);
+   s.ports.push({id,x:px,z:pz,nx,nz,y:0,width:HALF*2});
+   s.exits.push({id,room:room.id,wx,wz,dx:w.dx,dz:w.dz,bend,corner:bend?{x:wx+w.dx*L1,z:wz+w.dz*L1}:null,port:{x:px,z:pz,nx,nz}});
+   made++;
+  }
+ }
+}
+// Nothing stands, grows or hangs in a corridor mouth (v113 exits).
+function nearExit(s,x,z,m){return(s.exits||[]).some(e=>{const ix=e.wx-e.dx*1.4,iz=e.wz-e.dz*1.4;return Math.abs((x-ix)*e.dz-(z-iz)*e.dx)<HALF+m&&Math.abs((x-ix)*e.dx+(z-iz)*e.dz)<1.6+m;});}
+function clearExits(s){
+ if(!s.exits?.length)return;
+ s.gardens=(s.gardens||[]).filter(p=>!nearExit(s,p.x,p.z,.4));s.poolProps=(s.poolProps||[]).filter(p=>!nearExit(s,p.x,p.z,.4));
+ s.paintings=(s.paintings||[]).filter(p=>!nearExit(s,p.x,p.z,p.w/2));
 }
 // v90: curved openings. A doorway is decided once for the pair of rooms it joins.
 const DESCENT={chance:.096,length:62,drop:27};
@@ -248,7 +318,11 @@ function furnishRooms(s){
    if(sofa&&w>=6&&d>=5)addFurniture('sofa',x1-2.1,z1-2.5);if(table&&w>=4&&d>=6)addFurniture('table',(x0+x1)/2,z1-3.4);
    if(bath&&w>=5&&d>=7){addFurniture('bath',x1-1.5,z0+3.2);addFurniture('toilet',x1-1.4,z0+5.2);}
   }else if(kind==='playroom'){
-   bedSpot(s,w<4?(x0+x1)/2:x1-1.5,d<4.4?(z0+z1)/2:z1-2.3,room.id);if(w>=2.6&&d>=3)addFurniture('sideboard',(x0+x1)/2,z0+.8,Math.PI);
+   // v113: the playroom's low cabinet is the photographed 1960s highboard (soviet-cabinets.js) against the
+   // door wall, beside the door; the plain sideboard where there is no room for it.
+   bedSpot(s,w<4?(x0+x1)/2:x1-1.5,d<4.4?(z0+z1)/2:z1-2.3,room.id);if(w>=2.6&&d>=3){const hx=(x0+x1)/2;
+    if(Math.abs(hx-doorX)>2.2&&w>=3.4)s.furniture.push({x:hx,z:z0+.24,w:1.4,d:.42,h:1.39,y:.7,material:'wood',solid:true,hidden:true},{x:hx,z:z0+.24,w:1.4,d:.42,h:1.39,y:0,material:'wood',solid:false,cabinet:'highboard',ry:0});
+    else addFurniture('sideboard',hx,z0+.8,Math.PI);}
   }
   // A radio is always reachable from the dry walkway and never fills a door.
   if(r()<.24)addRadio((x0+x1)/2,z1-1,room.id);
@@ -437,6 +511,8 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
  mats.facade=new THREE.MeshBasicMaterial({color:0xffffff});mat('door',0xaaa58c);mats.ceilingLight=new THREE.MeshBasicMaterial({color:0xffffff});
  mats.void=new THREE.MeshBasicMaterial({color:0x000000,fog:false,toneMapped:false});
  for(const [key,value]of Object.entries(furnitureMaterials))mats['day_'+key]=value.clone();
+ // v113: photographed Soviet cabinets; the _shade variants darken with the dark side rooms (vertex colours).
+ for(const [key,value]of Object.entries(textures.cabinetMaterials||{})){if(!value?.isMaterial)continue;mats[key]=value.clone();const shade=value.clone();shade.vertexColors=true;mats[key+'_shade']=shade;}
  mats.radioOn=new THREE.MeshBasicMaterial({color:0xf0b65c});mats.radioOff=new THREE.MeshBasicMaterial({color:0x28271d});
  mat('tile',0xb5d5ce);
  mats.tile.onBeforeCompile=shader=>{
@@ -565,8 +641,10 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
    shadePanel('shadeWall',L(d0,u0,0),V(0,-w-u0,0),V(0,0,RH),steps(-w-u0),2,[-a.nx,0,-a.nz]);
    shadePanel('shadeWall',L(d0,w,0),V(0,u1-w,0),V(0,0,RH),steps(u1-w),2,[-a.nx,0,-a.nz]);
    shadePanel('shadeWall',L(d0,-w,H),V(0,2*w,0),V(0,0,RH-H),1,1,[-a.nx,0,-a.nz]);
-   // A wardrobe, barely readable in the dark (v107: the bed frame is gone).
-   const c=L(d1-.35,room.off+room.w*.18,.95);box(group,c[0],c[1],c[2],a.nx?.6:1.1,1.9,a.nx?1.1:.6,'shadeWall');
+   // A wardrobe, barely readable in the dark (v107: the bed frame is gone). v113: the photographed Soviet
+   // wardrobe (soviet-cabinets.js), with the same falling-off darkness as the walls of this room.
+   if(window.NovaCabinets){const c=L(d1-.25,room.off+room.w*.18,0),ry=Math.atan2(a.nx,a.nz);for(const part of window.NovaCabinets.parts(THREE,'wardrobe')){const g=part.geometry.clone();g.rotateY(ry);g.translate(c[0],c[1],c[2]);mesh(group,g,part.key+'_shade');}}
+   else{const c=L(d1-.35,room.off+room.w*.18,.95);box(group,c[0],c[1],c[2],a.nx?.6:1.1,1.9,a.nx?1.1:.6,'shadeWall');}
   }
   accum.shade=null;
  }
@@ -647,7 +725,10 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
    for(const list of cols.values()){list.sort((a,b)=>a[2]-b[2]);let cur=null;const out=[];for(const c of list){if(cur&&Math.abs(cur[3]-c[2])<1e-6)cur[3]=c[3];else{cur=[...c];out.push(cur);}}
     for(const [x0,x1,z0,z1,yy,m]of out)box(group,(x0+x1)/2,yy,(z0+z1)/2,x1-x0,.16,z1-z0,m);}}
   yield;accum=acc;
-  for(const f of s.furniture){if(f.hidden)continue;if(f.template){const g=window.NovaSettlements.pieceGeometry(THREE,f);g.rotateX(f.rx||0);g.rotateY(f.ry||0);g.translate(f.x,f.y,f.z);mesh(group,g,f.material);}else box(group,f.x,f.y,f.z,f.w,f.h,f.d,f.material);}
+  for(const f of s.furniture){if(f.hidden)continue;
+   // v113: Soviet cabinets (soviet-cabinets.js), merged like the rest of the furniture.
+   if(f.cabinet){if(window.NovaCabinets)for(const part of window.NovaCabinets.parts(THREE,f.cabinet,f.size)){const g=part.geometry.clone();g.rotateY(f.ry||0);g.translate(f.x,0,f.z);mesh(group,g,part.key);}continue;}
+   if(f.template){const g=window.NovaSettlements.pieceGeometry(THREE,f);g.rotateX(f.rx||0);g.rotateY(f.ry||0);g.translate(f.x,f.y,f.z);mesh(group,g,f.material);}else box(group,f.x,f.y,f.z,f.w,f.h,f.d,f.material);}
   if(s.type==='apartment'){
    for(const x of [-s.rx*.55,s.rx*.55]){box(group,x,s.height-.055,0,1.9,.055,.14,'metal');box(group,x,s.height-.09,0,1.7,.035,.095,'light');}
    if(s.theme===4&&s.path.length){const carpet=box(group,0,.018,0,Math.min(8,s.rx*1.55),.02,Math.min(8,s.rz*1.55),'carpet');carpet.name='Original road play carpet';}

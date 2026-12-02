@@ -23,6 +23,13 @@ function box(x,y,z,w,h,d,mat='concrete',solid=true,ry=0){
 }
 function slab(x,y,z,w,d,mat='concrete'){box(x,y-.12,z,w,.24,d,mat,false);surfaces.push({x:site.x+x,z:site.z+z,w,d,y:site.y+y});}
 function plant(id,x,y,z,scale){plants.push({id,x:site.x+x,y:site.y+y,z:site.z+z,scale,yaw:rand(0,6.28)});}
+// v113: a Soviet cabinet from the museum photographs (soviet-cabinets.js) where plain wooden blocks stood.
+// One visual piece (drawn from NovaCabinets.parts) plus a hidden solid block for collision; y is the floor.
+function cabinet(type,x,y,z,ry,size){
+ const p={x:site.x+x,y:site.y+y,z:site.z+z,w:size.w,h:size.h,d:size.d,mat:'wood',ry,zone:site.zone||(site===housing?'housing':'mill'),cabinet:type,size};pieces.push(p);
+ box(x,y+size.h/2,z,size.w,size.h,size.d,'wood',true,ry).hidden=true;return p;
+}
+const RADIO_CABINET={w:1.36,h:.865,d:.52},WORLD_RADIO_CABINET={w:1.17,h:.865,d:.5};
 function round(x,y,z,w,h,d,mat,geo='cylinder',rx=0){const p=box(x,y,z,w,h,d,mat,false);p.geo=geo;p.rx=rx;return p;}
 function furnish(cx,y,side,end,number){
  // Enamel bath with an open basin, exposed feet and a wall-mounted tap.
@@ -63,7 +70,7 @@ function furnish(cx,y,side,end,number){
  rememberFurniture('kitchen',furnitureStart,kx,y,kz);furnitureStart=pieces.length;
  // Sideboards in the remaining flats; only selected flats retain a radio.
  const rx=cx+side*8.25,rz=end*6.6;
- box(rx,y+.43,rz,1.36,.78,.59,'wood');box(rx,y+.835,rz,1.43,.055,.65,'wood',false);
+ cabinet('sideboard',rx,y,rz,end>0?0:Math.PI,RADIO_CABINET);
  rememberFurniture('sideboard',furnitureStart,rx,y,rz);furnitureStart=pieces.length;
  if(!radioFlats.has(number))return;
  radioBody(rx,y,rz,end);
@@ -79,7 +86,7 @@ function radioBody(rx,y,rz,end){
  box(rx-.3,y+1.57,rz-.05,.014,.62,.014,'metal',false);
 }
 function worldRadio(id,zone,rx,rz,end,fixedStation=null){
- box(rx,.43,rz,1.1,.78,.55,'wood');box(rx,.835,rz,1.17,.055,.61,'wood',false);
+ cabinet('sideboard',rx,0,rz,end>0?0:Math.PI,WORLD_RADIO_CABINET);
  radioBody(rx,0,rz,end);
  radios.push({id,kind:'radio',zone,x:site.x+rx,y:site.y+1.095,z:site.z+rz,end,floor:site.y,on:false,station:0,fixedStation});
 }
@@ -229,7 +236,8 @@ for(let i=0;i<24;i++){const p=box(rand(-20,22),.16,rand(-8,8),rand(1.8,5),.18,.2
 for(let i=0;i<110;i++){
  const x=rand(-26,27),z=rand(-12,12);if(Math.abs(z)<3.8||Math.abs(x)>22&&Math.abs(z)<6)continue;
  plant(i%4?'dryopteris-carthusiana':'calamagrostis-epigejos',x,.08,z,rand(.55,1.4));
- if(i%4===0)box(x,.085,z,rand(1,4),.035,rand(1,2),'moss',false);
+ // v113: no rectangular moss boxes any more; the floor moss grows in the floor's own shader (lichens.js).
+ if(i%4===0)rand(1,4),rand(1,2);
 }
 for(const [x,z,h]of [[-17,-6,8.5],[3,7,9],[-7,-7,5.5]])plant('betula-pendula',x,.08,z,h);
 mill.start={x:mill.x-32,z:mill.z,yaw:-Math.PI/2,pitch:0};
@@ -361,11 +369,18 @@ function createVisuals(THREE,scene,textures,models){
  const groups=new Map(),batches=new Map();
  const colors={concrete:0xb0afa0,brick:0x8b7d69,plaster:0x9c998e,floor:0x777369,rust:0x79604c,wood:0x615c49,cabinet:0x9a9d88,porcelain:0xbdbbaa,enamel:0xc3bfa9,dark:0x252a26,radio:0x705038,dial:0x98917a,cloth:0x615f4e,moss:0x526d32,mold:0x28372b,paper:0xb1b09b,metal:0x6a7168,log:0x5b5441,signal:0x8c2a1c};
  const materials=Object.fromEntries(Object.entries(colors).map(([k,color])=>[k,new THREE.MeshLambertMaterial({map:['porcelain','enamel','dark','dial','cabinet','signal'].includes(k)?null:['concrete','brick','plaster','floor','paper'].includes(k)?textures.ruin:['wood','radio','cloth','log'].includes(k)?textures.wood:k==='moss'?textures.moss:k==='mold'?textures.bark:textures.rust,color,side:THREE.DoubleSide})]));
+ // v113: lichens (Parmelia, from the machine hall's atlas) and floor moss in the sawmill only (lichens.js);
+ // the same materials elsewhere (outside these bounds) stay as they were.
+ if(window.NovaLichens?.ready){const b=[mill.x-27,mill.z-13,mill.x+27,mill.z+22];
+  for(const k of ['brick','wood','log','concrete','rust','metal'])window.NovaLichens.inject(materials[k],{bounds:b,kinds:[3,2,6,3],chance:.06,large:.72,surfaces:[.35,1,.5],seed:1.7});
+  window.NovaLichens.inject(materials.floor,{bounds:b,kinds:[3,2,6,3],chance:.035,large:.72,surfaces:[1,1,1],moss:.44,floor:[mill.y-.2,mill.y+.45],seed:1.7});}
  const day=window.NovaDayApartment.create(THREE,textures,materials,housing,cores);
  function add(g,mat,zone){if(g.index){const t=g.toNonIndexed();g.dispose();g=t;}const key=zone+':'+mat.uuid;if(!batches.has(key))batches.set(key,{zone,mat,list:[]});batches.get(key).list.push(g);}
+ const cabinetMaterials=textures.cabinetMaterials||{};
  for(const p of pieces){
   if(p.hidden)continue;
   const zone=p.zone;let g;
+  if(p.cabinet){if(window.NovaCabinets)for(const part of window.NovaCabinets.parts(THREE,p.cabinet,p.size)){const c=part.geometry.clone();c.rotateY(p.ry||0);c.translate(p.x,p.y,p.z);add(c,cabinetMaterials[part.key]||materials.wood,zone);}continue;}
   g=pieceGeometry(THREE,p);
   if(zone==='housing'&&p.mat==='plaster'){
    const v=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;

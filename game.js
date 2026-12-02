@@ -58,10 +58,31 @@ const jump=window.NovaJump.create();
 // the save system (near the end of this file) stores every part with the slot and, after
 // loading, calls load(data) once the base state (position, night, inventory) is restored.
 const saveParts=new Map();function registerSavePart(name,part){saveParts.set(name,part);}
+// v113: falling while walking (the open birch hole of the attic): the feet are on the floor below at
+// once, the eye falls with gravity (fall). A drop of more than 3 m hurts: a red pain screen, and from
+// then on the player cannot run any more (injured, kept in saves).
+const fall={active:false,y:0,v:0,from:0,x:0,z:0};let injured=false,pain=0,painBeat=0;const painScreen=document.getElementById('painScreen');
+function runHeld(){return !injured&&(keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight'));}
+function runWanted(){return keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight');}
+registerSavePart('injury',{save:()=>({injured}),load(d){injured=!!d?.injured;pain=0;fall.active=false;},reset(){injured=false;pain=0;fall.active=false;}});
 let playTime=0,sessionPlay=0,lastAutosave=0,restoringSave=false;
 function jumpWorld(){return maskRoom.inside?'mask-room':biosphere.active?'biosphere':nightHouse.active?'house-'+nightHouse.revision:eyeRooms?.active?'eye-'+eyeRooms.room.kind:factoryTravel.active?'factory-'+factoryTravel.revision:'world';}
 function canJump(){return !maskRoom.inside&&maskRoom.control>.3&&playing&&!spectator&&!gameOver&&!ending&&!towerTravel.active&&!escapeEnding?.active;}
 function requestJump(){if(paeikeselinn.active)return playing&&!gameOver&&paeikeselinn.jump();return !missingno.frozen&&canJump()&&jump.start(player.walkY,jumpWorld(),player.x,player.z);}
+function updateFall(dt){
+ if(fall.active){
+  // A teleport, a door into another world or a new game ends the fall where it is.
+  if(Math.hypot(player.x-fall.x,player.z-fall.z)>2||factoryTravel.active||nightHouse.active||biosphere.active||cellar.active||maskRoom.inside||paeikeselinn.active||spectator)fall.active=false;
+  else if(playing&&!gameOver){fall.v=Math.min(fall.v+9.81*dt,40);fall.y-=fall.v*dt;
+   if(fall.y<=player.walkY){fall.active=false;const drop=fall.from-player.walkY;walkCameraY=player.walkY+1.68;
+    if(drop>3){injured=true;pain=1;painBeat=0;player.pitch=Math.max(-1.2,player.pitch-.32);Sound?.step?.('forest');Sound?.step?.('sand');}}}
+ }
+ // The pain screen: strong at the landing, slowly fading; trying to run while hurt brings it back a little.
+ if(injured&&playing&&runWanted())pain=Math.max(pain,.34);
+ pain=Math.max(0,pain-dt*(pain>.5?.12:.06));painBeat+=dt*(1.1+pain*.9);
+ const el=painScreen;if(pain<=.001){if(el.style.opacity!=='0')el.style.opacity='0';return;}
+ const beat=Math.pow(Math.max(0,Math.sin(painBeat*Math.PI*2)),6);el.style.opacity=String(Math.min(1,pain*(.82+.18*beat)));
+}
 function updateJump(dt){if(paeikeselinn.active||missingno.frozen){jump.reset();return;}
  const ceiling=nightHouse.active&&nightHouse.mode==='interior'?window.NovaNightHouse.ceilingAt(nightHouse.current,player.x,player.z):Infinity;
  jump.update(dt,{ground:player.walkY,key:jumpWorld(),x:player.x,z:player.z,enabled:canJump(),ceiling});
@@ -108,6 +129,9 @@ function finishLoading(){
    eye.position.set(maskRoom.entry.x-1.1,maskRoom.entry.y+1.68,maskRoom.entry.z);eye.rotation.set(0,-Math.PI/2,0,'YXZ');eye.updateMatrixWorld(true);
    warmup.visit(scene,eye,[settlementVisuals.groups.get('housing'),apartmentPickups.root,maskRoom.entryDoor]);
    // v88: the factory backrooms were compiled on first entry, a visible stall.
+   // v113: with the mushroom-optics hook already on the materials, as the game draws them (else every
+   // backroom material was compiled a second time on the first visit).
+   if(maskRoom.hookMaterials)maskRoom.hookMaterials(factoryVisuals.maze.scene);else interference.psilo.prepare(factoryVisuals.maze.scene,true);
    {const mazeEye=camera.clone(),O=window.NovaBackrooms.origin;mazeEye.position.set(O.x,C.floor+1.68,O.z);mazeEye.rotation.set(0,-Math.PI/2,0,'YXZ');mazeEye.updateMatrixWorld(true);warmup.visit(factoryVisuals.maze.scene,mazeEye);}
    // v108: cellar programs (with the mushroom hook already applied) and the factory look.
    cellar.warmup(warmup,camera,root=>interference.psilo.prepare(root,true));interference.psilo.prepare(factoryVisuals.group,true);
@@ -138,6 +162,8 @@ function retryTexture(t,url,n){
 }
 function texture(path,clamped=false){const key=path+':'+clamped;if(textureCache.has(key))return textureCache.get(key);const url='assets/'+path,t=loader.load(url,undefined,undefined,()=>retryTexture(t,url,1));textureCache.set(key,t);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
 const textures={grassPhoto:texture('night-house/grass-reference.webp',true),towerPhoto:texture('night-house/skrunda-reference.jpg',true),dreamPhoto:texture('night-house/dreamcore-original.webp',true),corridorPhoto:texture('night-house/corridor-original.webp',true),bark:texture('bark.jpg'),sand:texture('sand.jpg'),floor:texture('floor.jpg'),moss:texture('moss.webp'),ruin:texture('ruin.jpg'),wood:texture('wood.webp'),rust:texture('rust.webp'),pine:texture('pine-bough.png',true),birch:texture('birch-bough.png',true),paintings:texture('backroom-paintings.webp',true),wallPortrait:texture('wall-ai/portrait.png',true),roadCarpet:texture('road-carpet.webp',true),kopffuesslerFace:texture('kopffuessler-face.png',true),karinAtlas:texture('karin-study-atlas-v1.png',true),karinAtlasClassic:texture('karin-study-atlas-classic.png',true),datura:texture('datura-plant-v41.png',true),networkFace:texture('night/photo-face.jpg',true),networkSinew:texture('night/black-sinew.png'),wispFace:texture('night/irrlicht-thin-mouth.png',true),eyeBarn:texture('eye-rooms/barn.jpg',true),eyeField:texture('eye-rooms/field.jpg',true)};
+// v113: lichens and floor moss grow inside the materials of sawmill, pig farm, apartment backrooms and biosphere.
+window.NovaLichens?.init(THREE,{atlas:texture('mh/lichen_atlas.png',true),moss:textures.moss});
 const sky=new THREE.CubeTextureLoader(manager).setPath('assets/sky/').load(['px.webp','nx.webp','py.webp','ny.webp','pz.webp','nz.webp']);sky.encoding=THREE.sRGBEncoding;
 for(const n of ['01','03','10','13','15','16','19'])textures['dayPhoto'+n]=texture('day-apartment/Soviet-Innerness_'+n+'.jpg');
 textures.dayPainting=texture('day-apartment/painting-reference.jpg',true);
@@ -155,7 +181,10 @@ const biosphere=window.NovaBiosphere.create({THREE,world:scene,texture,terrain:T
 // v106: rare doors in all three backrooms (backroom-doors.js), true chance.
 const backroomDoors=window.NovaBackroomDoors.create(THREE);let doorBusy=false;
 // v107: generated notes in about every fourth backroom room and in the day apartments (paper-notes.js).
-const paperNotes=window.NovaPaperNotes.create(THREE,{findWall:place=>backroomDoors.findSpot(place),
+// v113: never-visible samples of the notes' and doors' materials in the computer backrooms: the loading
+// screen (backrooms.js levelStep) compiles them with the rooms; they were compiled when first seen.
+function addMaterialSamples(root,list){const g=new THREE.Group(),geo=new THREE.PlaneGeometry(.01,.01);g.visible=false;g.name='Note and door material samples';for(const m of list)g.add(new THREE.Mesh(geo,m));root.add(g);}
+const paperNotes=window.NovaPaperNotes.create(THREE,{findWall:place=>backroomDoors.findSpot(place),prepare:root=>{if(maskRoom.hookMaterials)maskRoom.hookMaterials(root);},
  onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('observation');$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
  onClose(){if(!gameOver)start();}});let dayNotesPlaced=false;
 const biosphereFigure=window.NovaBiosphereFigure.create(THREE,{biosphere,onCatch(){endGame('Der Mundmann hat dich erreicht.');}});
@@ -232,6 +261,8 @@ const water=new THREE.Mesh(waterGeometry,new THREE.ShaderMaterial({uniforms:wate
  `}));water.name='Sea, rivers and still ponds';scene.add(water);
 
 const material=(map,color)=>new THREE.MeshLambertMaterial({map,color,vertexColors:true}),mats={concrete:material(textures.ruin,0xb2b9af),brick:material(textures.ruin,0x8d958a),wood:material(textures.wood,0x878b6e),rust:material(textures.rust,0xaaa493),bark:material(textures.bark,0x9fa58d)},pools=new Map();
+// v113: Xanthoria and orange crust lichens in the pig farm only (lichens.js; the farm's bounds).
+for(const k of ['concrete','brick','wood','rust'])window.NovaLichens?.inject(mats[k],{bounds:[100,232,194,306],kinds:[0,1,7,7],chance:.06,large:.7,surfaces:[.4,1,.6],seed:2.9});
 function addGeometry(g,mat){const a=g.index?g.toNonIndexed():g;if(a!==g)g.dispose();if(!a.attributes.color)a.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(a.attributes.position.count*3).fill(1),3));if(!pools.has(mat))pools.set(mat,[]);pools.get(mat).push(a);}
 function atlas(g,cell,nx=2,ny=2){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,((cell%nx)+.03+uv.getX(i)*.94)/nx,((ny-1-Math.floor(cell/nx))+.03+uv.getY(i)*.94)/ny);return g;}
 function block(x,y,z,w,h,d,mat=mats.concrete,yaw=0,cell=0,solid=true){let g=new THREE.BoxGeometry(w,h,d);if(mat===mats.concrete||mat===mats.brick)atlas(g,cell);g.rotateY(yaw);g.translate(x,y+h/2,z);addGeometry(g,mat);if(solid)colliders.push({kind:'box',x,z,w:w/2+.3,d:d/2+.3,yaw});}
@@ -253,7 +284,8 @@ for(const p of population.logs){const g=atlas(new THREE.CylinderGeometry(p.r*.8,
 for(const [mat,list]of pools){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv','color']){const size=name==='uv'?2:3,len=list.reduce((n,a)=>n+a.attributes[name].array.length,0),data=new Float32Array(len);let n=0;for(const a of list){data.set(a.attributes[name].array,n);n+=a.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,size));}g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mat);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);list.forEach(g=>g.dispose());}pools.clear();
 // v111: binary models of the machine hall (assets/mh/*.nmsh, *.bin), embedded or fetched.
 function binaryAsset(path){const key='assets/'+path,d=window.NOVA_ASSET_DATA?.[key];if(d){const b=atob(d.slice(d.indexOf(',')+1)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return Promise.resolve(u.buffer);}return fetch(key).then(r=>{if(!r.ok)throw new Error(key+' fehlt');return r.arrayBuffer();});}
-const factoryVisuals=C.createVisuals(THREE,scene,textures,floraModels.models,factoryTravel,{texture,windTime,binary:binaryAsset,renderer,camera,loading:{start(){manager.itemStart('maschinenhalle');},end(){manager.itemEnd('maschinenhalle');}}});
+const factoryVisuals=C.createVisuals(THREE,scene,textures,floraModels.models,factoryTravel,{texture,windTime,binary:binaryAsset,renderer,camera,prepareMaterials:root=>{try{if(maskRoom.hookMaterials)maskRoom.hookMaterials(root);else interference.psilo.prepare(root,true);}catch(e){}},loading:{start(){manager.itemStart('maschinenhalle');},end(){manager.itemEnd('maschinenhalle');}}});
+addMaterialSamples(factoryVisuals.maze.scene,[...(paperNotes.materials?.()||[]),...(backroomDoors.materials?.()||[])]);
 // v108: the cellar under the factory (keller-world.js): stair in the rack room, hall, Soviet terminal.
 const cellar=window.NovaKeller.create({THREE,renderer,world:scene,look:factoryVisuals.look,factory:C,canvas,volume:()=>soundEnabled?Number($('worldVolume')?.value??100)/100:0});
 registerSavePart('cellar',{save:()=>cellar.save(player),load(data){if(cellar.load(data,player)){walkCameraY=player.walkY+1.68;clearMovement();}},reset:()=>cellar.reset(player),location:()=>cellar.location()});
@@ -268,6 +300,8 @@ function updatePlantBreathing(){
 const forestMotes=window.NovaForestMotes.create(THREE,scene,window.NovaForestMotes.chooseSpots(T,population,{blocked:(x,z)=>L.blocked(x,z)||C.contains(x,z)||N.near(x,z,25)||S.nearHousing(x,z,30)}));
 const coastalVisuals=N.createVisuals(THREE,scene,textures,floraModels.models);
 const apartmentToys=window.NovaApartmentToys.create(THREE,window.NovaApartmentToyModels.create(THREE,path=>texture(path,true)),textures.wood);
+// v113: Soviet cabinets from museum photographs (soviet-cabinets.js, assets/cabinets/).
+textures.cabinetMaterials=window.NovaCabinets?window.NovaCabinets.materials(THREE,(path,clamped)=>texture(path,clamped)):{};
 const settlementVisuals=S.createVisuals(THREE,scene,textures,floraModels.models);
 const apartmentPickups=window.NovaApartmentPickups.create(THREE,scene,S,smokingTextures,settlementVisuals.groups.get('housing'));
 settlementVisuals.groups.get('housing').add(apartmentToys.root);apartmentToys.resetDay(S,apartmentPickups.records);
@@ -278,7 +312,7 @@ const documentReader=Lore.createReader(documentCollection,{
  onCollect(){renderDocumentInventory();}
 });
 function renderDocumentInventory(){
- const docs=documentCollection.list();$('inventoryDocumentsTab').textContent=`Schriftstücke · ${docs.length} / ${Lore.all.length}`;
+ const docs=documentCollection.list();$('inventoryDocumentsTab').textContent=`SCHRIFTSTÜCKE · ${docs.length} / ${Lore.all.length}`;
  $('documentsEmpty').hidden=docs.length>0;$('documentsSaved').textContent=documentCollection.persistent?'Gesammelte Texte bleiben in diesem Browser erhalten.':'Die Sammlung bleibt für diese Sitzung erhalten; dauerhafter Browserspeicher ist nicht verfügbar.';
  const list=$('documentsList');list.replaceChildren();
  for(const d of docs){const button=document.createElement('button');button.type='button';button.dataset.documentId=d.id;button.append(document.createTextNode(d.title));const info=document.createElement('small');info.textContent=(Lore.places[d.landmark]||'Fundstück')+' · '+d.date.split('-').reverse().join('.')+(d.medium==='printout'?' · Ausdruck':'');button.append(info);
@@ -335,7 +369,7 @@ const houseEncounters=window.NovaHouseEncounters.create(THREE,{vermesserSkin:ver
 const nightHouse=window.NovaNightHouse.create({THREE,textures,toys:apartmentToys,floraModels:floraModels.models,poolProps:window.NovaPoolProps.create(THREE,path=>texture(path,true)),encounters:houseEncounters,settlements:S,furnitureMaterials:settlementVisuals.materials,outsideView:{scene,beforeRender(){this.ambient=ambient.intensity;this.sun=sun.intensity;this.fog=scene.fog.density;ambient.intensity=.12;sun.intensity=.035;scene.fog.density=.038;},afterRender(){ambient.intensity=this.ambient;sun.intensity=this.sun;scene.fog.density=this.fog;}},onEyeRoom:enterHouseEyeRoom,onExit(){interference.reset();nearest=gatherTarget=null;}});
 
 const maskRoom=window.NovaMaskGame.create({THREE,scene,waterMaterial:water.material,settlements:S,textures,texture,wallpaper:settlementVisuals.dayMaterials.photo15.map,interference,visual:()=>inventory.visual});
-function maskInput(){return{forward:(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')};}
+function maskInput(){return{forward:(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,run:runHeld()};}
 function enterMaskRoom(){maskRoom.enter(player);clearMovement();interference.reset();visions.reset();walkCameraY=1.68;updateCamera();findTarget();}
 function leaveMaskRoom(){maskRoom.leave(player);clearMovement();walkCameraY=player.walkY+1.68;interference.reset();updateCamera();findTarget();}
 function toggleMask(){if((!playing&&!inventoryOpen)||spectator||gameOver||!maskRoom.owned)return;if(inventoryOpen)start();maskRoom.toggle();findTarget();}
@@ -361,7 +395,7 @@ $('debugPaeikeselinn').addEventListener('click',debugPaeikeselinn);
 function movePaeikeselinn(dt){
  if(gameOver)return 0;
  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- return paeikeselinn.move(dt,player,{forward,right,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight'),factor:inventory.movementFactor*maskRoom.control,spectator,rise:(keys.has('Space')?1:0)-(keys.has('KeyC')||keys.has('ControlLeft')?1:0)+joy.rise});
+ return paeikeselinn.move(dt,player,{forward,right,run:runHeld(),factor:inventory.movementFactor*maskRoom.control,spectator,rise:(keys.has('Space')?1:0)-(keys.has('KeyC')||keys.has('ControlLeft')?1:0)+joy.rise});
 }
 function renderPaeikeselinn(dt,distance){
  positionCamera(dt);paeikeselinn.update(playing?dt:0,camera,!maskRoom.on&&!maskRoom.active);updateSound(dt,distance);findTarget();vermesserFx.style.opacity=0;
@@ -614,7 +648,7 @@ function closeEyeRoom(){if(eyeRooms?.active)eyeRooms.exit();}
 function moveBiosphere(dt){
  if(gameOver||!playing)return 0;
  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- const distance=biosphere.move(player,dt,{forward,right,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
+ const distance=biosphere.move(player,dt,{forward,right,run:runHeld()||(!injured&&touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
  if(!biosphere.active){walkCameraY=player.walkY+1.68;flora.refresh(player.x,player.z,0,true);interference.reset();visions.reset();}return distance;
 }
 // v108: the cellar under the factory (keller-world.js). It shares the game's speeds and input;
@@ -622,7 +656,7 @@ function moveBiosphere(dt){
 function moveCellar(dt){
  if(gameOver||!playing)return 0;
  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- const distance=cellar.move(player,dt,{forward,right,run:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
+ const distance=cellar.move(player,dt,{forward,right,run:runHeld()||(!injured&&touch&&Math.hypot(joy.x,joy.y)>.94),factor:inventory.movementFactor*maskRoom.control});
  if(!cellar.active){walkCameraY=player.walkY+1.68;flora.refresh(player.x,player.z,0,true);findTarget();}return distance;
 }
 function renderCellar(dt,distance){
@@ -650,7 +684,7 @@ let houseStride=0,houseBobGain=0;
 function moveNightHouse(dt){
  houseStride=0;
  // v97: no walking while the backrooms level is loading.
- if(gameOver||nightHouse.levelLoading)return 0;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,r=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,n=Math.max(1,Math.hypot(f,r)),run=keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),pace=(run?7.5:3.7)*inventory.movementFactor*maskRoom.control;
+ if(gameOver||nightHouse.levelLoading)return 0;const f=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,r=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,n=Math.max(1,Math.hypot(f,r)),run=runHeld()||(!injured&&touch&&Math.hypot(joy.x,joy.y)>.94),pace=(run?7.5:3.7)*inventory.movementFactor*maskRoom.control;
  const next={x:player.x+(-Math.sin(player.yaw)*f+Math.cos(player.yaw)*r)*pace*dt/n,z:player.z+(-Math.cos(player.yaw)*f-Math.sin(player.yaw)*r)*pace*dt/n},limited=nightHouse.mode==='roof'?missingno.limit(player,next):next;
  const walked=nightHouse.move(player,limited.x-player.x,limited.z-player.z);player.bob+=walked*2.1;houseStride=walked;return walked;
 }
@@ -674,7 +708,7 @@ renderer.setRenderTarget(null);if(!maskRoom.render(renderer,nightHouse.scene,cam
 }
 function moveEyeRoom(dt){
  if(!playing)return 0;const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- const before=eyeRooms.room.distance;eyeRooms.update(dt,{forward,right,running:keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),yaw:player.yaw,pitch:player.pitch});return eyeRooms.room.distance-before;
+ const before=eyeRooms.room.distance;eyeRooms.update(dt,{forward,right,running:runHeld()||(!injured&&touch&&Math.hypot(joy.x,joy.y)>.94),yaw:player.yaw,pitch:player.pitch});return eyeRooms.room.distance-before;
 }
 function renderEyeRoom(dt,distance=0){
  updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active||eyeRoomHouse,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});updateSound(dt,distance);nearest=gatherTarget=null;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;
@@ -811,18 +845,19 @@ function openInventory(record=null){
  if(gameOver||mushroomOpen||documentReader.isOpen||!ready||(!playing&&!inventoryOpen))return;
  inventoryOpen=true;inventoryNearby=record;inventorySelection=record?.id||inventorySelection;playing=false;observation=true;
  $('menu').hidden=true;$('observation').hidden=true;$('inventory').hidden=false;document.body.classList.add('inventory-open');vermesserFx.style.opacity=0;
- $('inventoryFeedback').textContent='';clearMovement();Sound?.setMode('observation');if(document.pointerLockElement)document.exitPointerLock();renderInventory();$('closeInventory').focus();
+ $('inventoryFeedback').textContent='';clearMovement();Sound?.setMode('observation');if(document.pointerLockElement)document.exitPointerLock();renderInventory();window.NovaCardClock?.();focusInventorySelection();
 }
 const maskItem={id:'gasmask',de:'Gasmaske',description:'Aus dem Raum im Erdgeschoss. M setzt die Maske auf oder nimmt sie ab. Nach dem Abnehmen bleibt sie in der Feldtasche.'};
 function renderInventory(){
- renderDocumentInventory();const documents=inventorySection==='documents';$('inventoryForage').hidden=documents;$('inventoryDocuments').hidden=!documents;$('inventoryForageTab').setAttribute('aria-pressed',String(!documents));$('inventoryDocumentsTab').setAttribute('aria-pressed',String(documents));document.querySelector('.inventory-note').hidden=documents;
+ renderDocumentInventory();const documents=inventorySection==='documents';$('inventoryForage').hidden=documents;$('inventoryDocuments').hidden=!documents;$('inventoryForageTab').setAttribute('aria-pressed',String(!documents));$('inventoryDocumentsTab').setAttribute('aria-pressed',String(documents));
  if(documents)return;
  const definition=id=>id===maskItem.id?maskItem:M.byId.get(id)||apartmentPickups.definitions.find(d=>d.id===id);
  const state=inventory.state,list=$('inventoryList');list.replaceChildren();
  const entries=[...inventory.items.keys(),...apartmentPickups.items.keys(),...(maskRoom.inBag?[maskItem.id]:[])];if(inventoryNearby&&!entries.includes(inventoryNearby.id))entries.unshift(inventoryNearby.id);
  if(!inventorySelection||!entries.includes(inventorySelection))inventorySelection=entries[0]||null;
  $('inventoryEmpty').hidden=entries.length>0;
- for(const id of entries){const s=definition(id),b=document.createElement('button');b.type='button';b.className='inventory-item'+(id===inventorySelection?' selected':'');b.setAttribute('aria-pressed',String(id===inventorySelection));b.textContent=`${s.de} · ${id===maskItem.id?1:inventory.items.get(id)||apartmentPickups.items.get(id)||0}`;b.addEventListener('click',()=>{inventorySelection=id;renderInventory();});list.appendChild(b);}
+ // v113: rows of the terminal window; click or arrow keys (selectInventoryItem) choose the entry.
+ for(const id of entries){const s=definition(id),b=document.createElement('button'),name=document.createElement('span'),count=document.createElement('span');b.type='button';b.dataset.item=id;b.className='inventory-item'+(id===inventorySelection?' selected':'');b.setAttribute('role','option');b.setAttribute('aria-selected',String(id===inventorySelection));name.className='bag-name';name.textContent=s.de;count.className='bag-count';count.textContent=String(id===maskItem.id?1:inventory.items.get(id)||apartmentPickups.items.get(id)||0);b.append(name,count);b.addEventListener('click',()=>{inventorySelection=id;renderInventory();focusInventorySelection();});list.appendChild(b);}
  const s=definition(inventorySelection);$('inventoryDetail').hidden=!s;$('useItem').hidden=s?.id!==maskItem.id;if(!s)return;
  const equipment=s.id===maskItem.id||apartmentPickups.items.has(s.id);if(s.id===maskItem.id)$('useItem').textContent=maskRoom.on?'ABNEHMEN':'BENUTZEN';$('eatItem').hidden=equipment;if(equipment){$('itemName').textContent=s.de;$('itemLatin').textContent='';$('itemDescription').textContent=s.description;$('itemPhoto').hidden=true;$('inspectItem').hidden=true;$('collectItem').hidden=true;return;}
  $('itemName').textContent=s.de;$('itemLatin').textContent=s.latin;$('itemDescription').textContent=s.kind==='berry'||s.kind==='fruit'?s.description:'';
@@ -832,6 +867,19 @@ function renderInventory(){
  const canCollect=inventoryNearby?.id===s.id&&!inventory.harvested.has(inventoryNearby.uid);$('collectItem').hidden=!canCollect;
 }
 function eatSelected(){if(!inventoryOpen||mushroomOpen||gameOver)return;const eaten=inventorySelection,result=inventory.eat(eaten);if(!result)return;if(eaten==='datura-stramonium'&&inventory.state.daturaDoses===2)kopffuessler.spawn(factoryTravel.active?'maze':'world',player.x,player.z,factoryTravel.active?()=>C.floor:L.walkHeight,factoryTravel.active?(x,z)=>factoryTravel.blocked(x,z):(x,z)=>blocked(x,z),14,true,factoryTravel.active?factoryVisuals.maze.scene:scene);$('inventoryFeedback').textContent=result.message;maintainEntityPresence();if(result.dead){endGame(inventory.death.reason,true);return;}renderInventory();}
+// v113: choosing between several items: arrow keys / W S move the selection, left/right or A D switch
+// between collected things and documents. The selected row keeps the keyboard focus.
+function inventoryEntries(){return [...$('inventoryList').querySelectorAll('.inventory-item')].map(b=>b.dataset.item);}
+function focusInventorySelection(){const rows=[...$('inventoryList').querySelectorAll('.inventory-item')],row=rows.find(b=>b.dataset.item===inventorySelection);if(inventorySection==='documents'){($('documentsList').querySelector('button')||$('inventoryDocumentsTab')).focus();return;}(row||$('backFromInventory')).focus({preventScroll:false});row?.scrollIntoView({block:'nearest'});}
+function selectInventoryItem(step){const ids=inventoryEntries();if(!ids.length)return;const at=Math.max(0,ids.indexOf(inventorySelection)),next=ids[(at+step+ids.length)%ids.length];if(next===inventorySelection&&ids.length>1)return;inventorySelection=next;$('inventoryFeedback').textContent='';renderInventory();focusInventorySelection();}
+addEventListener('keydown',e=>{
+ if(!inventoryOpen||mushroomOpen||documentReader.isOpen||$('inventory').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+ const code=e.code,up=code==='ArrowUp'||code==='KeyW',down=code==='ArrowDown'||code==='KeyS',left=code==='ArrowLeft'||code==='KeyA',right=code==='ArrowRight'||code==='KeyD';
+ if(!(up||down||left||right))return;e.preventDefault();e.stopImmediatePropagation();
+ if(left||right){chooseInventorySection(right?'documents':'forage');focusInventorySelection();return;}
+ if(inventorySection==='documents'){const docs=[...$('documentsList').querySelectorAll('button')];if(!docs.length)return;const i=docs.indexOf(document.activeElement);docs[(i<0?0:i+(down?1:-1)+docs.length)%docs.length].focus();return;}
+ selectInventoryItem(down?1:-1);
+});
 $('touchBag').addEventListener('click',()=>openInventory());$('touchPause').addEventListener('click',pause);
 $('inventoryBtn').addEventListener('click',()=>openInventory());$('closeInventory').addEventListener('click',()=>start());$('backFromInventory').addEventListener('click',()=>start());
 $('useItem').addEventListener('click',()=>{if(inventoryOpen&&inventorySelection===maskItem.id)toggleMask();});
@@ -885,17 +933,20 @@ joystick.addEventListener('pointerdown',e=>{joyId=e.pointerId;joystick.setPointe
 function stopJoy(){joyId=null;joy.x=joy.y=0;$('stick').style.transform='';}joystick.addEventListener('pointerup',stopJoy);joystick.addEventListener('pointercancel',stopJoy);
 for(const [id,value]of [['flyUp',1],['flyDown',-1]]){const b=$(id);b.addEventListener('pointerdown',e=>{joy.rise=value;b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',()=>joy.rise=0);b.addEventListener('pointercancel',()=>joy.rise=0);}
 function move(dt){if(maskRoom.inside)return maskRoom.move(dt,player,maskInput());if(paeikeselinn.active)return movePaeikeselinn(dt);if(missingno.frozen&&!spectator)return 0;if(biosphere.active)return moveBiosphere(dt);if(nightHouse.active)return moveNightHouse(dt);if(eyeRooms?.active)return moveEyeRoom(dt);if(cellar.active)return moveCellar(dt);if(flySpectator||animalSpectator>=0||inaSpectator||gameOver)return 0;let forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- const run=keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')||(touch&&Math.hypot(joy.x,joy.y)>.94),beforeX=player.x,beforeZ=player.z;
+ const run=runHeld()||(!injured&&touch&&Math.hypot(joy.x,joy.y)>.94),beforeX=player.x,beforeZ=player.z;
  if(spectator){const rise=(keys.has('Space')?1:0)-(keys.has('ControlLeft')||keys.has('ControlRight')||keys.has('KeyC')?1:0)+joy.rise,n=Math.max(1,Math.hypot(forward,right,rise)),speed=run?24:9,cp=Math.cos(player.pitch),sp=Math.sin(player.pitch),a=1-Math.exp(-dt*8);
   const vx=(-Math.sin(player.yaw)*cp*forward+Math.cos(player.yaw)*right)*speed/n,vy=(sp*forward+rise)*speed/n,vz=(-Math.cos(player.yaw)*cp*forward-Math.sin(player.yaw)*right)*speed/n;
   player.vx+=(vx-player.vx)*a;player.vy+=(vy-player.vy)*a;player.vz+=(vz-player.vz)*a;player.x=clamp(player.x+player.vx*dt,T.WORLD.xmin+2,T.WORLD.xmax-2);player.z=clamp(player.z+player.vz*dt,T.WORLD.zmin+2,T.WORLD.zmax-2);player.flyY=clamp(player.flyY+player.vy*dt,.2,120);return 0;
  }
  if(towerTravel.active)return towerTravel.move(player,dt,{forward,right,run});
+ if(fall.active)return 0;const startY=player.walkY;
+ if(factoryTravel.active&&factoryVisuals.maze.levelLoading)return 0;
  const n=Math.max(1,Math.hypot(forward,right)),speed=(run?7.5:3.7)*inventory.movementFactor*maskRoom.control,dx=(-Math.sin(player.yaw)*forward+Math.cos(player.yaw)*right)*speed*dt/n,dz=(-Math.cos(player.yaw)*forward-Math.sin(player.yaw)*right)*speed*dt/n;
  // Small substeps keep even sprinting on the same spiral turn and below step height.
  const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.065));
  for(let i=0;i<steps;i++)for(const axis of ['x','z']){const x=player.x+(axis==='x'?dx/steps:0),z=player.z+(axis==='z'?dz/steps:0),y=factoryTravel.active?factoryTravel.walkHeight(x,z,player.walkY):hallWalk(x,z,S.walkHeight(x,z,player.walkY,N.walkHeight(x,z,player.walkY)));if(y!==null&&!(factoryTravel.active?factoryTravel.blocked(x,z,.29,y):blocked(x,z,player.walkY))){player.x=x;player.z=z;player.walkY=y;if(!factoryTravel.active&&towerTravel.tryGrab(player)){$('documentHint').hidden=true;return Math.hypot(player.x-beforeX,player.z-beforeZ);}}}
 if(factoryTravel.active){const limited=missingno.limit({x:beforeX,z:beforeZ},player);player.x=limited.x;player.z=limited.z;}
+else if(!towerTravel.active&&player.walkY<startY-1.2){const air=jump.state.airborne?jump.state.height:0;jump.reset();Object.assign(fall,{active:true,y:startY+air,v:0,from:startY+air,x:player.x,z:player.z});}
 const distance=Math.hypot(player.x-beforeX,player.z-beforeZ);player.bob+=distance*2.1;
  if(!factoryTravel.active&&paeikeselinn.crossed({x:beforeX,z:beforeZ},player)){enterPaeikeselinn();return distance;}
  if(!factoryTravel.active&&biosphere.enterFromWorld(player)){walkCameraY=player.walkY+1.68;interference.reset();visions.reset();nearest=gatherTarget=null;return distance;}
@@ -955,7 +1006,7 @@ function positionCamera(dt=0){
  if(flySpectator){const ground=L.walkHeight(vermesser.x,vermesser.z),trail=9.2,side=1.35,sy=Math.sin(vermesser.yaw),cy=Math.cos(vermesser.yaw);camera.position.set(vermesser.x+sy*trail+cy*side,ground+4.7,vermesser.z+cy*trail-sy*side);camera.position.y=Math.max(camera.position.y,L.walkHeight(camera.position.x,camera.position.z)+.6);camera.lookAt(vermesser.x,ground+3.05,vermesser.z);const altitude=Math.max(0,camera.position.y-T.height(camera.position.x,camera.position.z));scene.fog.density=.027-smooth(20,110,altitude)*.018;waterUniforms.fogDensity.value=scene.fog.density;return;}const moving=playing&&!spectator&&!towerTravel.falling&&(keys.size||Math.abs(joy.x)+Math.abs(joy.y)>.1),onStairs=!spectator&&((towerTravel.active&&!towerTravel.falling)|| (factoryTravel.active?(!!factoryTravel.current.platform||factoryTravel.current.stairs.length>0):N.near(player.x,player.z,5)||S.nearHousing(player.x,player.z,3)||!!C.hall?.inHall(player.x,player.z)||L.onBridge(player.x,player.z)||biosphere.near(player.x,player.z))),eyeY=player.walkY+1.68;
  // Only the eye height is eased. The feet keep their exact reachable stair tread.
  // Direct camera resets and teleports snap immediately, preserving safe returns.
- if(onStairs&&dt>0&&Math.abs(eyeY-walkCameraY)<1.5)walkCameraY+=(eyeY-walkCameraY)*(1-Math.exp(-dt*14));else walkCameraY=eyeY;
+ if(fall.active)walkCameraY=Math.max(eyeY,fall.y+1.68);else if(onStairs&&dt>0&&Math.abs(eyeY-walkCameraY)<1.5)walkCameraY+=(eyeY-walkCameraY)*(1-Math.exp(-dt*14));else walkCameraY=eyeY;
  camera.position.set(player.x,spectator?player.flyY:walkCameraY+jump.state.height+(moving&&!onStairs?Math.sin(player.bob)*.024:0),player.z);camera.rotation.set(player.pitch,player.yaw,playing&&!spectator?apartmentEvents.roll:0,'YXZ');const altitude=Math.max(0,camera.position.y-T.height(player.x,player.z));scene.fog.density=spectator?.027-smooth(20,110,altitude)*.018:towerTravel.active?.027-smooth(8,88,player.walkY-L.tower.y)*.018:N.near(player.x,player.z,5)?.027-smooth(3,18,player.walkY-N.lighthouse.base)*.014:.027;waterUniforms.fogDensity.value=scene.fog.density;}
 // v110: interaction hints show only the bound letters (use, take), faint, at the bottom right.
 const keyHintEl=$('keyHint');let keyHintText=null,keyLetters=null,keyLettersAt=-1e9;
@@ -1016,18 +1067,19 @@ function updateSound(dt,distance){
    // return, where the night house never arrives.
    vermesser:nightHouse.active&&!spectator&&!gameOver&&nightHouse.encounterPresence(player)||{fx:0,distance:Infinity}},dt);
   // v102: footsteps indoors (they were sent as forest steps, which the house silences).
-  stepDistance+=distance;const stride=keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')?2.1:1.65;if(stepDistance>=stride){stepDistance%=stride;if(nightHouse.active)Sound?.step(nightHouse.mode==='interior'?'carpet':'indoor');}}return;}
+  stepDistance+=distance;const stride=runHeld()?2.1:1.65;if(stepDistance>=stride){stepDistance%=stride;if(nightHouse.active)Sound?.step(nightHouse.mode==='interior'?'carpet':'indoor');}}return;}
  if((!playing&&!observation)||!soundEnabled)return;
  const sx=flySpectator||animalSpectator>=0||inaSpectator?camera.position.x:player.x,sz=flySpectator||animalSpectator>=0||inaSpectator?camera.position.z:player.z,d=sz-T.shore(sx),forest=smooth(60,160,d),coast=clamp(1-(d-2)/95,0,1);
  // v96/v97: a long tower broadcast ages the picture: sepia from one minute (faster since v97),
  // worn tape fading in slowly from five minutes.
  {const onAir=playing&&!gameOver&&S.megaphoneOn();broadcastTime=onAir?broadcastTime+dt:Math.max(0,broadcastTime-dt*5);const b=interference.broadcast;
   b.sepia=broadcastTime>60?.85*(1-Math.exp(-(broadcastTime-60)/180)):0;b.tape=broadcastTime>300?1-Math.exp(-(broadcastTime-300)/700):0;}
- if(!nightHouse.active)$('houseLoading').hidden=true;
+ // v113: the computer backrooms load like the apartment backrooms (backrooms.js levelLoading).
+ if(!nightHouse.active){const busy=factoryTravel.active&&factoryVisuals.maze.levelLoading,el=$('houseLoading');el.hidden=!busy;if(busy){const p=Math.max(0,Math.min(1,factoryVisuals.maze.levelProgress||0)),k=Math.round(p*20);el.textContent='LADEN '+'█'.repeat(k)+'░'.repeat(20-k)+' '+Math.round(p*100)+' %';}}
  if(speechOwner==='karin'&&!apartmentEvents.dialogue){Sound?.stopSpeech?.();speechOwner=null;}
  audioTick+=dt;if(audioTick>=.10){Sound.update({night:journey.night,x:sx,z:sz,y:camera.position.y,apartmentRadio:factoryTravel.active?null:S.radioMix(camera.position,camera.rotation.y),megaphone:factoryTravel.active||nightHouse.active||eyeRooms?.active?null:S.megaphoneMix(camera.position,camera.rotation.y),factory:factoryTravel.sample(sx,camera.position.y,sz),moving:distance>.001&&!spectator,walking:!spectator,vermesser:nightHouse.active?(nightHouse.mode==='interior'&&playing&&!spectator&&!gameOver?nightHouse.encounterPresence(player)||{fx:0,distance:Infinity}:{fx:0,distance:Infinity}):{fx:playing&&!spectator?(factoryTravel.active?mazeEncounter.active?mazeEncounter.entity.encounter.fx||0:0:Math.max(vermesser.encounter.fx||0,nightEntities.fx)):0,distance:factoryTravel.active?Math.hypot(player.x-mazeEncounter.entity.x,player.z-mazeEncounter.entity.z):Math.min(nightEntities.distance,Math.hypot(player.x-vermesser.x,player.z-vermesser.z))}},audioTick);audioTick=0;}
  if(!playing)return;
- if(!spectator){stepDistance+=distance;const stride=keys.has('KeyQ')||keys.has('ShiftLeft')||keys.has('ShiftRight')?2.1:1.65;if(stepDistance>=stride){stepDistance%=stride;Sound.step(factoryTravel.active?'forest':d<60?'sand':T.inRuin(player.x,player.z)||T.pathDistance(player.x,player.z)<3?'forest':'moss');}}
+ if(!spectator){stepDistance+=distance;const stride=runHeld()?2.1:1.65;if(stepDistance>=stride){stepDistance%=stride;Sound.step(factoryTravel.active?'forest':d<60?'sand':T.inRuin(player.x,player.z)||T.pathDistance(player.x,player.z)<3?'forest':'moss');}}
  if(factoryTravel.active||journey.night)return;
  nextBird-=dt;nextGull-=dt;
  if(nextBird<0){nextBird=4+Math.random()*13;if(Math.random()<forest*.9)Sound.chirp();}
@@ -1042,7 +1094,7 @@ const fieldKit=window.NovaFieldKit.create({
  onClose(){start();}
 });
 const roomLoading=$('roomLoading');
-function animate(){requestAnimationFrame(animate);updateKeyHint();if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;if(playing&&!gameOver&&!document.hidden){playTime+=dt;sessionPlay+=dt;}NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing&&!blissRoom.zoomed?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}if(cellar.active){renderCellar(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
+function animate(){requestAnimationFrame(animate);updateKeyHint();if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;if(playing&&!gameOver&&!document.hidden){playTime+=dt;sessionPlay+=dt;}NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing&&!blissRoom.zoomed?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);updateFall(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}if(cellar.active){renderCellar(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
  const focusAnimal=inaSpectator?npcPose():wildlife.animals[animalSpectator],focusX=focusAnimal?focusAnimal.x:flySpectator||ending?vermesser.x:player.x,focusZ=focusAnimal?focusAnimal.z:flySpectator||ending?vermesser.z:player.z;
  if(frame++%6===0){if(!factoryTravel.active||ending)flora.refresh(focusX,focusZ,spectator||ending||towerTravel.active?camera.position.y:0);if(!factoryTravel.active)forage.refresh(focusX,focusZ);findTarget();hudText('area',factoryTravel.active?(factoryTravel.level<0?'UNTERGESCHOSS':factoryTravel.level>0?'KINDERETAGE':'UNREGISTERED FACTORY WING'):N.near(focusX,focusZ,15)?'OVERGROWN LIGHTHOUSE':C.contains(focusX,focusZ)?'COMPUTER FACTORY':Math.hypot(focusX-L.tower.x,focusZ-L.tower.z)<24?'OLD RADIO TOWER':T.area(focusX,focusZ));const heading=(((flySpectator?vermesser.yaw:player.yaw)*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);hudText('flightHeight',inaSpectator?(npcTargets.get(npcSpectator)?.name||'NPC')+' · KAMERA':flySpectator?'FLY CAM · AUTO FOLLOW':spectator?Math.round(camera.position.y)+' m · FLIGHT':'');}
  biosphere.update(dt,player,camera,touch);coastalVisuals.update(focusX,focusZ);settlementVisuals.update(focusX,focusZ,performanceSettings.distance);apartmentToys.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;apartmentPickups.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;loreWorld.update();forestMotes.update(dt,camera,renderer,!journey.night&&!factoryTravel.active&&!ending);
@@ -1149,6 +1201,7 @@ api.save={list:saveList,write:writeSave,read:loadSave,remove:removeSave,blocked:
 // v105: handles for checking the new figures from the console.
 api.notes=paperNotes;
 // v108: Bliss Attractor room. force(): in the maze a neighbour room becomes one now, elsewhere the debug jump.
+api.maze={snapshot:()=>factoryTravel.snapshot(),loading:()=>factoryVisuals.maze.loadState?.(),programs:(from=0,full=false)=>renderer.info.programs.slice(from).map(p=>full?p.name+':'+p.cacheKey:p.name+':'+String(p.cacheKey).split(',').slice(-1)[0].slice(-70))};
 api.bliss={state:()=>blissRoom.state(),force:()=>factoryTravel.active?blissRoom.force():debugBliss(),enter:()=>debugBliss(),zoom:on=>blissRoom.zoom(on),reset:()=>blissRoom.reset(),save:()=>blissRoom.save(),load:data=>blissRoom.load(data)};
 api.forestProbe=()=>({night:journey.night,ending,escape:!!escapeEnding?.active,maze:factoryTravel.active,spot:forestFigureSpot(60,140),player:{x:player.x,z:player.z},count:forestFigures.list.length,calls:forestCalls});
 api.figures={house:houseEncounters,biosphere:biosphereFigure,biosphereRooms:biosphere,nightHouse,forest:forestFigures};

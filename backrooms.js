@@ -194,7 +194,7 @@ function createTraversal(){
  };
  return travel;
 }
-function createVisuals(THREE,textures,travel,floraModels){
+function createVisuals(THREE,textures,travel,floraModels,options={}){
  const scene=new THREE.Scene();scene.name='Factory recursive interior';scene.background=new THREE.Color(0x172019);scene.fog=new THREE.FogExp2(0x172019,.032);
  const hemi=new THREE.HemisphereLight(0xb5bba5,0x394237,.86);scene.add(hemi);const light=new THREE.PointLight(0xbac2a1,.65,32,1.3);scene.add(light);
  // v108: inside a Bliss Attractor room the maze light goes over to the room's own, dimmer light.
@@ -223,13 +223,20 @@ function createVisuals(THREE,textures,travel,floraModels){
  const entryMaterials=new Map(),entryFloor=entryConcrete.clone();entryFloor.polygonOffset=true;entryFloor.polygonOffsetFactor=-1;entryFloor.polygonOffsetUnits=-1;
  for(const p of C.vestibulePieces){let mat=p.y<C.floor?entryFloor:entryConcrete;if(p.surface){if(!entryMaterials.has(p.color))entryMaterials.set(p.color,new THREE.MeshBasicMaterial({color:p.color,fog:false}));mat=entryMaterials.get(p.color);}const m=new THREE.Mesh(C.pieceGeometry(THREE,p),mat);m.position.set(p.x,p.y,p.z);vestibule.add(m);}
  scene.add(vestibule);
- const geometryGroup=new THREE.Group(),faults=new THREE.Group(),details=new THREE.Group();scene.add(geometryGroup,faults,details);
+ const geometryGroup=new THREE.Group(),faults=new THREE.Group(),detailsRoot=new THREE.Group();let details=detailsRoot;scene.add(geometryGroup,faults,detailsRoot);
+ // v113: rooms under construction keep their wall figures here (never drawn), see buildRoomSteps.
+ const hold=new THREE.Group();hold.name='Backroom pieces being built';
+ // v113: wall figures are identical (fixed seed) and cost about 150 ms each to make; spare ones are
+ // made behind the loading screen and freed rooms give theirs back instead of disposing them.
+ const wallPool=[];
+ function takeWall(){const m=wallPool.pop()||window.NovaWallModel.create(THREE,textures.wallPortrait);m.group.position.set(0,0,0);m.group.rotation.set(0,0,0);m.group.scale.setScalar(1);return m;}
+ function giveWall(m){m.group.parent?.remove(m.group);if(wallPool.length<4)wallPool.push(m);else m.dispose();}
  const outsideTarget=new THREE.WebGLRenderTarget(512,320,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});outsideTarget.texture.encoding=THREE.sRGBEncoding;
  const returnTarget=new THREE.WebGLRenderTarget(512,320,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});returnTarget.texture.encoding=THREE.sRGBEncoding;
  const portalMaterial=texture=>new THREE.ShaderMaterial({uniforms:{view:{value:texture}},vertexShader:'varying vec4 clip;void main(){clip=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=clip;}',fragmentShader:'uniform sampler2D view;varying vec4 clip;void main(){gl_FragColor=texture2D(view,clip.xy/clip.w*.5+.5);}'});
  const returnPortal=new THREE.Mesh(new THREE.PlaneGeometry(4,C.passage.height),portalMaterial(returnTarget.texture));returnPortal.position.set(C.passage.doorX-.01,C.floor+C.passage.height/2,C.passage.z);returnPortal.rotation.y=Math.PI/2;scene.add(returnPortal);
- const wallActors=[];
- let currentWindow=null,lastRevision=-1,time=0,residentCount=0;const batches=new Map(),dynamic=[],leaves=[];
+ let wallActors=[];
+ let currentWindow=null,lastRevision=-1,time=0,residentCount=0,batches=new Map(),leaves=[];const dynamic=[];
  const leafShape=new THREE.Shape(),outline=[[0,.9],[-.21,.43],[-.66,.57],[-.44,.12],[-.84,-.12],[-.4,-.3],[-.36,-.68],[0,-.47],[.36,-.68],[.4,-.3],[.84,-.12],[.44,.12],[.66,.57],[.21,.43]];
  outline.forEach(([x,y],i)=>i?leafShape.lineTo(x,y):leafShape.moveTo(x,y));leafShape.closePath();
  const leafGeometry=new THREE.ShapeGeometry(leafShape),leafMaterial=new THREE.MeshLambertMaterial({map:textures.moss,color:0x70944f,side:THREE.DoubleSide});
@@ -425,7 +432,8 @@ function createVisuals(THREE,textures,travel,floraModels){
   panel(x+dx*m,ch-.01,z+dz*m,p%2?Math.min(5,s.half-outer):3.7,p%2?3.7:Math.min(5,s.half-outer),0,moss,undefined,true);
   currentBliss={key:roomKey(path),port:p};
  }
- function room(path,x,z){
+ // v113: built in steps (yield) so the background builder can spread a room over several frames.
+ function* roomSteps(path,x,z){
   residentCount++;const s=spec(path),rng=T.rng(s.seed^0x1a33f921),h=s.height,rx=s.rx,rz=s.rz;
   if(s.bliss&&window.NovaBlissRoom){blissRoom(s,path,x,z,rng);return;}
   if(s.eyeRoom){
@@ -439,10 +447,10 @@ function createVisuals(THREE,textures,travel,floraModels){
   if(s.wallAI){
    // Select a solid section, never a doorway or courtyard aperture.
    const {p,dx,dz,sx,sz,edge,scale,u}=wallPlacement(s);
-   const model=window.NovaWallModel.create(THREE,textures.wallPortrait),group=model.group;
+   const model=takeWall(),group=model.group;
    group.name='Wall intelligence';group.scale.setScalar(scale);group.rotation.y=-p*Math.PI/2;
    group.position.set(origin.x+x+dx*(edge-.28)+sx*u,C.floor+.08,origin.z+z+dz*(edge-.28)+sz*u);
-   scene.add(group);group.updateMatrixWorld(true);
+   hold.add(group);group.updateMatrixWorld(true);
    const anchor=group.localToWorld(new THREE.Vector3(0,3.65,1));
    wallActors.push({model,path:path.join('/'),anchor,scale});
   }
@@ -450,7 +458,7 @@ function createVisuals(THREE,textures,travel,floraModels){
    box(x+(-rx+x0)/2,-.13,z,rx+x0,.26,rz*2);box(x+(x1+rx)/2,-.13,z,rx-x1,.26,rz*2);
    box(x+p.x,-.13,z+(-rz+z0)/2,p.w,.26,rz+z0);box(x+p.x,-.13,z+(z1+rz)/2,p.w,.26,rz-z1);
   }else slabWithHoles(x,z,-.13,rx*2,rz*2,.26,s.stairs.filter(p=>p.down));
-  slabWithHoles(x,z,h+.12,rx*2,rz*2,.24,s.stairs.filter(p=>!p.down));
+  slabWithHoles(x,z,h+.12,rx*2,rz*2,.24,s.stairs.filter(p=>!p.down));yield;
   for(const p of [0,1,2,3]){
    const [dx,dz]=dirs[p],sx=-dz,sz=dx,open=s.ports.includes(p),edge=p%2?rx:rz,span=p%2?rz:rx;
    const wall=(u,y,w,hh,thick=.26,mat=concrete,at=edge)=>box(x+dx*at+sx*u,y,z+dz*at+sz*u,p%2?thick:w,hh,p%2?w:thick,mat);
@@ -491,6 +499,7 @@ function createVisuals(THREE,textures,travel,floraModels){
     if(s.kind===7||s.kind===8){for(const sign of [-1,1])panel(x+dx*(edge-.155)+sx*sign*(span*.63),2.4,z+dz*(edge-.155)+sz*sign*(span*.63),1.9,1.8,p,art,(s.seed+p)%4);}
     if(s.kind!==1&&(s.kind===3||s.kind===4||rng()<s.wet))ivy(x+dx*(edge-.17)+sx*(span-1.4),z+dz*(edge-.17)+sz*(span-1.4),p,.1,h-.2,2.5,rng,s.kind===3?1.6:.7);
    }
+   yield;
   }
   if(path.length){
    // Larger and smaller ceiling coffers share the inherited module spacing.
@@ -498,10 +507,11 @@ function createVisuals(THREE,textures,travel,floraModels){
    for(let i=-count;i<=count;i++){const xx=i*rx/(count+1);slabWithHoles(x+xx,z,h-.19,.2,rz*2,.38,s.stairs.filter(p=>!p.down).map(p=>({...p,x:p.x-xx})),plain);if(s.motif===2&&i%2===0)slabWithHoles(x+xx,z,h-.45,.1,rz*2,.18,s.stairs.filter(p=>!p.down).map(p=>({...p,x:p.x-xx})),rust);}
    for(let i=0;i<(s.stairs.length?0:s.kind===3?8:3);i++)panel(x+(rng()-.5)*rx*1.6,h-.012,z+(rng()-.5)*rz*1.6,3+rng()*4,2+rng()*4,0,moss,undefined,true);
   }
-  for(const q of s.props)computer(q,x,z,rng);
-  if(s.kind===9)children(s,x,z,rng);
-  for(const st of s.stairs)spiral(st,x,z);
-  if(s.kind===4)courtyard(s,x,z,rng);
+  yield;
+  for(const [i,q]of s.props.entries()){computer(q,x,z,rng);if(i%4===3)yield;}
+  if(s.kind===9){children(s,x,z,rng);yield;}
+  for(const st of s.stairs){spiral(st,x,z);yield;}
+  if(s.kind===4){courtyard(s,x,z,rng);yield;}
   if(s.kind===8){const p=s.windowPort,[dx,dz]=dirs[p],edge=p%2?rx:rz,mat=portalMaterial(outsideTarget.texture),pane=new THREE.Mesh(new THREE.PlaneGeometry(2.7,1.74),mat);pane.position.set(origin.x+x+dx*(edge-.035),C.floor+1.93,origin.z+z+dz*(edge-.035));pane.rotation.y=-p*Math.PI/2;pane.userData.disposableMaterial=true;details.add(pane);if((!x&&!z)||!currentWindow)currentWindow={port:p,position:pane.position.clone(),anchor:{x:-65,z:270,y:T.height(-65,270)+1.93}};}
   if(s.pool)poolRoom(s,x,z,rng);if(s.platform)raisedRoom(s,x,z);
   if(!path.length){box(x+3.18,.5,z+2.6,1.1,1,.62,rust);box(x+3.18,1.36,z+2.6,.86,.72,.68,plain);box(x+3.18,1.38,z+2.96,.63,.43,.02,black);}
@@ -511,13 +521,16 @@ function createVisuals(THREE,textures,travel,floraModels){
  // the current room and the neighbour just entered; only rooms not seen before are
  // built. Objects stay top-level (raycasts use geometryGroup.children) and are
  // moved by the change of their room's offset. Least recently used rooms are freed.
- const roomCache=new Map(),ROOM_CACHE_LIMIT=18;let prebuildQueue=[],sinceRebuild=0,stillTime=0,prebuildCooldown=0;const lastEye=new THREE.Vector3();
+ // v113: up to RING doorways around the player stay built (v88: the neighbours and one room beyond,
+ // built whole in one frame: 100-500 ms hitches). See the background builder further down.
+ const roomCache=new Map(),ROOM_CACHE_LIMIT=40,RING=2;
  function roomKey(path){return currentLevel+':'+upperSeed+':'+levelRise+':'+path.join('/');}
- function buildRoom(path){
+ function buildRoom(path){const it=buildRoomSteps(path);for(;;){const n=it.next();if(n.done)return n.value;}}
+ function* buildRoomSteps(path){
   const detailStart=details.children.length,wallStart=wallActors.length,placedWindow=currentWindow,placedResidents=residentCount;currentWindow=null;leaves.length=0;batches.clear();
-  currentBliss=null;room(path,0,0);const bliss=currentBliss;currentBliss=null;
+  currentBliss=null;yield* roomSteps(path,0,0);const bliss=currentBliss;currentBliss=null;
   const objects=[],meshes=[];
-  for(const [mat,list]of batches){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv']){const data=new Float32Array(list.reduce((n,g)=>n+g.attributes[name].array.length,0));let at=0;for(const v of list){data.set(v.attributes[name].array,at);at+=v.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,name==='uv'?2:3));}
+  for(const [mat,list]of batches){yield;const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv']){const data=new Float32Array(list.reduce((n,g)=>n+g.attributes[name].array.length,0));let at=0;for(const v of list){data.set(v.attributes[name].array,at);at+=v.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,name==='uv'?2:3));}
    // A box-derived sphere is one pass over the data; the exact sphere needs two.
    g.computeBoundingBox();g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere());
    const mesh=new THREE.Mesh(g,mat);mesh.name=mat===moss?'Moss on walls, ceilings and machines':mat===water?'Pool water':'Room material batch';meshes.push(mesh);list.forEach(g=>g.dispose());}
@@ -526,14 +539,14 @@ function createVisuals(THREE,textures,travel,floraModels){
   if(leaves.length){const ivyMesh=new THREE.InstancedMesh(leafGeometry,leafMaterial,leaves.length),dummy=new THREE.Object3D();ivyMesh.name='Lobed ivy in rooms and courtyards';ivyMesh.userData.sharedGeometry=true;ivyMesh.frustumCulled=false;leaves.forEach((p,i)=>{dummy.position.set(origin.x+p.x,C.floor+p.y,origin.z+p.z);dummy.rotation.set(.13,p.rotation,p.roll);dummy.scale.setScalar(p.s);dummy.updateMatrix();ivyMesh.setMatrixAt(i,dummy.matrix);});details.add(ivyMesh);objects.push(ivyMesh);}
   leaves.length=0;
   for(const o of objects)details.remove(o);
-  const walls=wallActors.splice(wallStart).map(a=>{scene.remove(a.model.group);return{model:a.model,path:a.path,anchor:a.anchor.clone(),scale:a.scale};});
+  const walls=wallActors.splice(wallStart).map(a=>{hold.remove(a.model.group);return{model:a.model,path:a.path,anchor:a.anchor.clone(),scale:a.scale};});
   const win=currentWindow?{port:currentWindow.port,position:currentWindow.position.clone(),anchor:currentWindow.anchor}:null;currentWindow=placedWindow;residentCount=placedResidents;
   return{meshes,objects,walls,window:win,bliss,x:0,z:0,used:0};
  }
  function freeRoom(r){
   for(const m of r.meshes)m.geometry.dispose();
   for(const m of r.objects){if(m.isInstancedMesh)m.dispose?.();if(!m.userData.sharedGeometry)m.geometry.dispose();if(m.userData.disposableTexture)m.userData.disposableTexture.dispose();if(m.userData.disposableMaterial)m.material.dispose();}
-  for(const w of r.walls)w.model.dispose();
+  for(const w of r.walls)giveWall(w.model);
  }
  function placeRoom(r,x,z){
   const dx=x-r.x,dz=z-r.z;r.x=x;r.z=z;
@@ -542,42 +555,82 @@ function createVisuals(THREE,textures,travel,floraModels){
  let useClock=0,builtGeneration=hookGeneration;
  function rebuild(){
   for(const m of [...geometryGroup.children])geometryGroup.remove(m);
-  for(const m of [...details.children])details.remove(m);
+  for(const m of [...detailsRoot.children])detailsRoot.remove(m);
   for(const a of wallActors)scene.remove(a.model.group);
   wallActors.length=0;currentWindow=null;residentCount=0;useClock++;
   // v108: room overrides changed (new game, loaded game, debug): every cached room is rebuilt.
-  if(builtGeneration!==hookGeneration){for(const r of roomCache.values())freeRoom(r);roomCache.clear();prebuildQueue=[];builtGeneration=hookGeneration;}
+  if(builtGeneration!==hookGeneration){cancelJob();for(const r of roomCache.values())freeRoom(r);roomCache.clear();fresh.length=0;builtGeneration=hookGeneration;}
   let blissAt=null;
   const path=travel.preview(),s=spec(path),wanted=[[path,0,0]];
   for(const port of s.ports){const next=neighbour(path,port);if(next!==null){const shift=distance(path,port);wanted.push([next,dirs[port][0]*shift,dirs[port][1]*shift]);}}
   const placed=new Set();
   for(const [p,x,z]of wanted){
-   const key=roomKey(p);let r=roomCache.get(key);if(!r){r=buildRoom(p);roomCache.set(key,r);}
+   const key=roomKey(p);if(!roomCache.has(key)&&job?.key===key)finishJob();let r=roomCache.get(key);if(!r){r=buildRoom(p);roomCache.set(key,r);}
    r.used=useClock;placed.add(r);placeRoom(r,x,z);residentCount++;
-   for(const m of r.meshes)geometryGroup.add(m);for(const o of r.objects)details.add(o);
+   for(const m of r.meshes)geometryGroup.add(m);for(const o of r.objects)detailsRoot.add(o);
    for(const w of r.walls){scene.add(w.model.group);wallActors.push({model:w.model,path:w.path,anchor:w.anchor.clone().add(new THREE.Vector3(x,0,z)),scale:w.scale});}
    if(r.window&&(p===path||!currentWindow))currentWindow={port:r.window.port,position:r.window.position.clone().add(new THREE.Vector3(x,0,z)),anchor:r.window.anchor};
    if(r.bliss&&(p===path||!blissAt))blissAt={...r.bliss,x:origin.x+x,y:C.floor,z:origin.z+z,current:p===path};
   }
   window.NovaBlissRoom?.place(blissAt);
-  if(roomCache.size>ROOM_CACHE_LIMIT){const old=[...roomCache.entries()].filter(([,r])=>!placed.has(r)).sort((a,b)=>a[1].used-b[1].used);for(const [key,r]of old.slice(0,roomCache.size-ROOM_CACHE_LIMIT)){freeRoom(r);roomCache.delete(key);}}
-  // Rooms one step beyond the neighbours are prepared ahead (see prebuild()).
-  prebuildQueue=[];const queued=new Set(wanted.map(([p])=>roomKey(p)));
-  for(const [p]of wanted.slice(1)){const q=spec(p);for(const port of q.ports){const next=neighbour(p,port);if(next===null)continue;const key=roomKey(next);if(queued.has(key)||roomCache.has(key))continue;queued.add(key);prebuildQueue.push(next);}}
-  sinceRebuild=0;
+  const ring=new Set(ringPaths(path,RING).map(e=>roomKey(e.p)));
+  if(roomCache.size>ROOM_CACHE_LIMIT){const old=[...roomCache.entries()].filter(([key,r])=>!placed.has(r)&&!ring.has(key)).sort((a,b)=>a[1].used-b[1].used);for(const [key,r]of old.slice(0,roomCache.size-ROOM_CACHE_LIMIT)){freeRoom(r);roomCache.delete(key);const i=fresh.indexOf(key);if(i>=0)fresh.splice(i,1);}}
+  queueAround();
   scene.position.y=travel.level?travel.rise:0;lastRevision=travel.revision;
  }
- // One room per step, only inside the factory system and preferably while the player
- // stands still; after a few seconds in a room it proceeds anyway, well before the
- // next doorway is usually reached.
- function prebuild(camera,dt){
-  const moved=camera.position.distanceTo(lastEye);lastEye.copy(camera.position);
-  if(!travel.active||!prebuildQueue.length)return;
-  sinceRebuild+=dt;prebuildCooldown-=dt;stillTime=moved<.004?stillTime+dt:0;
-  if(prebuildCooldown>0||sinceRebuild<.6||(stillTime<.2&&sinceRebuild<2.5))return;
-  const p=prebuildQueue.shift(),key=roomKey(p);
-  if(!roomCache.has(key)){const r=buildRoom(p);r.used=useClock;roomCache.set(key,r);}
-  prebuildCooldown=.35;
+ // v113: background builder as in the apartment backrooms (night-house.js v97/v102). Every room up
+ // to RING doorways from the player is built ahead in slices of a few milliseconds per frame
+ // (buildRoomSteps), each with its own context (batches, details, wall figures, window), and then
+ // drawn once into a 4x4 target so its geometry is on the GPU before it is seen. On entering the
+ // backrooms or another level, and whenever a room right ahead is not ready, a loading screen
+ // (game.js, #houseLoading) stays up until the ring is built, the shared materials have their
+ // runtime hooks (mushroom optics etc., options.prepareMaterials) and every program is compiled.
+ let job=null,queue=[],pendingRebuild=false,wasActive=false,levelKey='';const fresh=[],level={active:false,total:1,settle:0,compiled:false};
+ const uploadTarget=new THREE.WebGLRenderTarget(4,4),uploadCamera=new THREE.OrthographicCamera(-170,170,170,-170,-400,400),uploadGroup=new THREE.Group();
+ uploadTarget.texture.encoding=THREE.sRGBEncoding;uploadCamera.position.set(origin.x,C.floor+150,origin.z);uploadCamera.lookAt(origin.x,C.floor,origin.z);uploadCamera.updateMatrixWorld(true);uploadGroup.name='Backroom GPU upload';scene.add(uploadGroup);
+ const nowMs=()=>(typeof performance!=='undefined'?performance.now():Date.now());
+ function ringPaths(path,depth){const out=[],seen=new Set([path.join('/')]),q=[{p:path,d:0}];
+  for(let i=0;i<q.length;i++){const {p,d}=q[i];out.push({p,d});if(d>=depth)continue;const s=spec(p);
+   for(const port of s.ports){const n=neighbour(p,port);if(n===null)continue;const k=n.join('/');if(seen.has(k))continue;seen.add(k);q.push({p:n,d:d+1});}}
+  return out;}
+ function queueAround(){queue=ringPaths(travel.preview(),RING).filter(e=>{const k=roomKey(e.p);return!roomCache.has(k)&&job?.key!==k;});}
+ function ctxNew(){return{batches:new Map(),leaves:[],details:new THREE.Group(),wallActors:[],currentWindow:null,residentCount:0,currentBliss:null};}
+ function swapIn(c){const saved={batches,leaves,details,wallActors,currentWindow,residentCount,currentBliss};
+  batches=c.batches;leaves=c.leaves;details=c.details;wallActors=c.wallActors;currentWindow=c.currentWindow;residentCount=c.residentCount;currentBliss=c.currentBliss;return saved;}
+ function swapOut(c,saved){c.batches=batches;c.leaves=leaves;c.details=details;c.wallActors=wallActors;c.currentWindow=currentWindow;c.residentCount=residentCount;c.currentBliss=currentBliss;
+  batches=saved.batches;leaves=saved.leaves;details=saved.details;wallActors=saved.wallActors;currentWindow=saved.currentWindow;residentCount=saved.residentCount;currentBliss=saved.currentBliss;}
+ function stepJob(ms){const t0=nowMs(),saved=swapIn(job.ctx);
+  try{for(;;){const n=job.it.next();if(n.done){job.result=n.value;return true;}if(nowMs()-t0>=ms)return false;}}finally{swapOut(job.ctx,saved);}}
+ function storeJob(){const r=job.result;r.used=useClock;roomCache.set(job.key,r);fresh.push(job.key);job=null;}
+ function finishJob(){if(job&&stepJob(Infinity))storeJob();}
+ function cancelJob(){if(!job)return;const c=job.ctx;for(const list of c.batches.values())list.forEach(g=>g.dispose());for(const o of c.details.children){if(o.isInstancedMesh)o.dispose?.();if(!o.userData.sharedGeometry)o.geometry?.dispose();}for(const a of c.wallActors)giveWall(a.model);job=null;}
+ function pump(ms){const t0=nowMs();
+  while(nowMs()-t0<ms){
+   if(!job){while(queue.length&&roomCache.has(roomKey(queue[0].p)))queue.shift();if(!queue.length)return;const e=queue.shift();job={path:e.p,key:roomKey(e.p),ctx:ctxNew()};job.it=buildRoomSteps(e.p);}
+   if(stepJob(Math.max(.5,ms-(nowMs()-t0))))storeJob();
+  }}
+ function remaining(){return queue.length+(job?1:0)+fresh.length;}
+ function upload(renderer,key){
+  const r=roomCache.get(key);if(!r||!renderer)return;if(r.meshes.some(m=>m.parent===geometryGroup))return;
+  const parts=[...r.meshes,...r.objects,...r.walls.map(w=>w.model.group)];for(const o of parts)uploadGroup.add(o);
+  const previous=renderer.getRenderTarget();
+  // compile() reaches objects the culling of the 4x4 view would skip (instanced plants: their bounds sit at the world origin).
+  try{options.prepareMaterials?.(uploadGroup);renderer.compile(scene,uploadCamera);renderer.setRenderTarget(uploadTarget);renderer.render(scene,uploadCamera);}
+  catch(e){console.warn('backroom upload',e);}
+  finally{renderer.setRenderTarget(previous);for(const o of parts)uploadGroup.remove(o);}
+ }
+ function nearReady(){const path=travel.preview();return ringPaths(path,1).every(e=>roomCache.has(roomKey(e.p)));}
+ function beginLevel(){level.active=true;level.settle=0;level.compiled=false;level.total=Math.max(1,remaining());}
+ function levelStep(renderer,camera){
+  pump(45);level.total=Math.max(level.total,remaining());if(queue.length||job)return;
+  if(wallPool.length<2&&window.NovaWallModel){wallPool.push(window.NovaWallModel.create(THREE,textures.wallPortrait));return;}
+  for(let n=0;n<3&&fresh.length;n++)upload(renderer,fresh.shift());if(fresh.length)return;
+  if(pendingRebuild){pendingRebuild=false;rebuild();}
+  if(!level.compiled){level.compiled=true;try{options.prepareMaterials?.(scene);if(renderer&&camera)renderer.compile(scene,camera);options.warmOutside?.(renderer);}catch(e){console.warn('backroom compile',e);}return;}
+  // A few complete frames that wait for the GPU before play (as in the apartment backrooms).
+  const previous=renderer?.getRenderTarget?.()??null;
+  try{renderer?.getContext?.()?.finish?.();const px=new Uint8Array(4);renderer?.setRenderTarget(uploadTarget);renderer?.render(scene,uploadCamera);renderer?.readRenderTargetPixels?.(uploadTarget,0,0,1,1,px);}catch(e){}finally{renderer?.setRenderTarget?.(previous);}
+  if(++level.settle>=3)level.active=false;
  }
  for(let i=0;i<24;i++){
   const g=new THREE.Group(),mat=i%3===0?wrong:rust;
@@ -588,8 +641,21 @@ function createVisuals(THREE,textures,travel,floraModels){
   if(!travel.active)return null;const key=travel.preview().join('/'),look=new THREE.Vector3();camera.getWorldDirection(look);
   for(const a of wallActors){if(a.path!==key)continue;const v=a.model.group.localToWorld(new THREE.Vector3(0,3.65,1)).sub(camera.position),d=v.length();if(d<Math.max(4.5,14*a.scale)&&d>.1&&v.dot(look)/d>.87)return a;}return null;
  }
- function update(camera,dt,playing){
-  if(lastRevision!==travel.revision||builtGeneration!==hookGeneration)rebuild();else prebuild(camera,Math.max(0,Math.min(dt||0,.1)));if(playing)time+=dt;
+ function update(camera,dt,playing,renderer){
+  const key=travel.active?travel.level+':'+travel.rise:'';
+  // New game, loaded game or debug (room overrides changed): the whole cache is rebuilt at once.
+  if(builtGeneration!==hookGeneration)rebuild();
+  if(lastRevision!==travel.revision){
+   const entering=travel.active&&(!wasActive||key!==levelKey);
+   queueAround();
+   // Entering, a new level, or a room right ahead not built yet: loading screen instead of a hitch.
+   if(travel.active&&renderer&&(entering||!nearReady())){beginLevel();pendingRebuild=true;lastRevision=travel.revision;}
+   else rebuild();
+  }
+  wasActive=travel.active;levelKey=key;
+  if(level.active)levelStep(renderer,camera);
+  else if(travel.active&&renderer){pump(nearReady()?4:10);if(fresh.length)upload(renderer,fresh.shift());}
+  if(playing)time+=dt;
   for(const a of wallActors)a.model.update(playing?dt:0,document.body.dataset.speaker==='wall');
   const s=travel.current,depth=s.depth,strength=travel.active?travel.sample(camera.position.x,camera.position.y,camera.position.z).strength:0;
   pulseTime.value=time;corruption.value=.12+strength*.65;scene.fog.density=s.fog;
@@ -610,7 +676,9 @@ function createVisuals(THREE,textures,travel,floraModels){
   returnPortal.visible=depth===0&&!travel.level;vestibule.visible=depth===0&&!travel.level;
  }
  rebuild();
- return{scene,vestibule,update,wallTarget,get wallActors(){return wallActors;},returnTarget,returnPortal,portalMaterial,geometryGroup,faults,details,outsideTarget,get currentWindow(){return currentWindow;},get time(){return time;},get residentCount(){return residentCount;}};
+ return{scene,vestibule,update,wallTarget,get wallActors(){return wallActors;},returnTarget,returnPortal,portalMaterial,geometryGroup,faults,details:detailsRoot,outsideTarget,
+  get levelLoading(){return level.active&&travel.active;},get levelProgress(){return level.active?Math.max(0,Math.min(.99,1-remaining()/level.total)):1;},
+  loadState(){return{loading:level.active,queue:queue.length,job:job?job.key:null,fresh:fresh.length,cached:roomCache.size,ring:RING};},get currentWindow(){return currentWindow;},get time(){return time;},get residentCount(){return residentCount;}};
 }
 window.NovaBackrooms={origin,size,dirs,names,spec,spiralSurface,neighbour,distance,createTraversal,createVisuals,setRoomHook,invalidate,get generation(){return hookGeneration;}};
 })();

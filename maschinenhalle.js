@@ -32,10 +32,9 @@ L.solids.push({x0:-152.05,x1:-150.81,y0:L.floor,y1:L.floor+.48,z0:181.3,z1:184.8
 // v111: the gable ends of the attic (x -175 and -150) have no collision in the test station; in the
 // game the factory walls end at the attic floor, so without these one could walk off the attic.
 L.solids.push({x0:-175.35,x1:-175.0,y0:L.attic-.1,y1:L.attic+4.6,z0:177.4,z1:200.6},{x0:-150.0,x1:-149.65,y0:L.attic-.1,y1:L.attic+4.6,z0:177.4,z1:200.6});
-// The hole the birch grows through has no railing; walking into it would drop the player 8.6 m at
-// once (the game has no falling while walking), so its rim gets an invisible kerb.
-{const [x0,x1,z0,z1]=L.birchHole,y0=L.attic-.1,y1=L.attic+.9,t=.12;
- L.solids.push({x0:x0-t,x1:x1+t,y0,y1,z0:z0-t,z1:z0},{x0:x0-t,x1:x1+t,y0,y1,z0:z1,z1:z1+t},{x0:x0-t,x1:x0,y0,y1,z0,z1},{x0:x1,x1:x1+t,y0,y1,z0,z1});}
+// The hole the birch grows through has no railing. v111 closed it with an invisible kerb; v113 opens it
+// again as in the test station: walking into it, the player falls through to the hall floor (game.js
+// updateFall: pain screen, no more running).
 const slabPieces=L.slab.map(p=>Object.assign({},p,{factory:true,mh:true}));
 const solidList=L.solids.map(s=>({x0:s.x0,x1:s.x1,y0:s.y0,y1:s.y1,z0:s.z0,z1:s.z1})).concat(machineBoxes,
  slabPieces.map(p=>({x0:p.x-p.sx/2,x1:p.x+p.sx/2,y0:p.y-p.sy/2,y1:p.y+p.sy/2,z0:p.z-p.sz/2,z1:p.z+p.sz/2})));

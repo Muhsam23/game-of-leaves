@@ -250,7 +250,14 @@ function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
  }
  const terminalMat=new THREE.MeshBasicMaterial({color:0x9bc9a0});
  for(const z of [198,188,178])mesh(faults,-147.25,1.48,z+.15,.43,.025,.012,terminalMat);
- const maze=window.NovaBackrooms.createVisuals(THREE,textures,travel,floraModels),beyond=maze.scene;
+ // v113: the loading screen of the backrooms also draws the outside view of the window rooms once in
+ // four directions (same world spot, same light state, same target): those world programs used to be
+ // compiled the first time a window room came into view (about a second).
+ let mazeRef=null;const warmEye=new THREE.PerspectiveCamera(70,1.6,.1,900);
+ function warmOutside(renderer){if(!mazeRef||!renderer)return;const a={x:-65,z:270,y:T.height(-65,270)+1.93},previous=renderer.getRenderTarget();
+  try{renderer.setRenderTarget(mazeRef.outsideTarget);for(let k=0;k<4;k++){warmEye.position.set(a.x,a.y,a.z);warmEye.rotation.set(0,k*Math.PI/2,0,'YXZ');warmEye.updateMatrixWorld(true);renderer.render(scene,warmEye);}}
+  catch(e){console.warn('outside warm-up',e);}finally{renderer.setRenderTarget(previous);}}
+ const maze=window.NovaBackrooms.createVisuals(THREE,textures,travel,floraModels,{prepareMaterials:options.prepareMaterials,warmOutside}),beyond=maze.scene;mazeRef=maze;
  const target=new THREE.WebGLRenderTarget(512,320,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});target.texture.encoding=THREE.sRGBEncoding;
  scene.add(maze.vestibule.clone(true));
  const portal=new THREE.Mesh(new THREE.PlaneGeometry(passage.width,passage.height),maze.portalMaterial(target.texture));portal.position.set(passage.thresholdX-.002,floor+passage.height/2,passage.z);portal.rotation.y=-Math.PI/2;portal.visible=false;scene.add(portal);
@@ -263,7 +270,7 @@ function createVisuals(THREE,scene,textures,floraModels,travel,options={}){
   // term and the plant glow go dark at night.
   if(ambient)look.setDay((ambient.intensity-.016)/(.82-.016));flora.update(playing?dt:0);hall?.update(dt,camera);
   const strength=state.strength,active=state.inside;
-  maze.update(camera,dt,playing);faults.visible=active&&!travel.active;portal.visible=active&&!travel.active&&camera.position.x<passage.thresholdX+.05;
+  maze.update(camera,dt,playing,renderer);faults.visible=active&&!travel.active;portal.visible=active&&!travel.active&&camera.position.x<passage.thresholdX+.05;
   // Brief, asynchronous faults on individual objects; no full-screen flash.
   const pulse=(i)=>{const t=time+i*1.37,cycle=4.9+i*.43;return t%cycle<.12+strength*.09;};
   for(let i=0;i<ghosts.length;i++){

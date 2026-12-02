@@ -112,7 +112,9 @@ function create(THREE,{random=trueRandom,document:doc=globalThis.document}={}){
  function reset(){hide();rooms.clear();stats.rolled=stats.doors=stats.opened=0;}
  // Debug: force a door into the given room now.
  function force(key,context,placeArgs,destination=null){const spot=findSpot(placeArgs);if(!spot)return null;const door={key,context,spot,open:0,destination,view:null};rooms.set(key,door);stats.doors++;return door;}
- return{room,show,hide,update,reset,force,findSpot,get state(){return{...stats,rooms:rooms.size,shown:shown?{key:shown.door.key,destination:shown.door.destination,open:shown.door.open}:null};}};
+ // v113: for loading screens to compile ahead.
+ function materials(){return[frameMat,leafMat,knobMat,...Object.keys(LOOKS).map(corridorMat)];}
+ return{room,show,hide,update,reset,force,findSpot,materials,get state(){return{...stats,rooms:rooms.size,shown:shown?{key:shown.door.key,destination:shown.door.destination,open:shown.door.open}:null};}};
 }
 window.NovaBackroomDoors={create,trueRandom,pickDestination,CHANCE,DESTINATIONS,DOOR};
 })();

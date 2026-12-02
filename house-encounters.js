@@ -51,6 +51,9 @@ const smooth01=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*
 // v107: since they now come again and again, lower than in v105/v106 (35 % / 60 %):
 // Anzugmann 2 % rising to 25 % after ten minutes, Zitterer 10 % one room in, 30 % five rooms in, at most 35 %.
 const FIGURE_CAP=2;
+// v113: the figures now and then turn up in the side rooms as well: a new figure starts in a side
+// room with ROOM_SPAWN, and a roaming one looks into a side room first with ROOM_VISIT.
+const ROOM_SPAWN=.3,ROOM_VISIT=.18;
 function figureChance(kind,minutes,depth){
  if(!depth)return 0;
  if(kind==='suit')return .02+.23*smooth01(0,10,minutes);
@@ -105,18 +108,37 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
   if(s.type==='apartment'){
    const hub={x:0,z:0};if(p.id==='back')return[hub,{x:0,z:s.rz-.6},end];if(p.id==='s')return[hub,{x:p.x,z:-s.rz+.6},end];
    const b=s.branches.find(q=>(q.side<0?'w':'e')===p.id);if(b)return[hub,{x:b.side*(s.rx-.6),z:b.z},{x:b.x,z:b.z},end];
+   // v113: a corridor out of a side room: through the room's door, across the room, out.
+   const e=(s.exits||[]).find(q=>q.id===p.id),room=e&&s.rooms.find(q=>q.id===e.room),c=room&&roomChain(s,room);
+   if(c)return[...c,{x:e.wx-e.dx*1.2,z:e.wz-e.dz*1.2},{x:e.wx+e.dx*.6,z:e.wz+e.dz*.6},...(e.corner?[e.corner]:[]),end];
    return[hub,end];
   }
   if(s.type==='stair'&&p.id!=='back'){const L=-s.rects[1].z0;return[{x:0,z:2},{x:0,z:-L-1.35},end];}
   return[{x:0,z:2},end];
  }
+ // v113: from the middle of the apartment along the hall to a side room's door and into the room.
+ function roomChain(s,room){
+  if(s.type!=='apartment'||!room?.door||room.kind==='stairwell')return null;
+  const d=room.door,b=s.branches.find(q=>Math.abs(Math.abs(d.hallZ-q.z)-1.35)<.02&&Math.sign(d.x)===q.side);if(!b)return null;
+  const inward=Math.sign((room.z0+room.z1)/2-d.z)||1,cz=Math.max(room.z0+.8,Math.min(room.z1-.8,d.z+inward*2.2));
+  return[{x:0,z:0},{x:b.side*(s.rx-.6),z:b.z},{x:d.x,z:b.z},{x:d.x,z:d.z+inward*.9},{x:Math.max(room.x0+.9,Math.min(room.x1-.9,(room.x0+room.x1)/2)),z:cz}];
+ }
+ function visitable(s){return s.type==='apartment'?(s.rooms||[]).filter(q=>q.kind!=='stairwell'&&roomChain(s,q)):[];}
+ function inRoom(q,x,z){return x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1;}
+ // A free spot inside a side room, not in a doorway or corridor mouth.
+ function roomSpot(s,r,room,rand=r.rng){
+  for(let i=0;i<16;i++){const x=room.x0+1+rand()*Math.max(0,room.x1-room.x0-2),z=room.z0+1+rand()*Math.max(0,room.z1-room.z0-2);if(!walkBlocked(s,r,x,z,null)&&!N().blocked(s,x,z,.5))return{x,z};}
+  return null;
+ }
  function segment(r,a,b){const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((r.x-a.x)*dx+(r.z-a.z)*dz)/l));return Math.hypot(a.x+dx*t-r.x,a.z+dz*t-r.z);}
  // Waypoints from where he stands to just past `target` (or into the room when null).
  function route(s,r,target){
   let at=null;
-  if(!(s.type==='apartment'&&inRect(s.rects[0],r.x,r.z,-.3)))for(const p of s.ports){const c=chain(s,p);for(let i=0;i<c.length-1;i++){const d=segment(r,c[i],c[i+1]);if(!at||d<at.d)at={p,c,i,d};}}
+  if(!(s.type==='apartment'&&inRect(s.rects[0],r.x,r.z,-.3))){for(const p of s.ports){const c=chain(s,p);for(let i=0;i<c.length-1;i++){const d=segment(r,c[i],c[i+1]);if(!at||d<at.d)at={p,c,i,d};}}
+   // v113: also the ways into the side rooms, so a figure inside one finds its way out.
+   for(const q of visitable(s)){const c=roomChain(s,q);for(let i=0;i<c.length-1;i++){const d=segment(r,c[i],c[i+1]);if(!at||d<at.d)at={p:null,c,i,d};}}}
   let way;
-  if(at&&target&&at.p.id===target.id)way=at.c.slice(at.i+1);
+  if(at&&target&&at.p&&at.p.id===target.id)way=at.c.slice(at.i+1);
   else{way=at?at.c.slice(0,at.i+1).reverse():[];if(target)way.push(...chain(s,target).slice(1));else if(!way.length)way.push(chain(s,s.ports[0])[0]);}
   if(target)way[way.length-1]={x:target.x+target.nx*.45,z:target.z+target.nz*.45};
   return way;
@@ -124,7 +146,9 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
  function walkBlocked(s,r,x,z,open){
   const y=N().floorAt(s,x,z);if(y===null||Math.abs(y-r.y)>.23||N().blocked(s,x,z,.32))return true;
   // He comes right up to an opening, but only steps through the one he is heading for.
-  return s.ports.some(p=>p!==open&&p.id!==r.cameFrom&&(x-p.x)*p.nx+(z-p.z)*p.nz>-.3&&Math.abs((x-p.x)*p.nz-(z-p.z)*p.nx)<1.7);
+  // v113: only the few metres behind the opening (its collision tail), not the whole half-plane:
+  // with corridors out of side rooms other parts of the apartment can lie beyond an opening's line.
+  return s.ports.some(p=>{if(p===open||p.id===r.cameFrom)return false;const f=(x-p.x)*p.nx+(z-p.z)*p.nz;return f>-.3&&f<3.4&&Math.abs((x-p.x)*p.nz-(z-p.z)*p.nx)<1.7;});
  }
  function clearPath(a,b,blocked){const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.4);for(let i=1;i<=n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;return true;}
  // Walk towards a goal inside room s, around furniture when the direct line is blocked.
@@ -171,6 +195,10 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
   if(w.stage==='wait'){
    w.wait-=dt;r.speed*=Math.exp(-dt*4);r.yaw+=Math.sin(r.time*.37+r.seed%5)*dt*.35;
    if(w.wait>0)return;
+   // v113: now and then he looks into one of the side rooms first, waits there, then goes on.
+   const rooms=w.visited?[]:visitable(s);w.visited=true;
+   if(rooms.length&&r.rng()<ROOM_VISIT){const room=rooms[Math.floor(r.rng()*rooms.length)],spot=roomSpot(s,r,room);
+    if(spot){const way=route(s,r,null);r.way=[...way,...roomChain(s,room).slice(1),spot];w.stage='in';r.stuck=0;return;}}
    const options=s.ports.filter(p=>p.id!=='d'&&neighbor(s,p)),fresh=options.filter(p=>p.id!==r.cameFrom),pick=fresh.length?fresh:options;
    if(!pick.length){w.wait=ROAM.pause[1];return;}
    // Often he drifts towards the player's part of the house, so the halls never feel empty.
@@ -178,7 +206,7 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
    w.port=lead||pick[Math.floor(r.rng()*pick.length)];w.link=neighbor(s,w.port);w.stage='out';r.way=route(s,r,w.port);r.stuck=0;
   }
   if(travel(r,dt,pace(r,P(r).roam),P(r).roamTurn,w.stage==='out'?w.port:null)){pass(r,w.port,w.link);r.wander=null;return;}
-  if(w.stage==='in'&&!r.way.length){w.stage='wait';w.wait=ROAM.pause[0]+r.rng()*(ROAM.pause[1]-ROAM.pause[0]);}
+  if(w.stage==='in'&&!r.way.length){w.stage='wait';w.wait=ROAM.pause[0]+r.rng()*(ROAM.pause[1]-ROAM.pause[0])+(w.visited?2+r.rng()*4:0);}
   if(r.stuck>5){r.wander=null;r.route=null;}
  }
  function towards(s){
@@ -342,6 +370,7 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
   }
  }
  function spawnFigure(kind,s,player){
+  if(random()<ROOM_SPAWN&&spawnInRoom(kind,s,player))return true;
   const ports=s.ports.filter(p=>p.id!=='f'&&Math.hypot(p.x-player.x,p.z-player.z)>5).sort((a,b)=>Math.hypot(b.x-player.x,b.z-player.z)-Math.hypot(a.x-player.x,a.z-player.z));
   for(const port of ports)for(const distance of [3.6,4.5,2.8,2]){
    const x=port.x-port.nx*distance,z=port.z-port.nz*distance,y=N().floorAt(s,x,z);
@@ -356,6 +385,20 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
    return true;
   }
   return false;
+ }
+ // v113: a new figure that turns up inside one of the side rooms (never the player's), lingering there.
+ function spawnInRoom(kind,s,player){
+  const rooms=visitable(s).filter(q=>!inRoom(q,player.x,player.z));if(!rooms.length)return false;
+  const room=rooms[Math.floor(random()*rooms.length)],probe={y:0,cameFrom:null,rng:random};
+  const spot=roomSpot(s,probe,room,random);if(!spot||Math.hypot(spot.x-player.x,spot.z-player.z)<8)return false;
+  const same=[...records.values()].filter(q=>q.kind===kind).sort((a,b)=>a.born-b.born);
+  if(same.length>=FIGURE_CAP){const old=same.find(q=>q.room!==s.seed);if(!old)return false;retire(old);}
+  const n=++figureCount,seed=N().hash('house-figure-v107:'+kind+':'+n,s.seed),d=room.door,y=N().floorAt(s,spot.x,spot.z)??0;
+  const r=record({id:'figure:'+kind+':'+n,seed,kind,corridor:null,x:spot.x,z:spot.z,y,yaw:Math.atan2(spot.x-d.x,spot.z-d.z)});
+  r.room=s.seed;r.spec=s;r.state='roam';r.born=n;r.model=figureTemplate(kind);spawned.add(kind);r.inSideRoom=room.id;
+  r.wander={stage:'wait',wait:5+r.rng()*9,visited:true};r.way=[];
+  if(P(r).scream)onAlert?.();
+  return true;
  }
  function retire(r){records.delete(r.id);r.gone=true;for(const view of views)view.drop?.(r.id);}
  // v105: what the new figures sound like from where the player stands (current room only):
