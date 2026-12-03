@@ -1,0 +1,53 @@
+Unreal Nova 2000 · Wohnblock: Böden, Flechten, Möbelverfall · Bildquellen
+=========================================================================
+(seit v116; aus der Wohnblock-Teststation übernommen)
+
+Alle Bodentexturen in assets/wohnblock-boden/ sind aus Fotos von Wikimedia Commons gebaut (in der Wohnblock-
+Teststation: textur/boden_texturen.py, die unveränderten Fotos in textur/quellen/).
+Bearbeitung: perspektivisch in die Draufsicht entzerrt (Brennweite aus den EXIF-Daten), zugeschnitten,
+großflächige Helligkeitsverläufe gemildert; Flechten und Putzschuppen aus ihrem Untergrund freigestellt.
+Die bearbeiteten Dateien stehen unter derselben Lizenz wie das jeweilige Foto (CC BY-SA: Weitergabe unter
+gleichen Bedingungen).
+
+assets/wohnblock-boden/dielen-hell.jpg  (helle, abgetretene Dielen)
+  "Chernobyl Exclusion Zone (2015) 90" · Alexander Ble · CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Chernobyl_Exclusion_Zone_(2015)_90.JPG
+
+assets/wohnblock-boden/dielen-fleckig.jpg  (Dielen mit Rost- und Moosflecken, Turnhalle Prypjat)
+  "Pripyat (51144376148)" · Jorge Franganillo · CC BY 2.0
+  https://commons.wikimedia.org/wiki/File:Pripyat_(51144376148).jpg
+
+assets/wohnblock-boden/terrazzo.jpg  (Terrazzo-Platte mit Rissen, Treppenpodeste und Laubengänge)
+  "Chornobyl DSC 0379 18" · Antan · CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:Chornobyl_DSC_0379_18.JPG
+
+assets/wohnblock-boden/putzschuppen.png  (abgefallener Putz auf dem Boden)
+  "Pripyat bedroom - panoramio" · David Holt · CC BY-SA 3.0
+  https://commons.wikimedia.org/wiki/File:Pripyat_bedroom_-_panoramio.jpg
+
+assets/wohnblock-boden/flechtenfeld.png  (viele kleine Flechtenrosetten, Kruste der Flechtenfelder)
+  "Lichens on pavement in Broad Oak Brede - geograph.org.uk - 7004007" · Patrick Roper · CC BY-SA 2.0
+  https://commons.wikimedia.org/wiki/File:Lichens_on_pavement_in_Broad_Oak_Brede_-_geograph.org.uk_-_7004007.jpg
+
+assets/wohnblock-boden/flechtenrosetten.png  (große Rosetten der Mauer-Kuchenflechte, Lecanora muralis)
+  alle vier: hedera.baltica (Wrocław, Polen) · CC BY-SA 2.0
+  https://commons.wikimedia.org/wiki/File:Lecanora_muralis_(49763919907).jpg
+  https://commons.wikimedia.org/wiki/File:Lecanora_muralis_(50028886356).jpg
+  https://commons.wikimedia.org/wiki/File:Lecanora_muralis_(explored)_-_Flickr_-_hedera.baltica.jpg
+  https://commons.wikimedia.org/wiki/File:Lichen_vs_moss_(50501134817).jpg
+
+Verwendung im Spiel
+-------------------
+wohnblock-boden.js: Böden der Wohnungen, Podeste und Laubengänge, Flechtenfelder.
+moebel-verfall.js: flechtenrosetten.png und flechtenfeld.png auch für die Flechtenkolonien auf Sofas und
+Tischen im Wohnblock, putzschuppen.png für den abgefallenen Putz auf ihren Oberseiten.
+Weitere Texturen des Möbelverfalls: moss.webp (Moos), rust.webp (Sofafedern), assets/mh/chipboard.jpg
+(Spanplatte unter dem abgelösten Furnier des Tisches; ambientCG Chipboard005, CC0, siehe
+MASCHINENHALLE_CREDITS.txt); Furnier des Tisches: assets/cabinets/sideboard-side.jpg (CABINETS_CREDITS.txt).
+
+Aus dem Spiel, unverändert übernommen
+-------------------------------------
+moss.webp (Moos am Rand der Flechtenfelder), bark.jpg (Triebe):
+  aus dem Projekt Rannamets 0.2 (siehe CREDITS.txt des Spiels).
+birch-bough.png (Blätter der Schlingpflanzen, wie in der Fabrik): für das Spiel erzeugt (CREDITS.txt des Spiels).
+mh/ivy_leaves.png (Efeublätter, Hedera helix): siehe MASCHINENHALLE_CREDITS.txt.

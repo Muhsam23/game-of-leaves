@@ -17,3 +17,7 @@ Die Texturen in assets/sofas/ (sofa-*) sind Bearbeitungen dieses Fotos und stehe
 CC BY-SA 3.0: Kameraneigung entzerrt, Kanten waagrecht gestellt, zugeschnitten. Stoff und Beinholz
 stammen vom passenden Sessel im selben Bild. Die Gesamtansicht sofa-front.jpg zeigt das Sofa so, wie es
 im Foto steht, also teilweise verdeckt von Couchtisch, Lampe, Telefon, zwei losen Kissen und einem Sessel.
+
+Seit v116: Das Sofa steht in drei verfallenen Zuständen im Spiel (durchgesessen, Kissen gesackt,
+verrutscht oder fehlend). Die freiliegenden Wellenfedern tragen rust.webp (Rannamets 0.2, CREDITS.txt).
+Verfall, Moos, Putz und Flechten kommen aus moebel-verfall.js (Quellen in WOHNBLOCK_BODEN_CREDITS.txt).

@@ -142,9 +142,12 @@ for(let core=0;core<4;core++){
     }
     const sofaStart=pieces.length;
     // v115: the photographed green three-seater (soviet-cabinets.js 'sofa') instead of two cloth blocks.
-    if(number%3===0){cabinet('sofa',cx+side*10.9,y,end*6.25,end>0?Math.PI:0,{w:2.0,h:.84,d:.85});rememberFurniture('sofa',sofaStart,cx+side*10.9,y,end*6.25);}
+    // v116: in one of three decayed states (sagging, cushions slumped, thrown off, springs bare; soviet-cabinets.js)
+    if(number%3===0){cabinet('sofa',cx+side*10.9,y,end*6.25,end>0?Math.PI:0,{w:2.0,h:.84,d:.85,variant:(number/3+2)%3});rememberFurniture('sofa',sofaStart,cx+side*10.9,y,end*6.25);}
     const tableStart=pieces.length;
-    if(number%2===0){box(cx+side*8.5,y+.72,end*2.2,1.35,.1,.9,'wood');for(const a of [-.52,.52])for(const b of [-.3,.3])box(cx+side*8.5+a,y+.34,end*2.2+b,.07,.68,.07,'rust',false);rememberFurniture('table',tableStart,cx+side*8.5,y,end*2.2);}
+    // v116: a veneered table, warped, its veneer peeling at one corner (soviet-cabinets.js 'table'), instead of a
+    // board on four rust posts.
+    if(number%2===0){cabinet('table',cx+side*8.5,y,end*2.2,(number%4===0)===(end>0)?0:Math.PI,{w:1.3,h:.76,d:.85});rememberFurniture('table',tableStart,cx+side*8.5,y,end*2.2);}
     // Weathered plaster and torn paper; no rectangular moss or freestanding plants.
     for(let k=0;k<3;k++)box(cx+side*(7+k*1.7),y+1.8+rand(-.3,.3),end*.15,.3,rand(.6,1.3),.02,'paper',false);
    }
@@ -413,15 +416,8 @@ function createVisuals(THREE,scene,textures,models){
    }
   }
  }
- // Sparse interior ivy in twelve flats. Individual leaves follow hanging stems.
- for(const a of apartments.filter(a=>a.number%4===1))for(let k=0;k<5;k++){
-  const xx=a.x+3.2+k*.22,zz=a.z+(a.z<housing.z?-4.79:4.79),length=.6+grow()*1.8;
-  for(let drop=0;drop<length;drop+=.19){
-   const x=xx+Math.sin(drop*3+k)*.1,y=a.y+2.95-drop,z=zz+Math.sin(drop*2)*.06;
-   const stem=new THREE.CylinderGeometry(.009,.013,.23,4);stem.translate(x,y,z);add(stem,materials.mold,'housing');
-   for(const sign of [-1,1]){dummy.position.set(x+sign*(.08+grow()*.08),y-.02,z);dummy.rotation.set(.12,sign*.3,(grow()-.5)*1.2);dummy.scale.setScalar(.19+grow()*.14);dummy.updateMatrix();add(ivyGeo.clone().applyMatrix4(dummy.matrix),ivyMat,'housing');}
-  }
- }
+ // v116: the drawn interior ivy of the flats is gone; ivy through the windows and the factory's vines
+ // grow there now (wohnblock-flora.js, from the housing-block test station).
  ivyGeo.dispose();
  for(const b of batches.values()){
   const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv']){const data=new Float32Array(b.list.reduce((n,a)=>n+a.attributes[name].array.length,0));let n=0;for(const a of b.list){data.set(a.attributes[name].array,n);n+=a.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,name==='uv'?2:3));}
@@ -451,5 +447,5 @@ function createVisuals(THREE,scene,textures,models){
  }
  return{groups,materials,dayMaterials:day.materials,prepareDay(){day.prepare(groups.get('housing'));},applyWallpaper(map){materials.plaster.map=map;materials.plaster.color.setHex(0xf4f0d8);materials.plaster.needsUpdate=true;},update(x,z,viewScale=1){for(const [id,g]of groups){const s={housing,mill,tower}[id];g.visible=Math.hypot(x-s.x,z-s.z)<(id==='housing'?240:190)*(.5+.5*viewScale);}for(const entry of powerLamps){const {lamps,records}=entry;let key='';for(const r of records)key+=r.on?'1':'0';if(entry.key===key)continue;entry.key=key;for(const [i,r]of records.entries())lamps.setColorAt(i,lampColor.setHex(r.on?0xf0b65c:0x28271d));lamps.instanceColor.needsUpdate=true;}}};
 }
-window.NovaSettlements={furnitureCatalog,furniturePieces,pieceGeometry,housing,mill,cores,apartments,radios,radioStations,radioLabel,cycleRadio,stationOf,pieces,solids,surfaces,plants,blocked,walkHeight,nearHousing,radioTarget,megaphoneTarget,toggleMegaphone,megaphoneMix,megaphoneOn,radioMix,resetRadios,createVisuals};
+window.NovaSettlements={furnitureCatalog,furniturePieces,pieceGeometry,housing,mill,cores,apartments,radios,radioStations,radioLabel,cycleRadio,stationOf,pieces,solids,surfaces,plants,blocked,walkHeight,nearHousing,LEVEL,radioTarget,megaphoneTarget,toggleMegaphone,megaphoneMix,megaphoneOn,radioMix,resetRadios,createVisuals};
 })();

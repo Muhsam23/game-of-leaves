@@ -33,3 +33,7 @@ zugeschnitten, Seiten und Deckplatten als Furnierausschnitte derselben Möbel (D
 gedreht, teils gespiegelt angesetzt), auf höchstens 1024 px verkleinert. Beim Kleiderschrank ist die
 vom Bettpfosten verdeckte Ecke mit dem passenden Ausschnitt aus der zweiten Ansicht gefüllt
 (Helligkeit angeglichen). Die Spiegeltür zeigt die Spiegelung des Museumszimmers aus dem Foto.
+
+Seit v116: Der Tisch (soviet-cabinets.js Typ table) trägt das Seitenfurnier der Anrichte
+(assets/cabinets/sideboard-side.jpg); unter dem abgelösten Furnier liegt die Spanplatte
+assets/mh/chipboard.jpg (ambientCG Chipboard005, CC0). Verfall und Flechten: siehe WOHNBLOCK_BODEN_CREDITS.txt.

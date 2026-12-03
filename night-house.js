@@ -534,6 +534,8 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
  for(const [key,value]of Object.entries(furnitureMaterials))mats['day_'+key]=value.clone();
  // v113: photographed Soviet cabinets; the _shade variants darken with the dark side rooms (vertex colours).
  for(const [key,value]of Object.entries(textures.cabinetMaterials||{})){if(!value?.isMaterial)continue;mats[key]=value.clone();const shade=value.clone();shade.vertexColors=true;mats[key+'_shade']=shade;}
+ // v116: the sofa and the table decayed here too (moebel-verfall.js), but without lichens, moss or plaster.
+ window.NovaMoebelVerfall?.decorate(mats);
  mats.radioOn=new THREE.MeshBasicMaterial({color:0xf0b65c});mats.radioOff=new THREE.MeshBasicMaterial({color:0x28271d});
  mat('tile',0xb5d5ce);
  mats.tile.onBeforeCompile=shader=>{

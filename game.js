@@ -303,9 +303,27 @@ const apartmentToys=window.NovaApartmentToys.create(THREE,window.NovaApartmentTo
 textures.cabinetMaterials=window.NovaCabinets?window.NovaCabinets.materials(THREE,(path,clamped)=>texture(path,clamped)):{};
 // v114: Soviet iron beds from photographs (soviet-beds.js, assets/beds/).
 textures.bedMaterials=window.NovaBeds?window.NovaBeds.materials(THREE,(path,clamped)=>texture(path,clamped)):{};
+// v116: decay on the sofa and the table (moebel-verfall.js): bleaching, dust, water stains, mould; plaster flakes,
+// moss and lichen colonies (the block's Lecanora muralis) only inside the housing block, not in the backrooms.
+if(window.NovaMoebelVerfall){const H=S.housing;window.NovaMoebelVerfall.init(THREE,{rosettes:texture('wohnblock-boden/flechtenrosetten.png',true),crust:texture('wohnblock-boden/flechtenfeld.png'),flakes:texture('wohnblock-boden/putzschuppen.png'),moss:textures.moss}).decorate(textures.cabinetMaterials,{bounds:[H.x-58,H.z-12,H.x+58,H.z+12],floor:H.y,level:S.LEVEL});}
 const settlementVisuals=S.createVisuals(THREE,scene,textures,floraModels.models);
 const apartmentPickups=window.NovaApartmentPickups.create(THREE,scene,S,smokingTextures,settlementVisuals.groups.get('housing'));
 settlementVisuals.groups.get('housing').add(apartmentToys.root);apartmentToys.resetDay(S,apartmentPickups.records);
+// v116: the housing block's floors from photographs of abandoned Soviet buildings (Pripyat, Chornobyl) laid
+// without a tiling pattern, a few large lichen fields growing into them, ivy coming in through the windows of
+// seven flats and the factory's vines in six (wohnblock-boden.js, wohnblock-flora.js; housing-block test station).
+const wohnblockLook=(()=>{try{
+ const H=S.housing,boden=window.NovaWohnblockBoden.create(THREE,{texture,housing:H,renderer});
+ boden.inject(settlementVisuals.dayMaterials.floor,0,.52);boden.inject(settlementVisuals.materials.floor,1,.7);
+ const flora=window.NovaWohnblockFlora.create(THREE,{texture,S,plan:{ivy:[3,7,14,21,27,34,41],vines:[1,10,16,25,32,46]}});
+ settlementVisuals.groups.get('housing').add(flora.group);
+ // lichen fields: few and large, on the window side where light and rain come in; two on landings
+ const rnd=T.rng(0xF1EC7E),fr=(a,b)=>a+(b-a)*rnd(),fields=[];
+ for(const [n,moss]of [[3,1],[8,0],[14,.8],[19,0],[23,1],[30,0],[36,.6],[40,1],[44,0]]){const f=flora.flatInfo(n),r=fr(1.05,2.0),stretch=fr(1,1.6),reach=r*stretch*1.1;
+  const bx=f.bays[rnd()<.5?0:1],x=Math.max(f.x0+reach,Math.min(f.x1-reach,bx+fr(-1.2,1.2)));fields.push({x,z:H.z+f.end*(9.86-fr(1.2,2.6)),r,stretch,angle:fr(-.3,.3),moss,y:f.floor,flat:n});}
+ for(const [core,level,end,r]of [[1,0,1,.85],[2,1,-1,1.05]]){const c=S.cores[core];fields.push({x:c.x+1.55,z:H.z+end*7.4,r,stretch:1.35,angle:Math.PI/2,moss:.7,y:H.y+level*S.LEVEL,landing:core+1});}
+ boden.setFields(fields);return{boden,flora,fields};
+}catch(e){console.warn('Wohnblock-Boeden:',e);return null;}})();
 const loreWorld=Lore.createWorld(THREE,scene,factoryVisuals.maze.scene,factoryTravel,factoryVisuals.maze.geometryGroup,documentCollection);
 const documentReader=Lore.createReader(documentCollection,{
  onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('observation');$('inventory').hidden=true;$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
@@ -1202,6 +1220,7 @@ api.save={list:saveList,write:writeSave,read:loadSave,remove:removeSave,blocked:
 // v105: handles for checking the new figures from the console.
 api.notes=paperNotes;
 // v108: Bliss Attractor room. force(): in the maze a neighbour room becomes one now, elsewhere the debug jump.
+api.wohnblock=wohnblockLook;
 api.maze={snapshot:()=>factoryTravel.snapshot(),loading:()=>factoryVisuals.maze.loadState?.(),programs:(from=0,full=false)=>renderer.info.programs.slice(from).map(p=>full?p.name+':'+p.cacheKey:p.name+':'+String(p.cacheKey).split(',').slice(-1)[0].slice(-70))};
 api.bliss={state:()=>blissRoom.state(),force:()=>factoryTravel.active?blissRoom.force():debugBliss(),enter:()=>debugBliss(),zoom:on=>blissRoom.zoom(on),reset:()=>blissRoom.reset(),save:()=>blissRoom.save(),load:data=>blissRoom.load(data)};
 api.forestProbe=()=>({night:journey.night,ending,escape:!!escapeEnding?.active,maze:factoryTravel.active,spot:forestFigureSpot(60,140),player:{x:player.x,z:player.z},count:forestFigures.list.length,calls:forestCalls});
