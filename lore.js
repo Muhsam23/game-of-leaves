@@ -113,6 +113,21 @@ function createReader(collection,{onOpen,onClose,onCollect}){
   $('documentPage').textContent=`Blatt ${index+1} von ${current.docIds.length}`;$('documentPrev').disabled=index===0;$('documentNext').disabled=index===current.docIds.length-1;
   $('documentPaging').hidden=current.docIds.length===1;$('documentCollect').disabled=collected();$('documentCollect').textContent=collected()?'In der Feldtasche':current.docIds.length>1?`Alle ${current.docIds.length} Blätter einpacken`:'Einpacken';
   $('documentClose').textContent=fromInventory?'Zurück zur Feldtasche':'Schließen';$('documentBody').scrollTop=0;
+  paper(d);
+ }
+ // v114: the sheet is drawn on real paper like the backroom notes (backroom-notes.js: only the paper,
+ // without print: colour, fibres, grain, the punched edge of continuous paper), sized to the open sheet.
+ let paperCanvas=null;
+ function paper(d){
+  const sheet=document.querySelector('#documentReader .document-sheet'),NB=window.NovaBackroomNotes;if(!sheet)return;
+  if(!NB||document.getElementById('documentReader').classList.contains('terminal-document')){sheet.classList.remove('real-paper');sheet.style.backgroundImage='';return;}
+  requestAnimationFrame(()=>{if(!current)return;
+   const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(sheet.offsetWidth*dpr),h=Math.round(sheet.offsetHeight*dpr);if(!w||!h)return;
+   paperCanvas=paperCanvas||document.createElement('canvas');paperCanvas.width=w;paperCanvas.height=h;
+   const weights={};for(const k of NB.KINDS)weights[k]=0;let seed=0x2a17;for(const ch of String(d.id))seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+   try{NB.render(paperCanvas,seed,{weights,glitch:0,age:0,paper:d.medium==='printout'?'fanfold':'plain',medium:'auto'});sheet.style.backgroundImage='url('+paperCanvas.toDataURL('image/png')+')';sheet.classList.add('real-paper');}
+   catch(e){sheet.classList.remove('real-paper');}
+  });
  }
  function close(resume=true){if(!current)return;const back=fromInventory;current=null;$('documentReader').hidden=true;document.body.classList.remove('document-open');if(resume)onClose(back);}
  function collect(){if(!current||collected())return;const n=collection.collect(current.docIds);$('documentFeedback').textContent=collection.persistent?`${n} ${n===1?'Schriftstück':'Schriftstücke'} eingepackt.`:'Eingepackt. Dauerhaftes Speichern ist in diesem Browser nicht verfügbar.';render();onCollect();}

@@ -30,6 +30,13 @@ function cabinet(type,x,y,z,ry,size){
  box(x,y+size.h/2,z,size.w,size.h,size.d,'wood',true,ry).hidden=true;return p;
 }
 const RADIO_CABINET={w:1.36,h:.865,d:.52},WORLD_RADIO_CABINET={w:1.17,h:.865,d:.5};
+// v114: Soviet iron beds from photographs (soviet-beds.js); two of them made up (flats 2 and 14, on the
+// ground floor), all others with a bare striped mattress. Head towards the inner end as before.
+const MADE_BEDS=new Set([2,14]);
+function bed(x,y,z,ry,type){
+ const p={x:site.x+x,y:site.y+y,z:site.z+z,w:.92,h:1.25,d:2.0,mat:'wood',ry,zone:site.zone||(site===housing?'housing':'mill'),bed:type};pieces.push(p);
+ box(x,y+.3,z,.92,.6,2.0,'wood',true,ry).hidden=true;return p;
+}
 function round(x,y,z,w,h,d,mat,geo='cylinder',rx=0){const p=box(x,y,z,w,h,d,mat,false);p.geo=geo;p.rx=rx;return p;}
 function furnish(cx,y,side,end,number){
  // Enamel bath with an open basin, exposed feet and a wall-mounted tap.
@@ -131,9 +138,7 @@ for(let core=0;core<4;core++){
     furnish(cx,y,side,end,number);
     const bedStart=pieces.length;
     if(number!==1&&(number+level)%3!==0){
-     box(cx+side*11.8,y+.27,end*3.6,1.8,.35,2.6,'wood');
-     box(cx+side*11.8,y+.49,end*3.6,1.73,.16,2.5,'cloth');
-     box(cx+side*11.8,y+.8,end*2.25,1.9,1.12,.09,'rust');rememberFurniture('bed',bedStart,cx+side*11.8,y,end*3.6);
+     bed(cx+side*11.8,y,end*3.3,end>0?0:Math.PI,MADE_BEDS.has(number)?'made':'bare');rememberFurniture('bed',bedStart,cx+side*11.8,y,end*3.3);
     }
     const sofaStart=pieces.length;
     if(number%3===0){box(cx+side*10.9,y+.42,end*6.2,2.35,.62,.95,'cloth');box(cx+side*10.9,y+.91,end*6.55,2.35,.7,.22,'cloth');rememberFurniture('sofa',sofaStart,cx+side*10.9,y,end*6.2);}
@@ -381,6 +386,7 @@ function createVisuals(THREE,scene,textures,models){
   if(p.hidden)continue;
   const zone=p.zone;let g;
   if(p.cabinet){if(window.NovaCabinets)for(const part of window.NovaCabinets.parts(THREE,p.cabinet,p.size)){const c=part.geometry.clone();c.rotateY(p.ry||0);c.translate(p.x,p.y,p.z);add(c,cabinetMaterials[part.key]||materials.wood,zone);}continue;}
+  if(p.bed){if(window.NovaBeds)for(const part of window.NovaBeds.parts(THREE,p.bed)){const c=part.geometry.clone();c.rotateY(p.ry||0);c.translate(p.x,p.y,p.z);add(c,(textures.bedMaterials||{})[part.key]||materials.cloth,zone);}continue;}
   g=pieceGeometry(THREE,p);
   if(zone==='housing'&&p.mat==='plaster'){
    const v=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;

@@ -1,0 +1,74 @@
+{
+  "info": "Soviet iron bed, made-up bedding and bare striped mattress, from photos. u/v in 0..1 with v=0 at the TOP of the image. Colours unchanged. Sizes marked 'estimate' are derived from photo proportions plus a typical single-bed width (mattress 0.80 m). Credits: ../../BEDS_CREDITS.txt. For tiling use THREE.MirroredRepeatWrapping (all fabric textures are photo crops, not seamless by themselves).",
+  "bed_dims_m": {
+    "mattress_w": 0.80, "mattress_l": 1.90, "mattress_thickness": 0.12,
+    "frame_outer_w": 0.92,
+    "footboard_h": 1.16, "headboard_h_estimate": 1.25,
+    "spring_mesh_h_above_floor_estimate": 0.42,
+    "post_diameter": 0.028, "bar_diameter": 0.006,
+    "made_bed_top_h_above_floor_estimate": 0.57,
+    "notes": "Footboard proportions are measured (post centre-to-centre : top-rail-to-bottom-rail = 0.925); absolute size assumes a 0.80 m mattress. The photo bed is high (feather bedding); for a bare mattress put the mattress top at about 0.50-0.54 m."
+  },
+  "textures": {
+    "frame-footboard.png": {
+      "what": "Blue-painted iron footboard with brass ornaments (ring, collars), perspective-rectified, alpha cut-out (transparent between the bars).",
+      "px": [1024, 1289], "up": "top of image = top rail; bottom of image = about floor level (feet themselves not visible in the photo)",
+      "size_m": [0.92, 1.16],
+      "uv": {
+        "post_left_centre_u": 0.033, "post_right_centre_u": 0.967, "post_outer_u": [0.018, 0.982],
+        "top_rail_top_v": 0.018, "top_rail_centre_v": 0.024, "middle_rail_centre_v": 0.148,
+        "ring_centre": [0.5, 0.085], "bottom_rail_centre_v": 0.825, "legs_v": [0.83, 1.0]
+      },
+      "use": "Footboard as an alpha-tested quad (alphaTest ~0.5, DoubleSide) or as two quads 2-3 cm apart. Headboard: not found unobstructed (always behind pillows); the same bed's headboard has the same design but is somewhat taller - reuse this texture for the headboard, stretched to ~1.25 m height or unchanged.",
+      "caveat": "Right half is the mirrored left half: in the photo the lower right quarter was hidden by a sewing-machine table; the board is symmetric (bar spacing matches to 3 px). The straight bars/rails got their outline from fitted lines (pixels are photo pixels); the bottom-rail brass feet were dropped because they were not separable from the shadow."
+    },
+    "frame-rail.jpg": {
+      "what": "Painted blue tube of the same frame (left post, 0.65 m long section) turned horizontal - use for side rails / legs / spring-mesh frame.",
+      "px": [940, 31], "up": "tube axis runs along u; v across the tube (highlight band baked in)"
+    },
+    "made-blanket-top.jpg": {
+      "what": "Top of the made bed: white piqué/jacquard bedspread (pokryvalo) with red floral field, approximate perspective rectification from an oblique photo.",
+      "px": [1024, 640], "size_m_approx": [1.1, 0.7],
+      "up": "top edge = far side of the bed (wall side), bottom edge = near long side (where it folds over the edge; a strip of the diamond border shows bottom-left), left = head end, right = foot end",
+      "caveat": "Window sunlight streak baked in (diagonal bright band); far part slightly soft because it was foreshortened."
+    },
+    "made-blanket-side.png": {
+      "what": "Long side of the made bed: bedspread border (diamond lattice) hanging over the edge, then the hem, then a crocheted lace valance (podzor). Alpha only on the lace (holes and scallops transparent).",
+      "px": [860, 324], "size_m_approx": [0.9, 0.34],
+      "up": "top edge = edge of the mattress top (fold), v=0.57 = hem of the bedspread, v=0.57..1 = lace hanging down; tile along u with MirroredRepeatWrapping (bed length 1.9 m = about 2 repeats)",
+      "caveat": "This side was in shade in the photo, so it is darker/greyer than the sunlit top texture (colours left unchanged); valance is attached to the frame and hangs to ~0.15-0.25 m above the floor."
+    },
+    "made-pillow-front.jpg": {
+      "what": "Front face of a square pillow (70x70 cm) in a pillowcase with a wide crocheted lace panel.",
+      "px": [990, 334], "size_m_approx": [0.70, 0.22], "up": "top of image = top of the pillow face"
+    },
+    "made-pillow-plain.jpg": {
+      "what": "Plain white cotton of a pillowcase (wrinkles, soft shading) for the top/back faces of the pillows.",
+      "px": [180, 195], "up": "any"
+    },
+    "made-pillow-upright.png": {
+      "what": "The pillow standing on its corner on top of the stack (classic 'ugolkom' arrangement), white pillowcase with a broderie-anglaise (eyelet) band; alpha cut-out of its visible triangular face.",
+      "px": [570, 588], "size_m_approx": [0.50, 0.52],
+      "up": "tip at the top; the straight bottom edge is where it sits on the stack (cut there, the lower corner is hidden in the stack)",
+      "caveat": "Not rectified (seen about 30 deg from the front); right edge slightly ragged where the scalloped band meets the wall."
+    },
+    "mattress-bare-top.jpg": {
+      "what": "Bare mattress top: grey-blue on beige striped linen ticking (madratsikott), stripes along the length.",
+      "px": [690, 274], "size_m": [1.73, 0.80], "up": "u = mattress length, v = width; stripes run along u (stretch u to 1.90 m or use mirrored repeat)",
+      "caveat": "Photo of a flat (empty) mattress cover lying on a table, so no stuffing bulge; small tear and stains near the middle are real."
+    },
+    "mattress-bare-side.jpg": {
+      "what": "Long side of the bare mattress: same ticking along the seamed edge of the cover.",
+      "px": [690, 43], "size_m": [1.73, 0.12], "up": "top of image = top edge of the mattress side"
+    },
+    "mattress-bare-end.jpg": {
+      "what": "Head/foot end of the bare mattress: strip across the stripes (stripe ends run vertical).",
+      "px": [322, 44], "size_m": [0.80, 0.12], "up": "top of image = top edge"
+    }
+  },
+  "made_bed_layout_from_photo": {
+    "bedding": "Bedspread lies flat over the whole top, its diamond-lattice border hangs ~0.15-0.2 m over the long sides and the foot end; under it a crocheted lace valance fixed to the frame hangs almost to the floor (both long sides and the foot end). Corners at the foot fall in loose folds.",
+    "pillows": "At the head end, centred: two large square pillows (about 0.70 x 0.70 m, each ~0.18-0.22 m thick when fluffed) stacked flat, the lower one with a cut-work edge, the upper one with the crocheted lace panel facing the foot end; on top a third pillow stood upright on one corner (visible triangle about 0.5 m high), its eyelet band towards the room. Pillows are against the headboard; the stack is about 0.75 m wide and ~0.85 m high in total above the mattress top (estimate).",
+    "no_duvet_cover_found": "No usable open-licence photo of a duvet in a podododeyalnik with the rhombus opening was found; the made bed therefore uses the bedspread look of the photo."
+  }
+}

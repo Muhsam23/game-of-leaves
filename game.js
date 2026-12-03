@@ -261,8 +261,7 @@ const water=new THREE.Mesh(waterGeometry,new THREE.ShaderMaterial({uniforms:wate
  `}));water.name='Sea, rivers and still ponds';scene.add(water);
 
 const material=(map,color)=>new THREE.MeshLambertMaterial({map,color,vertexColors:true}),mats={concrete:material(textures.ruin,0xb2b9af),brick:material(textures.ruin,0x8d958a),wood:material(textures.wood,0x878b6e),rust:material(textures.rust,0xaaa493),bark:material(textures.bark,0x9fa58d)},pools=new Map();
-// v113: Xanthoria and orange crust lichens in the pig farm only (lichens.js; the farm's bounds).
-for(const k of ['concrete','brick','wood','rust'])window.NovaLichens?.inject(mats[k],{bounds:[100,232,194,306],kinds:[0,1,7,7],chance:.06,large:.7,surfaces:[.4,1,.6],seed:2.9});
+// v114: no lichens in the pig farm any more (user: they did not look good there).
 function addGeometry(g,mat){const a=g.index?g.toNonIndexed():g;if(a!==g)g.dispose();if(!a.attributes.color)a.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(a.attributes.position.count*3).fill(1),3));if(!pools.has(mat))pools.set(mat,[]);pools.get(mat).push(a);}
 function atlas(g,cell,nx=2,ny=2){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,((cell%nx)+.03+uv.getX(i)*.94)/nx,((ny-1-Math.floor(cell/nx))+.03+uv.getY(i)*.94)/ny);return g;}
 function block(x,y,z,w,h,d,mat=mats.concrete,yaw=0,cell=0,solid=true){let g=new THREE.BoxGeometry(w,h,d);if(mat===mats.concrete||mat===mats.brick)atlas(g,cell);g.rotateY(yaw);g.translate(x,y+h/2,z);addGeometry(g,mat);if(solid)colliders.push({kind:'box',x,z,w:w/2+.3,d:d/2+.3,yaw});}
@@ -302,6 +301,8 @@ const coastalVisuals=N.createVisuals(THREE,scene,textures,floraModels.models);
 const apartmentToys=window.NovaApartmentToys.create(THREE,window.NovaApartmentToyModels.create(THREE,path=>texture(path,true)),textures.wood);
 // v113: Soviet cabinets from museum photographs (soviet-cabinets.js, assets/cabinets/).
 textures.cabinetMaterials=window.NovaCabinets?window.NovaCabinets.materials(THREE,(path,clamped)=>texture(path,clamped)):{};
+// v114: Soviet iron beds from photographs (soviet-beds.js, assets/beds/).
+textures.bedMaterials=window.NovaBeds?window.NovaBeds.materials(THREE,(path,clamped)=>texture(path,clamped)):{};
 const settlementVisuals=S.createVisuals(THREE,scene,textures,floraModels.models);
 const apartmentPickups=window.NovaApartmentPickups.create(THREE,scene,S,smokingTextures,settlementVisuals.groups.get('housing'));
 settlementVisuals.groups.get('housing').add(apartmentToys.root);apartmentToys.resetDay(S,apartmentPickups.records);

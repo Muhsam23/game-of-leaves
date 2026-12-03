@@ -1,0 +1,34 @@
+Unreal Nova 2000 · Sowjetische Betten · Bildquellen
+===================================================
+
+Alle Betttexturen in assets/beds/ sind Ausschnitte aus diesen Fotos (Wikimedia Commons bzw.
+Europeana, abgerufen am 2026-12-03). Es wurde nichts dazugemalt und keine Farbe verändert.
+
+  Eisernes Bett, blau gestrichen, mit Messingbeschlägen, Fußende (Gedenkhaus Marina Zwetajewa,
+  Jelabuga, Zimmer der Hauswirte, eingerichtet wie im August 1941): Reshinna, CC BY-SA 4.0
+    https://commons.wikimedia.org/wiki/File:DSC00951_2016_%D0%A2%D0%B0%D1%82%D0%B0%D1%80%D1%81%D1%82%D0%B0%D0%BD,_%D0%95%D0%BB%D0%B0%D0%B1%D1%83%D0%B3%D0%B0,_%D0%9C%D0%B0%D0%BB%D0%B0%D1%8F_%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D1%81%D0%BA%D0%B0%D1%8F_%D1%83%D0%BB%D0%B8%D1%86%D0%B0,_20,_%D0%94%D0%BE%D0%BC,_%D0%B2_%D0%BA%D0%BE%D1%82%D0%BE%D1%80%D0%BE%D0%BC_%D0%B2_%D0%B0%D0%B2%D0%B3%D1%83%D1%81%D1%82%D0%B5_1941_%D0%B6%D0%B8%D0%BB%D0%B0_%D0%BF%D0%BE%D1%8D%D1%82%D0%B5%D1%81%D1%81%D0%B0_%D0%9C.%D0%98._%D0%A6%D0%B2%D0%B5%D1%82%D0%B0%D0%B5%D0%B2%D0%B0,_%D0%97%D0%B0%D0%BB_-_%D0%BA%D0%BE%D0%BC%D0%BD%D0%B0%D1%82%D0%B0_%D1%85%D0%BE%D0%B7%D1%8F%D0%B5%D0%B2.jpg
+    („DSC00951 2016 Татарстан, Елабуга, Малая Покровская улица, 20, Дом, в котором в августе
+    1941 жила поэтесса М.И. Цветаева, Зал - комната хозяев.jpg“, 4912 x 3264, aufgenommen 01.05.2016)
+
+  Dasselbe Bett gemacht, von der Seite: Tagesdecke, Häkelvolant, Kissenstapel mit aufgestelltem
+  Kissen (gleiches Haus, gleiches Zimmer): Reshinna, CC BY-SA 4.0
+    https://commons.wikimedia.org/wiki/File:DSC00949_2016_%D0%A2%D0%B0%D1%82%D0%B0%D1%80%D1%81%D1%82%D0%B0%D0%BD,_%D0%95%D0%BB%D0%B0%D0%B1%D1%83%D0%B3%D0%B0,_%D0%9C%D0%B0%D0%BB%D0%B0%D1%8F_%D0%9F%D0%BE%D0%BA%D1%80%D0%BE%D0%B2%D1%81%D0%BA%D0%B0%D1%8F_%D1%83%D0%BB%D0%B8%D1%86%D0%B0,_20,_%D0%94%D0%BE%D0%BC,_%D0%B2_%D0%BA%D0%BE%D1%82%D0%BE%D1%80%D0%BE%D0%BC_%D0%B2_%D0%B0%D0%B2%D0%B3%D1%83%D1%81%D1%82%D0%B5_1941_%D0%B6%D0%B8%D0%BB%D0%B0_%D0%BF%D0%BE%D1%8D%D1%82%D0%B5%D1%81%D1%81%D0%B0_%D0%9C.%D0%98._%D0%A6%D0%B2%D0%B5%D1%82%D0%B0%D0%B5%D0%B2%D0%B0,_%D0%97%D0%B0%D0%BB_-_%D0%BA%D0%BE%D0%BC%D0%BD%D0%B0%D1%82%D0%B0_%D1%85%D0%BE%D0%B7%D1%8F%D0%B5%D0%B2.jpg
+    („DSC00949 2016 … Зал - комната хозяев.jpg“, 4912 x 3264, aufgenommen 01.05.2016)
+
+  Matratzenbezug aus gestreiftem Leinen (Madratsikott, 188 x 106 cm, HKM _ 2202 Tst 7:2):
+  Hiiumaa Muuseumid (Foundation of Hiiumaa Museum), CC0
+    https://www.europeana.eu/item/401/item_XGWD5I57PJQP4CSG72RDQ5EYJGERNZUO
+    (Museumsfoto 800 x 515, über MuIS; Datierung im Datensatz nicht angegeben)
+
+Lizenzen:
+  CC BY-SA 4.0 – Namensnennung, Weitergabe unter gleichen Bedingungen:
+    https://creativecommons.org/licenses/by-sa/4.0/
+  CC0 1.0 – gemeinfrei: https://creativecommons.org/publicdomain/zero/1.0/
+
+Die Texturen in assets/beds/ sind Bearbeitungen dieser Fotos und stehen unter derselben Lizenz wie
+ihre Quelle (frame-*, made-* CC BY-SA 4.0; mattress-bare-* CC0): perspektivisch entzerrt und
+zugeschnitten, auf höchstens 1024 px verkleinert. Beim Fußende ist der Hintergrund zwischen den
+Stäben freigestellt (Alphakanal); die rechte Hälfte ist die gespiegelte linke Hälfte, weil im Foto
+die rechte untere Ecke von einem Nähmaschinentisch verdeckt war. Beim Volant und beim aufgestellten
+Kissen ist ebenfalls der Hintergrund freigestellt. frame-rail.jpg ist ein Stück des gestrichenen
+Bettpfostens.

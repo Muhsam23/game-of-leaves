@@ -422,3 +422,7 @@ body.inventory-open #world{filter:brightness(.3) saturate(.4) blur(3px)}
 /* v113: after a fall from the attic: a red, pulsing pain screen that fades slowly (game.js updateFall). */
 #painScreen{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(ellipse 70% 62% at 50% 52%,rgba(150,12,4,0) 30%,rgba(150,14,6,.42) 66%,rgba(95,0,0,.88) 100%),rgba(140,16,8,.26);mix-blend-mode:normal}
 .menu-open #painScreen,.inventory-open #painScreen,.document-open #painScreen,.mushroom-open #painScreen{display:none}
+/* v114: documents are read on real paper like the backroom notes (lore.js paper(): backroom-notes.js paper only). */
+.document-sheet.real-paper{background-color:transparent;background-repeat:no-repeat;background-size:100% 100%;border-color:transparent;box-shadow:none;filter:drop-shadow(0 14px 34px rgba(0,0,0,.55))}
+.document-sheet.real-paper .document-body{scrollbar-width:thin;scrollbar-color:#8d846b transparent}
+.document-sheet.real-paper .document-body::-webkit-scrollbar{width:6px}.document-sheet.real-paper .document-body::-webkit-scrollbar-thumb{background:#8d846b}.document-sheet.real-paper .document-body::-webkit-scrollbar-track{background:transparent}

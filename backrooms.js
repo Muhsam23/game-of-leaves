@@ -17,6 +17,8 @@ const cache=new Map();let currentLevel=0,upperSeed=0,levelRise=0;
 // (new game, loaded game, debug), and the visuals rebuild their rooms.
 let roomHook=null,hookGeneration=0;
 function invalidate(){hookGeneration++;cache.clear();}
+// v114: forget one generated room (and anything generated beyond it), so the room hook is asked again.
+function forget(path){const key=currentLevel+':'+upperSeed+':'+levelRise+':'+path.join('/');for(const k of [...cache.keys()])if(k===key||k.startsWith(key+'/'))cache.delete(k);}
 function setRoomHook(fn){roomHook=typeof fn==='function'?fn:null;invalidate();}
 function makeSpec(seed,depth,parent,previous){
  const rng=T.rng(seed),pick=rng()*100;let kind=0,sum=0;
@@ -619,6 +621,12 @@ function createVisuals(THREE,textures,travel,floraModels,options={}){
   catch(e){console.warn('backroom upload',e);}
   finally{renderer.setRenderTarget(previous);for(const o of parts)uploadGroup.remove(o);}
  }
+ // v114: one room is to be built anew (bliss-room.js steer()): drop it unless it is already in view.
+ function forgetRoom(path){const key=roomKey(path);if(job?.key===key)cancelJob();const r=roomCache.get(key);
+  if(r){if(r.meshes.some(m=>m.parent===geometryGroup))return false;freeRoom(r);roomCache.delete(key);const i=fresh.indexOf(key);if(i>=0)fresh.splice(i,1);}
+  queueAround();return true;}
+ function isPlaced(path){const r=roomCache.get(roomKey(path));return!!r&&r.meshes.some(m=>m.parent===geometryGroup);}
+ if(window.NovaBackrooms)window.NovaBackrooms.visuals={forgetRoom,isPlaced};
  function nearReady(){const path=travel.preview();return ringPaths(path,1).every(e=>roomCache.has(roomKey(e.p)));}
  function beginLevel(){level.active=true;level.settle=0;level.compiled=false;level.total=Math.max(1,remaining());}
  function levelStep(renderer,camera){
@@ -680,5 +688,5 @@ function createVisuals(THREE,textures,travel,floraModels,options={}){
   get levelLoading(){return level.active&&travel.active;},get levelProgress(){return level.active?Math.max(0,Math.min(.99,1-remaining()/level.total)):1;},
   loadState(){return{loading:level.active,queue:queue.length,job:job?job.key:null,fresh:fresh.length,cached:roomCache.size,ring:RING};},get currentWindow(){return currentWindow;},get time(){return time;},get residentCount(){return residentCount;}};
 }
-window.NovaBackrooms={origin,size,dirs,names,spec,spiralSurface,neighbour,distance,createTraversal,createVisuals,setRoomHook,invalidate,get generation(){return hookGeneration;}};
+window.NovaBackrooms={origin,size,dirs,names,spec,spiralSurface,neighbour,distance,createTraversal,createVisuals,setRoomHook,invalidate,forget,get generation(){return hookGeneration;}};
 })();
