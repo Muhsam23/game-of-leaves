@@ -1,0 +1,50 @@
+{
+  "info": "Soviet three-seat sofa, 1960s (teal-green upholstery, button-tufted back cushions, rolled arms), from one photo of a furnished film-set room of Soviet furniture (Kinofabrika, Moscow 2012). u/v in 0..1, v=0 at the TOP of the image. Colours unchanged (the room was dim: the photo is dark and noisy). Camera pitch removed (verticals vertical) and the slight yaw levelled with a small vertical shear; no other rectification. Credits: ../../SOFAS_CREDITS.txt",
+  "important": "No open-licence photo with an unobstructed full sofa front was found. sofa-front.jpg is the real front but partly hidden by a coffee table, a lamp, a telephone, two loose floral cushions and an armchair - use it for proportions and for the visible parts only; build the model from the part textures.",
+  "dims_m": {
+    "w": 2.0, "h": 0.84, "d": 0.85,
+    "seat_h": 0.41, "seat_d": 0.55,
+    "backrest_h_above_seat": 0.42, "backrest_thickness": 0.20,
+    "armrest_w": 0.24, "armrest_h": 0.60,
+    "leg_h": 0.15,
+    "notes": "Estimates: proportions measured on the front (arms ~13% of the width each, three back cushions ~0.55 m each), absolute width assumed 2.0 m (typical Soviet three-seater). Depths are not visible in the photo and are typical values."
+  },
+  "files": {
+    "front": "sofa-front.jpg",
+    "backrest": "sofa-backrest.jpg",
+    "seat_front": "sofa-seat-front.jpg",
+    "armrest_front": "sofa-armrest-front.jpg",
+    "fabric": "sofa-fabric.jpg",
+    "leg_wood": "sofa-leg-wood.jpg"
+  },
+  "textures": {
+    "sofa-front.jpg": { "px": [1024, 417], "size_m_approx": [2.0, 0.81], "up": "top = top of the backrest; bottom edge = just above the floor (legs not visible)" },
+    "sofa-backrest.jpg": { "px": [328, 240], "size_m_approx": [0.45, 0.33], "up": "top = top edge of the back cushions", "what": "Clean part of the backrest: right two thirds of the middle back cushion with both tufting buttons (u 0.02 and 0.57, v ~0.3), the vertical seam to the right cushion at u ~0.86, and the start of the right cushion. Tile mirrored along u for the whole backrest; one button pair per cushion." },
+    "sofa-seat-front.jpg": { "px": [248, 158], "size_m_approx": [0.34, 0.22], "up": "top = rounded front edge of the seat cushion (v 0..0.15), v 0.15..0.55 = cushion front face, v 0.55..1 = dark base/apron in shadow", "what": "Only visible piece of the seat front (middle-right cushion). Tile mirrored along u." },
+    "sofa-armrest-front.jpg": { "px": [168, 175], "size_m_approx": [0.23, 0.24], "up": "top = top of the rolled arm", "what": "Front of the left rolled armrest (the scroll at upper left), lower part of the arm hidden by the table in the photo; left edge shows a little dark background." },
+    "sofa-fabric.jpg": { "px": [436, 160], "up": "any", "what": "Plain teal-green upholstery fabric (front panel of the matching armchair in the same room, same cloth). Use with MirroredRepeatWrapping for seat top, sides, back, lower backrest, arm outer sides." },
+    "sofa-leg-wood.jpg": { "px": [25, 90], "up": "top = top of the leg", "what": "Surface of a dark reddish-brown wooden leg of the matching armchair; legs not visible on the sofa itself. Model legs as tapered round/square wooden legs (~0.04 m at the top -> 0.025 m at the floor), splayed slightly outwards, inset ~0.05 m." }
+  },
+  "front_regions": [
+    { "name": "backrest", "u0": 0.15, "v0": 0.04, "u1": 0.95, "v1": 0.50 },
+    { "name": "back_cushion_left", "u0": 0.15, "v0": 0.04, "u1": 0.415, "v1": 0.50, "occluded": true },
+    { "name": "back_cushion_middle", "u0": 0.415, "v0": 0.04, "u1": 0.674, "v1": 0.50 },
+    { "name": "back_cushion_right", "u0": 0.674, "v0": 0.05, "u1": 0.95, "v1": 0.50 },
+    { "name": "armrest_left", "u0": 0.014, "v0": 0.30, "u1": 0.151, "v1": 0.87 },
+    { "name": "armrest_right", "u0": 0.946, "v0": 0.34, "u1": 1.0, "v1": 0.87, "occluded": true },
+    { "name": "seat_top", "u0": 0.15, "v0": 0.50, "u1": 0.95, "v1": 0.59 },
+    { "name": "seat_front", "u0": 0.15, "v0": 0.59, "u1": 0.95, "v1": 0.75 },
+    { "name": "base", "u0": 0.014, "v0": 0.75, "u1": 1.0, "v1": 0.87 },
+    { "name": "legs", "u0": 0.0, "v0": 0.87, "u1": 1.0, "v1": 1.0, "occluded": true }
+  ],
+  "buttons_uv": [ [0.483, 0.194], [0.609, 0.206], [0.752, 0.216], [0.892, 0.206] ],
+  "occluders_uv": [
+    { "what": "floral loose cushion (left)", "u0": 0.14, "v0": 0.075, "u1": 0.34, "v1": 0.57 },
+    { "what": "pink table lamp", "u0": 0.20, "v0": 0.27, "u1": 0.28, "v1": 0.63 },
+    { "what": "turquoise telephone", "u0": 0.335, "v0": 0.33, "u1": 0.475, "v1": 0.66 },
+    { "what": "floral loose cushion (right)", "u0": 0.69, "v0": 0.23, "u1": 0.92, "v1": 0.59 },
+    { "what": "coffee table with crocheted cloth", "u0": 0.0, "v0": 0.56, "u1": 0.57, "v1": 1.0 },
+    { "what": "armchair in front (right)", "u0": 0.78, "v0": 0.50, "u1": 1.0, "v1": 1.0 }
+  ],
+  "shape_notes": "Three separate back cushions with soft rounded top edges, each with two cloth-covered buttons (tufting) at about 40% of the cushion height; one long or three seat cushions with a rounded front edge; low rolled (scrolled) armrests whose front curls outwards at the top, slightly lower than the backrest; recessed dark base under the seat; short tapered wooden legs (from the matching armchair). No bolsters. Seat top not usable from the photo (seen edge-on) - use sofa-fabric.jpg."
+}

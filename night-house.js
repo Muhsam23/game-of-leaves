@@ -65,7 +65,8 @@ function buildSpec(seed,path=[],toySeed=0){
   }else if(s.theme===2){
    // v114: the wooden table block in front of the sofa is gone; a photographed sideboard stands against
    // the side wall beside the sofa (soviet-cabinets.js), where the side hall leaves room for it.
-   add(x,z,3,.9,.6,'cloth');add(x,z-.43,3,.2,1.2,'cloth');
+   // v115: the cloth-block sofa is the photographed green three-seater (soviet-cabinets.js 'sofa').
+   cabinetAt(s,'sofa',x,z-.12,0,2.0,.85,.84);
    cabinetAt(s,'sideboard',-s.rx+.26,z+1.7,Math.PI/2,1.35,.46,.81);
   }else if(s.theme===3){
    // v114: the painted counter block is now two photographed sideboards under the courtyard window.

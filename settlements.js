@@ -141,7 +141,8 @@ for(let core=0;core<4;core++){
      bed(cx+side*11.8,y,end*3.3,end>0?0:Math.PI,MADE_BEDS.has(number)?'made':'bare');rememberFurniture('bed',bedStart,cx+side*11.8,y,end*3.3);
     }
     const sofaStart=pieces.length;
-    if(number%3===0){box(cx+side*10.9,y+.42,end*6.2,2.35,.62,.95,'cloth');box(cx+side*10.9,y+.91,end*6.55,2.35,.7,.22,'cloth');rememberFurniture('sofa',sofaStart,cx+side*10.9,y,end*6.2);}
+    // v115: the photographed green three-seater (soviet-cabinets.js 'sofa') instead of two cloth blocks.
+    if(number%3===0){cabinet('sofa',cx+side*10.9,y,end*6.25,end>0?Math.PI:0,{w:2.0,h:.84,d:.85});rememberFurniture('sofa',sofaStart,cx+side*10.9,y,end*6.25);}
     const tableStart=pieces.length;
     if(number%2===0){box(cx+side*8.5,y+.72,end*2.2,1.35,.1,.9,'wood');for(const a of [-.52,.52])for(const b of [-.3,.3])box(cx+side*8.5+a,y+.34,end*2.2+b,.07,.68,.07,'rust',false);rememberFurniture('table',tableStart,cx+side*8.5,y,end*2.2);}
     // Weathered plaster and torn paper; no rectangular moss or freestanding plants.
