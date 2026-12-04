@@ -197,7 +197,7 @@ function createWorld(THREE,scene,population,inventory,blocked,daturaTexture){
  const home=window.NovaSettlements.housing,stemX=home.x+17,stemZ=home.z-14,plantY=T.height(stemX,stemZ),plant=new THREE.Group();plant.position.set(stemX,plantY,stemZ);group.add(plant);
  const stemMat=new THREE.MeshLambertMaterial({color:0x455326}),fruitMat=new THREE.MeshLambertMaterial({color:0x566b2b,vertexColors:true});
  // Alpha-tested crossed foliage matches the other forest plants, with no opaque cones.
- const leafMat=new THREE.MeshLambertMaterial({map:daturaTexture,side:THREE.DoubleSide,alphaTest:.42,color:0xbac4a7});
+ const leafMat=new THREE.MeshLambertMaterial({map:daturaTexture,side:THREE.DoubleSide,alphaTest:.42,color:0xbac4a7});window.NovaAlphaCoverage?.apply(leafMat); // v117
  for(let i=0;i<3;i++){const g=new THREE.PlaneGeometry(1.52,1.82,2,3),a=g.attributes.position;
   for(let j=0;j<a.count;j++)a.setZ(j,Math.sin(a.getX(j)*2.1)*.055);g.computeVertexNormals();
   const leaf=new THREE.Mesh(g,leafMat);leaf.position.y=.89;leaf.rotation.y=i*Math.PI/3+.17;plant.add(leaf);

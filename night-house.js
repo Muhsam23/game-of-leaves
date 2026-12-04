@@ -492,7 +492,7 @@ function noTile(material,name){
  // they share one program instead of compiling one per material name.
  material.customProgramCacheKey=()=>'nova-notile-v92-'+(material.userData.carpet?'carpet':'plain');
 }
-function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitureMaterials={},encounters=null,floraModels=null,poolProps=null,toys=null}){
+function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideView,furnitureMaterials={},encounters=null,floraModels=null,poolProps=null,toys=null}){
  // v107: road signs (soviet-signs.js). The photos load on the first visit; until then (a fraction of a
  // second) a sign spot simply stays empty. Built sets are cloned, so rooms share their geometry.
  let signKit=null,signLoading=false;const signSets=new Map();
@@ -1187,17 +1187,16 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
   path.push(port.id);rebuild();transfer(player,port,current.ports[0]);
  }
  function advance(player,before){
-  if(mode==='field'){
-   const d=FIELD_HOUSE.door;if(before.z<=d.z&&player.z>d.z&&Math.abs(player.x-d.x)<d.width/2){leaveField(player);return true;}
-   return false;
-  }
+  if(mode==='field')return false; // v117: the door opens with E (fieldDoorTarget), no walking through.
   if(mode==='interior'){
    for(const p of current.ports){const a=(before.x-p.x)*p.nx+(before.z-p.z)*p.nz,b=(player.x-p.x)*p.nx+(player.z-p.z)*p.nz,side=Math.abs((player.x-p.x)*p.nz-(player.z-p.z)*p.nx);
     if(a<=.00001&&b>.00001&&side<HALF-.2&&Math.abs(player.walkY-p.y)<.4){cross(p,player);return true;}
    }
   }else for(const c of nearby(player.x,player.z))for(const h of c.houses){
    const threshold=h.z+h.d/2-2.85;if(h.enterable&&before.z>=threshold&&player.z<threshold&&Math.abs(player.x-h.x)<.84){
-    const link=doorLinks.get(h.id);if(link)restoreGraph(link.graph,player,link.port);
+    const link=doorLinks.get(h.id),pick=link?null:onRoofDoor?.(h);if(link)restoreGraph(link.graph,player,link.port);
+    // v117: game.js rolls where the door leads (any place or backroom); 'eye' keeps the eye rooms.
+    else if(pick&&pick!=='eye'){}
     else if(onEyeRoom){
      const saved={house:true,kind:eyeKind(h),door:{x:h.x,z:threshold,y:h.y,nx:0,nz:-1},entryX:player.x-h.x,entryYaw:player.yaw,entryPitch:player.pitch,player:{...player,z:threshold+.10,walkY:h.y,yaw:Math.PI}};
      active=false;outside.visible=inside.visible=false;onEyeRoom(eyeKind(h),saved);
@@ -1281,7 +1280,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
  const FIELD_ARRIVAL={x:0,z:33,y:0,nx:0,nz:1};
  const FIELD_HOUSE={door:{x:-1.05,z:-2.75,width:1}};
  const field=new THREE.Group();field.name='Feld mit Haus';field.visible=false;scene.add(field);
- let fieldReturn=null,fieldBuilt=false,fieldCenter=null,fieldGround=null,fieldRainbow=null,fieldSky=null;
+ let fieldReturn=null,fieldBuilt=false,fieldCenter=null,fieldGround=null,fieldRainbow=null,fieldSky=null,fieldDoorHinge=null;
  const FIELD_HORIZON=0x9a9b9c;
  function fieldLook(){scene.background=new THREE.Color(FIELD_HORIZON);scene.fog=new THREE.FogExp2(FIELD_HORIZON,.0052);ambient.intensity=1.02;sun.intensity=.32;}
  function sidingTexture(){
@@ -1343,17 +1342,25 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
   window_(0,3.75,2.75,.58,.95);window_(-1.02,1.42,2.75,.62,1.02);window_(1.02,1.42,2.75,.62,1.02);
   window_(3.7,3.8,1.88,.56,.84);window_(3.7,1.35,1.85,.62,1.02);
   window_(-2.3,1.42,1,.6,1,-Math.PI/2);window_(-2.3,3.75,-1,.6,.95,-Math.PI/2);
-  // The way back: a plain door on the far side of the house.
-  part(new THREE.BoxGeometry(1,2.1,.05),door,FIELD_HOUSE.door.x,1.05,-2.78);
+  // The plain door on the far side of the house. v117: it no longer lets the player walk through;
+  // E opens it (game.js), on a hinge at its left edge, onto darkness.
+  part(new THREE.PlaneGeometry(.98,2.08),dark,FIELD_HOUSE.door.x,1.05,-2.752,0,Math.PI,0);
+  {const hinge=new THREE.Group();hinge.position.set(FIELD_HOUSE.door.x-.5,0,-2.78);house.add(hinge);
+   const leaf=new THREE.Mesh(new THREE.BoxGeometry(1,2.1,.05),door);leaf.position.set(.5,1.05,0);hinge.add(leaf);fieldDoorHinge=hinge;}
   for(const [px,py,pw,ph]of [[-.56,1.07,.1,2.15],[.56,1.07,.1,2.15],[0,2.16,1.22,.1]])part(new THREE.BoxGeometry(pw,ph,.07),trim,FIELD_HOUSE.door.x+px,py,-2.8);
   return house;
  }
  function fieldBlocked(x,z,radius=.27){
-  const d=FIELD_HOUSE.door;
-  if(Math.abs(x-d.x)<d.width/2-.08&&z<d.z+.45&&z>d.z-3)return false;
   if(Math.abs(x)<2.3+radius&&Math.abs(z)<2.75+radius)return true;
   return x>2.3-radius&&x<5.1+radius&&z>-2.55-radius&&z<1.85+radius;
  }
+ // v117: the door as an E target from outside, within 2.6 m; open01 swings it outwards.
+ function fieldDoorTarget(eye,look){
+  if(!active||mode!=='field'||!fieldDoorHinge)return null;const d=FIELD_HOUSE.door,dx=d.x-eye.x,dy=1.05-eye.y,dz=d.z-eye.z,l=Math.hypot(dx,dy,dz);
+  if(eye.z>d.z-.2||l>2.6||(dx*look.x+dy*look.y+dz*look.z)/l<.86)return null;
+  return{kind:'fieldDoor',id:'fieldDoor',label:'Tür'};
+ }
+ function setFieldDoor(open01){if(fieldDoorHinge)fieldDoorHinge.rotation.y=Math.max(0,Math.min(1,open01))*1.55;}
  function updateField(p){
   if(!fieldBuilt)return;
   fieldSky.position.set(p.x,0,p.z);fieldRainbow.position.set(p.x,-150,p.z-440);
@@ -1372,12 +1379,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
   encounters?.close();
   fieldReturn={seed:rootSeed,path:[...path],rootReturn:rootReturn?structuredCopy(rootReturn):null};
   buildField();transfer(player,port,FIELD_ARRIVAL);player.walkY=0;
-  clearPortals();mode='field';inside.visible=outside.visible=false;field.visible=true;fieldLook();fieldCenter=null;updateField(player);revision++;
- }
- function leaveField(player){
-  const g=fieldReturn||{seed:rootSeed,path:[...path],rootReturn};fieldReturn=null;field.visible=false;fieldCenter=null;
-  // Back up to the room where the long stairs began, facing into that room.
-  restoreGraph({seed:g.seed,path:g.path.slice(0,-1),rootReturn:g.rootReturn},player,'d');player.yaw+=Math.PI;
+  clearPortals();mode='field';inside.visible=outside.visible=false;field.visible=true;fieldLook();fieldCenter=null;updateField(player);setFieldDoor(0);revision++;
  }
 
  function reset(){encounters?.reset();walkedInside=0;clearPortals();if(sharedCourtyard){disposePreview(sharedCourtyard);sharedCourtyard=null;}clear(inside);radioStates.clear();entranceGroup.visible=false;for(const e of entrances){e.dispose();disposePreview(e.targetScene);}entrances.length=0;for(const entry of roomCache.values())disposeRoom(entry.group);roomCache.clear();active=false;inside.visible=outside.visible=field.visible=false;fieldReturn=null;path=[];current=null;worldReturn=rootReturn=null;doorLinks.clear();lastChunk='';clear(horizon);for(const g of chunks.values()){clear(g);outside.remove(g);}chunks.clear();data.clear();revision++;}
@@ -1393,7 +1395,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,outsideView,furnitu
   if(!level.active){const near=urgency();pumpPrefetch(near<=1?9:near===2?6:P.idle()?4:2);if(fresh.length&&P.idle())upload(renderer,fresh.shift());}
  },
  get levelLoading(){return level.active&&active&&mode==='interior';},get levelProgress(){return level.active?Math.max(0,Math.min(.99,1-remaining()/level.total)):1;},
- get loading(){return loading();},prefetchState(){return{queued:prefetch.queue.length,building:prefetch.job?.key||null,cached:roomCache.size,nearest:urgency(),uploads:fresh.length};},warmup,eyeReturnPortal(group,saved){return window.NovaHousePortals.create(THREE,group,{x:0,z:5,y:0,nx:0,nz:1},saved.door,scene,{width:2.25,height:3.4,beforeRender(){outside.visible=true;},afterRender(){outside.visible=false;}});},get portals(){return portals;},get materials(){return mats;},enterFromWorld,enter,jumpToRoof,leave,move,reset,advance,roofHeight,roofBlocked,fieldBlocked,stream,debugField(player,saved,seed){
+ get loading(){return loading();},prefetchState(){return{queued:prefetch.queue.length,building:prefetch.job?.key||null,cached:roomCache.size,nearest:urgency(),uploads:fresh.length};},warmup,eyeReturnPortal(group,saved){return window.NovaHousePortals.create(THREE,group,{x:0,z:5,y:0,nx:0,nz:1},saved.door,scene,{width:2.25,height:3.4,beforeRender(){outside.visible=true;},afterRender(){outside.visible=false;}});},get portals(){return portals;},get materials(){return mats;},enterFromWorld,enter,jumpToRoof,leave,move,reset,advance,roofHeight,roofBlocked,fieldBlocked,fieldDoorTarget,setFieldDoor,stream,debugField(player,saved,seed){
   // Breadth-first through the stable room graph to the nearest room with the long stairs.
   const queue=[[]];for(let i=0;i<queue.length&&i<900;i++){const p=queue[i],s=spec(seed,p,toys?.seed||0);
    if(s.ports.some(q=>q.id==='d')){enter(player,saved,seed);path=[...p,'d'];rebuild(true);const f=current.ports.find(q=>q.id==='f');placeAt(player,f);enterField(player,f);player.yaw=0;return true;}

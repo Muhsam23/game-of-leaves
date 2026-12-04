@@ -20,7 +20,7 @@ sun.shadow.autoUpdate=false;
 function refreshSunShadow(){sun.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;}
 function refreshTorchShadow(){renderer.shadowMap.needsUpdate=true;if(!journey.night)sun.shadow.needsUpdate=true;}
 Object.assign(sun.shadow.camera,{left:-112,right:112,top:112,bottom:-112,near:1,far:260});sun.shadow.bias=-.00035;sun.shadow.normalBias=.04;scene.add(sun,sun.target);
-const views={paeikeselinnField:{x:T.paeikeselinnGate.x,z:T.paeikeselinnGate.z+T.paeikeselinnGate.half+3,yaw:0,pitch:-.05},biosphere:{x:T.biosphereSite.x-24,z:T.biosphereSite.z,yaw:-Math.PI/2,pitch:0},biosphereBridge:{x:L.biosphereBridge.x0+3,z:T.biosphereSite.z,yaw:-Math.PI/2,pitch:0},bridge:{x:L.bridge.x0+4,z:L.bridge.z,yaw:Math.PI/2,pitch:-.035},roof:{x:S.cores[1].x+5.2,z:S.cores[1].z+9,yaw:0,pitch:0},sawmill:{...S.mill.start},housing:{...S.housing.start},lighthouse:{...N.lighthouse.start},forest:{x:T.pathX(150),z:150,yaw:.15,pitch:-.035},ruin:{x:-145,z:233,yaw:0,pitch:.01},farm:{x:106,z:244,yaw:-Math.PI/2,pitch:0},tower:{x:L.towerRoom.x,z:L.towerRoom.z+11,yaw:0,pitch:.04},shore:{x:10,z:T.shore(10)+14,yaw:-.64,pitch:.01},bog:{x:-199,z:282,yaw:Math.PI/2,pitch:-.07},fen:{x:298,z:130,yaw:Math.PI/2,pitch:-.05}};
+const views={paeikeselinnField:{x:T.paeikeselinnGate.x,z:T.paeikeselinnGate.z+T.paeikeselinnGate.half+3,yaw:0,pitch:-.05},biosphere:{x:T.biosphereSite.x-24,z:T.biosphereSite.z,yaw:-Math.PI/2,pitch:0},biosphereBridge:{x:L.biosphereBridge.x0+3,z:T.biosphereSite.z,yaw:-Math.PI/2,pitch:0},bridge:{x:L.bridge.x0+4,z:L.bridge.z,yaw:Math.PI/2,pitch:-.035},exit:{x:L.bridge.x0-3.5,z:L.bridge.z,yaw:-Math.PI/2,pitch:-.03},roof:{x:S.cores[1].x+5.2,z:S.cores[1].z+9,yaw:0,pitch:0},sawmill:{...S.mill.start},housing:{...S.housing.start},lighthouse:{...N.lighthouse.start},forest:{x:T.pathX(150),z:150,yaw:.15,pitch:-.035},ruin:{x:-145,z:233,yaw:0,pitch:.01},farm:{x:106,z:244,yaw:-Math.PI/2,pitch:0},tower:{x:L.towerRoom.x,z:L.towerRoom.z+11,yaw:0,pitch:.04},shore:{x:10,z:T.shore(10)+14,yaw:-.64,pitch:.01},bog:{x:-199,z:282,yaw:Math.PI/2,pitch:-.07},fen:{x:298,z:130,yaw:Math.PI/2,pitch:-.05}};
 const player={...views.bridge,bob:0,walkY:L.walkHeight(views.bridge.x,views.bridge.z),flyY:0,vx:0,vy:0,vz:0};
 const towerTravel=window.NovaRadioTower.create(L,{blocked:S.blocked,onImpact:()=>endGame('Du bist vom Funkturm gestürzt.')});
 const journey={night:false,crossing:false,escaped:false};
@@ -49,6 +49,10 @@ const inaEye=new THREE.Vector3(),inaAim=new THREE.Vector3(),inaProbe=new THREE.V
 let gameOver=false,inventoryOpen=false,inventorySelection=null,gatherTarget=null,inventoryNearby=null;
 const inventory=M.createInventory(),Lore=window.NovaLore;
 let loreStorage;try{loreStorage=window.localStorage;}catch{}
+// v117: collected notes (Zettel): seed, when and where; kept in this browser like the documents.
+const noteCollection=(()=>{const KEY='nova-zettel-v1';let list=[];try{const a=JSON.parse(loreStorage?.getItem(KEY)||'[]');if(Array.isArray(a))list=a.filter(n=>Number.isFinite(n?.seed));}catch{}
+ return{list:()=>list.slice(),has:seed=>list.some(n=>n.seed===seed),add(n){if(list.some(x=>x.seed===n.seed))return false;list.unshift(n);try{loreStorage?.setItem(KEY,JSON.stringify(list));}catch{}return true;}};})();
+const mushroomsSeen=new Set();
 const documentCollection=Lore.createCollection(loreStorage);
 let inventorySection='forage',documentSelection=null;
 let ready=false,assetsLoaded=false,worldBuilt=false,playing=false,view='bridge',quality='classic',elapsed=0,observation=false,spectator=false,flySpectator=false,spectatorReturn=null,soundEnabled=window.NOVA_BOOT_AUDIO?.enabled??true,nearest=null,frame=0,drag=null;
@@ -146,7 +150,7 @@ function finishLoading(){
  },0);
 }
 function graphicsFailed(error){console.error('World preparation failed',error);$('loadStatus').textContent='World preparation failed. Reload to retry.';}
-function finishGraphics(){clock.getDelta();ready=true;refreshSunShadow();$('start').disabled=false;$('newGame').disabled=false;$('flyStart').disabled=false;$('flySpectateStart').disabled=false;$('animalSpectateStart').disabled=false;$('inaSpectateStart').disabled=false;$('debugNight').disabled=journey.night;$('debugHouseRoof').disabled=false;$('debugField').disabled=false;$('debugFaceTree').disabled=!faceTree.spot;$('debugStairs').disabled=false;$('debugPaeikeselinn').disabled=false;$('debugMaskRoom').disabled=false;for(const id of ['debugCellar','debugCellarStair'])if($(id))$(id).disabled=false;$('debugBliss').disabled=false;$('start').textContent='Play';$('loadStatus').textContent=assetErrors.length?'Some textures failed to load. Reload to retry.':`${taxa.length} species · ready to explore`;}
+function finishGraphics(){clock.getDelta();try{window.NovaGameOverText?.warm();}catch(e){}ready=true;refreshSunShadow();$('start').disabled=false;$('newGame').disabled=false;$('flyStart').disabled=false;$('flySpectateStart').disabled=false;$('animalSpectateStart').disabled=false;$('inaSpectateStart').disabled=false;$('debugNight').disabled=journey.night;$('debugHouseRoof').disabled=false;$('debugField').disabled=false;$('debugFaceTree').disabled=!faceTree.spot;$('debugStairs').disabled=false;$('debugPaeikeselinn').disabled=false;$('debugMaskRoom').disabled=false;for(const id of ['debugCellar','debugCellarStair'])if($(id))$(id).disabled=false;$('debugBliss').disabled=false;$('start').textContent='Play';$('loadStatus').textContent=assetErrors.length?'Some textures failed to load. Reload to retry.':`${taxa.length} species · ready to explore`;}
 manager.onStart=()=>{assetsLoaded=false;};
 manager.onLoad=()=>{assetsLoaded=true;finishLoading();};
 const loader=new THREE.TextureLoader(manager),textureCache=new Map();
@@ -385,7 +389,7 @@ const wildlife=window.NovaWildlife.create(THREE,scene,wildlifeTextures,{blocked,
 const animalNames={deer:'Reh',bear:'Braunbär',fox:'Fuchs',hare:'Hase'},animalCounts={};
 $('animalTarget').replaceChildren();for(const [i,a]of wildlife.animals.entries()){const option=document.createElement('option');option.value=String(i);const n=animalCounts[a.kind]=(animalCounts[a.kind]||0)+1;option.textContent=animalNames[a.kind]+(['deer','hare'].includes(a.kind)?' '+n:'');$('animalTarget').appendChild(option);}
 const houseEncounters=window.NovaHouseEncounters.create(THREE,{vermesserSkin:vermesserModel.hips.children[0].material.map,karinTexture:textures.karinAtlas,onScream(level,kind){Sound?.scream?.(level,kind);},onAlert(kind){Sound?.prepareScream?.(kind);},onCatch(kind){apartmentEvents.close();endGame(kind==='suit'?'Der Anzugmann hat dich erreicht.':kind==='flicker'?'Der Zitterer hat dich erreicht.':'Der Vermesser hat dich erreicht.');},speak:()=>{apartmentEvents.interact({kind:'karin'},showNotice);karinSpeaks(true);},closeSpeech:()=>apartmentEvents.close(),isSpeechOpen:()=>apartmentEvents.dialogue});
-const nightHouse=window.NovaNightHouse.create({THREE,textures,toys:apartmentToys,floraModels:floraModels.models,poolProps:window.NovaPoolProps.create(THREE,path=>texture(path,true)),encounters:houseEncounters,settlements:S,furnitureMaterials:settlementVisuals.materials,outsideView:{scene,beforeRender(){this.ambient=ambient.intensity;this.sun=sun.intensity;this.fog=scene.fog.density;ambient.intensity=.12;sun.intensity=.035;scene.fog.density=.038;},afterRender(){ambient.intensity=this.ambient;sun.intensity=this.sun;scene.fog.density=this.fog;}},onEyeRoom:enterHouseEyeRoom,onExit(){interference.reset();nearest=gatherTarget=null;}});
+const nightHouse=window.NovaNightHouse.create({THREE,textures,toys:apartmentToys,floraModels:floraModels.models,poolProps:window.NovaPoolProps.create(THREE,path=>texture(path,true)),encounters:houseEncounters,settlements:S,furnitureMaterials:settlementVisuals.materials,outsideView:{scene,beforeRender(){this.ambient=ambient.intensity;this.sun=sun.intensity;this.fog=scene.fog.density;ambient.intensity=.12;sun.intensity=.035;scene.fog.density=.038;},afterRender(){ambient.intensity=this.ambient;sun.intensity=this.sun;scene.fog.density=this.fog;}},onEyeRoom:enterHouseEyeRoom,onRoofDoor:roofDoor,onExit(){interference.reset();nearest=gatherTarget=null;}});
 
 const maskRoom=window.NovaMaskGame.create({THREE,scene,waterMaterial:water.material,settlements:S,textures,texture,wallpaper:settlementVisuals.dayMaterials.photo15.map,interference,visual:()=>inventory.visual});
 function maskInput(){return{forward:(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,run:runHeld()};}
@@ -531,9 +535,33 @@ function throughDoor(destination){
  if(doorBusy)return;doorBusy=true;doorFade.style.transition='opacity .28s ease-in';doorFade.style.opacity='1';
  setTimeout(()=>{try{doorTravel(destination);}finally{doorFade.style.transition='opacity 1.1s ease-out';doorFade.style.opacity='0';setTimeout(()=>{doorBusy=false;},900);}},300);
 }
+// v117: the door of the house in the field (the rainbow level) opens with E and leads, by true
+// chance, either to Päikeselinn (Sunny Town) or straight in front of the bridge out of the game
+// world, at night. The doors of the houses on the roof level lead anywhere: half of them to a
+// place in the world (at night), half into one of the backrooms or levels. The house the player
+// came up through stays the way back down (night-house.js doorLinks).
+let fieldDoorAnim=null;
+function openFieldDoor(){if(fieldDoorAnim||doorBusy||!playing)return;const r=window.NovaBackroomDoors.trueRandom;fieldDoorAnim={t:0,sent:false,destination:r()<.5?'paeikeselinn':'exit'};clearMovement();}
+const ROOF_DOOR_PLACES=['housing','roof','lighthouse','forest','ruin','farm','tower','shore','bog','fen','sawmill','biosphere','paeikeselinnField','exit'];
+const ROOF_DOOR_ROOMS=['apartment','factory','biosphereRooms','bliss','cellar','field','eye','paeikeselinn'];
+function roofDoor(){
+ if(doorBusy)return 'busy';const r=window.NovaBackroomDoors.trueRandom,list=r()<.5?ROOF_DOOR_PLACES:ROOF_DOOR_ROOMS,pick=list[Math.floor(r()*list.length)];
+ if(pick==='eye')return 'eye';throughDoor(ROOF_DOOR_PLACES.includes(pick)&&pick!=='forest'?'place:'+pick:pick==='biosphereRooms'?'biosphere':pick);return pick;
+}
+function travelTo(destination,random){
+ const core=S.cores[0],houseSeed=window.NovaNightHouse.hash(core.x,0x504c4154),outside={...player,x:core.x,z:core.z-11.8,walkY:core.base,yaw:0,pitch:0};
+ if(destination==='paeikeselinn'){placeView('paeikeselinnField');enterPaeikeselinn(true);}
+ else if(destination==='bliss'){placeView('ruin');const t=blissRoom.debugRoute();if(t){factoryTravel.restore({active:true,path:t.path,visits:t.path.length,level:0,upperSeed:0,levelRise:0,lowerPath:[]});
+  Object.assign(player,{x:t.x,z:t.z,walkY:C.floor,yaw:t.yaw,pitch:-.02});mazeEncounter.reset();mazeEncounter.transition({x:player.x,z:player.z},player,false);}}
+ else if(destination==='cellar'){placeView('ruin');cellar.enterAt(player,['computer','hall','foot'][Math.floor(random()*3)]);}
+ else if(destination==='field'){placeView('housing');nightHouse.debugField(player,outside,houseSeed);}
+ else{placeView(destination==='exit'?'exit':destination.slice(6));forage.refresh(player.x,player.z,true);}
+ beginNight();walkCameraY=player.walkY+1.68;interference.reset();visions.reset();nearest=gatherTarget=null;updateCamera();
+}
 function doorTravel(destination){
  if(gameOver)return;const random=window.NovaBackroomDoors.trueRandom;
- backroomDoors.hide();apartmentEvents.close();
+ backroomDoors.hide();apartmentEvents.close();fieldDoorAnim=null;
+ if(destination==='paeikeselinn'||destination==='exit'||destination.startsWith('place:')||['bliss','cellar','field'].includes(destination)){travelTo(destination,random);return;}
  if(factoryTravel.active){factoryTravel.leave(player);mazeEncounter.reset();beginNight();}
  else if(nightHouse.active)nightHouse.leave(player);
  else if(biosphere.active)biosphere.reset(player);
@@ -601,11 +629,19 @@ function vermesserDeath(){
  if(Math.hypot(player.x-vermesser.x,player.z-vermesser.z)>=.94||Math.abs(player.walkY-L.walkHeight(vermesser.x,vermesser.z))>=1.55||!clearVermesserSight())return;
  endGame('Der Vermesser hat dich erreicht.');
 }
+// v117: the game-over screen shows the house under the rainbow and a text the Markov chain
+// writes anew each time from the game's own texts (gameover-text.js).
+function fillGameOver(reason){
+ const pic=$('gameOverPic'),path='assets/game-over-regenbogen.webp';if(!pic.getAttribute('src'))pic.src=window.NOVA_ASSET_DATA?.[path]||path;
+ $('gameOverReason').textContent=reason||'';const box=$('gameOverText');box.replaceChildren();
+ try{const r=window.NovaGameOverText?.generate(window.NovaBackroomDoors?.trueRandom||Math.random);for(const t of r?.paragraphs||[]){const p=document.createElement('p');p.textContent=t;box.appendChild(p);}}catch(e){console.warn('game-over text',e);}
+ box.scrollTop=0;
+}
 function endGame(reason,poisoned=false){
  if(gameOver)return;documentReader.close(false);inaDialogue.close(false);gameOver=true;ending=poisoned;endingTime=0;vermesser.dying=!poisoned&&!towerTravel.falling;playing=false;observation=false;inventoryOpen=false;clearMovement();Sound?.setMode('gameover');
  visions.reset();interference.reset();mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');
  $('gameOver').classList.toggle('poison-ending',poisoned);if(poisoned){mazeEncounter.reset();relocateVermesser(115,175);}
- $('inventory').hidden=true;$('menu').hidden=true;$('observation').hidden=true;$('gameOver').hidden=false;document.body.classList.remove('menu-open','inventory-open');document.body.classList.add('game-over');vermesserFx.style.opacity=0;
+ fillGameOver(reason);$('inventory').hidden=true;$('menu').hidden=true;$('observation').hidden=true;$('gameOver').hidden=false;document.body.classList.remove('menu-open','inventory-open');document.body.classList.add('game-over');vermesserFx.style.opacity=0;
  if(document.pointerLockElement)document.exitPointerLock();$('restartGame').focus();
 }
 
@@ -631,7 +667,7 @@ $('endingAudioRetry').addEventListener('click',()=>{audioStart();Sound?.setMode(
 function restartGame(toMenu=false){sessionPlay=0;if(!restoringSave){playTime=0;lastAutosave=0;}for(const [name,part]of saveParts)try{part.reset?.();}catch(e){console.warn('reset part',name,e);}maskRoom.reset();paeikeselinn.reset();missingno.reset();
  escapeEnding?.reset();document.body.classList.remove('escape-ending');$('endingActions').hidden=true;$('endingAudioRetry').hidden=true;plantReturn=false;closeEyeRoom();
  Object.assign(journey,{night:false,crossing:false,escaped:false});nightEntities.reset();nightHouse.reset();biosphere.reset(player);biosphereFigure.reset();backroomDoors.reset();blissRoom.reset();forestFigures.clear();paperNotes.reset();dayNotesPlaced=false;houseCameraReturn=null;$('debugNight').textContent='AUF NACHT UMSCHALTEN';$('debugNight').disabled=false;
- inaDialogue.reset();ina.reset();gameOver=false;ending=false;endingTime=0;psiloNearby=false;mazeEncounter.reset();wildlife.reset();visions.reset();interference.reset();$('gameOver').classList.remove('poison-ending');vermesser.dying=false;found.clear();inventory.reset();apartmentPickups.reset();apartmentEvents.reset();flashlight.reset();updateFlashlightUi();kopffuessler.reset();inventorySelection=null;inventoryNearby=null;inventoryOpen=false;forage.refresh(player.x,player.z,true);$('discovered').textContent=`FIELD NOTES   0 / ${taxa.length}`;
+ inaDialogue.reset();ina.reset();gameOver=false;ending=false;endingTime=0;fieldDoorAnim=null;psiloNearby=false;mazeEncounter.reset();wildlife.reset();visions.reset();interference.reset();$('gameOver').classList.remove('poison-ending');vermesser.dying=false;found.clear();mushroomsSeen.clear();inventory.reset();apartmentPickups.reset();apartmentEvents.reset();flashlight.reset();updateFlashlightUi();kopffuessler.reset();inventorySelection=null;inventoryNearby=null;inventoryOpen=false;forage.refresh(player.x,player.z,true);$('discovered').textContent=`FIELD NOTES   0 / ${taxa.length}`;
  $('gameOver').hidden=true;document.body.classList.remove('game-over');S.resetRadios();apartmentToys.resetDay(S,apartmentPickups.records);Sound?.resetWorld?.();placeView('bridge');if(toMenu===true)pause();else start();
 }
 let mazeHuntPhase=null;
@@ -708,6 +744,7 @@ function moveNightHouse(dt){
  const walked=nightHouse.move(player,limited.x-player.x,limited.z-player.z);player.bob+=walked*2.1;houseStride=walked;return walked;
 }
 function renderNightHouse(dt,distance){
+ if(fieldDoorAnim){fieldDoorAnim.t+=dt;const a=Math.min(1,fieldDoorAnim.t/.7);nightHouse.setFieldDoor(a*a*(3-2*a));if(fieldDoorAnim.t>.45&&!fieldDoorAnim.sent){fieldDoorAnim.sent=true;throughDoor(fieldDoorAnim.destination);}}
  positionCamera(dt);applyWorldPhase();nightHouse.updateEncounters(dt,player,playing&&!spectator&&!gameOver,flashlight.state);
  // v105: the Anzugmann's white noise and the Zitterer's crackle (apartment backrooms only).
  Sound?.figures?.(playing&&!spectator&&!gameOver&&nightHouse.mode==='interior'?houseEncounters.figureSound(nightHouse.current,player):{});updateSound(dt,distance);findTarget();
@@ -826,7 +863,7 @@ function setSpectator(on){if(paeikeselinn.active){if(gameOver||!playing)return;s
 }
 function placeView(name){if(escapeEnding?.active)return;cellar.abandon(player);maskRoom.abandon(player);paeikeselinn.reset();missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:false,enabled:false});biosphere.reset(player);journey.crossing=false;closeEyeRoom();nightHouse.leave(player);houseCameraReturn=null;if(gameOver)throw new Error('Begin a new game first.');towerTravel.reset();if(!Object.hasOwn(views,name))throw new Error('Choose a listed starting point.');inaDialogue.close(false);view=name;interference.reset();visions.reset();spectator=false;flySpectator=false;animalSpectator=-1;inaSpectator=false;npcSpectator=null;clearNpcPreview();spectatorReturn=null;factoryTravel.reset();mazeEncounter.reset();kopffuessler.reset();apartmentEvents.close();Object.assign(player,views[name]);player.walkY=name==='roof'?S.housing.y+9.6:L.walkHeight(player.x,player.z);clearMovement();updateSpectatorUi();for(const b of document.querySelectorAll('[data-view]'))b.classList.toggle('active',b.dataset.view===name);updateCamera();flora.refresh(player.x,player.z,0,true);relocateVermesser();}
 function inspect(){
- if(!playing||spectator)return;if(maskRoom.on){toggleMask();return;}if(factoryTravel.active&&blissRoom.toggleZoom(camera))return;findTarget();if(!nearest)return;if(nearest.kind==='paperNote'){paperNotes.open(nearest);return;}if(nearest.kind==='gasmask'){maskRoom.take();findTarget();return;}if(nearest.kind==='maskDoor'){if(maskRoom.inside)leaveMaskRoom();else enterMaskRoom();return;}if(nearest.kind==='radioLadder'){towerTravel.use(player,camera.position,look);clearMovement();$('towerHint').hidden=true;return;}if(nearest.kind==='apartmentPickup'){collectNearby(nearest);return;}if(nearest.kind==='flashlight'){takeFlashlight();return;}if(nearest.kind==='karin'&&nearest.house){nightHouse.interactEncounter(nearest);return;}if(['vodka','binocular','karin'].includes(nearest.kind)){const outcome=apartmentEvents.interact(nearest,showNotice);if(outcome==='dialogue')karinSpeaks(false);if(outcome==='spawn')kopffuessler.spawn('world',player.x,player.z,L.walkHeight,(x,z)=>blocked(x,z),30,true,scene);return;}if(nearest.id===M.datura.id){showPlant(M.datura.guide);return;}if(nearest.kind==='document'){documentReader.open(nearest);return;}if(nearest.kind==='megaphoneButton'){S.toggleMegaphone();Sound?.init();updateSound(.11,0);findTarget();return;}if(nearest.kind==='radio'){const station=(nightHouse.active?nightHouse:S).cycleRadio(nearest);Sound?.init();if(station){const channel=(nightHouse.active?nightHouse:S).radioMix(camera.position,camera.rotation.y).channels.find(c=>c.id===station.id);Sound?.startRadio?.(station.id,channel);}equipmentNotice(station?S.radioLabel(nearest):'Radio aus');updateSound(.11,0);findTarget();return;}if(nearest.kind==='wall'){inaDialogue.open('wall');return;}if(nearest.kind==='ina'){inaDialogue.open();return;}if(nearest.kind==='mushroom'){showMushroom(nearest.id);return;}
+ if(!playing||spectator)return;if(maskRoom.on){toggleMask();return;}if(factoryTravel.active&&blissRoom.toggleZoom(camera))return;findTarget();if(!nearest)return;if(nearest.kind==='fieldDoor'){openFieldDoor();return;}if(nearest.kind==='paperNote'){paperNotes.open(nearest);return;}if(nearest.kind==='gasmask'){maskRoom.take();findTarget();return;}if(nearest.kind==='maskDoor'){if(maskRoom.inside)leaveMaskRoom();else enterMaskRoom();return;}if(nearest.kind==='radioLadder'){towerTravel.use(player,camera.position,look);clearMovement();$('towerHint').hidden=true;return;}if(nearest.kind==='apartmentPickup'){collectNearby(nearest);return;}if(nearest.kind==='flashlight'){takeFlashlight();return;}if(nearest.kind==='karin'&&nearest.house){nightHouse.interactEncounter(nearest);return;}if(['vodka','binocular','karin'].includes(nearest.kind)){const outcome=apartmentEvents.interact(nearest,showNotice);if(outcome==='dialogue')karinSpeaks(false);if(outcome==='spawn')kopffuessler.spawn('world',player.x,player.z,L.walkHeight,(x,z)=>blocked(x,z),30,true,scene);return;}if(nearest.id===M.datura.id){showPlant(M.datura.guide);return;}if(nearest.kind==='document'){documentReader.open(nearest);return;}if(nearest.kind==='megaphoneButton'){S.toggleMegaphone();Sound?.init();updateSound(.11,0);findTarget();return;}if(nearest.kind==='radio'){const station=(nightHouse.active?nightHouse:S).cycleRadio(nearest);Sound?.init();if(station){const channel=(nightHouse.active?nightHouse:S).radioMix(camera.position,camera.rotation.y).channels.find(c=>c.id===station.id);Sound?.startRadio?.(station.id,channel);}equipmentNotice(station?S.radioLabel(nearest):'Radio aus');updateSound(.11,0);findTarget();return;}if(nearest.kind==='wall'){inaDialogue.open('wall');return;}if(nearest.kind==='ina'){inaDialogue.open();return;}if(nearest.kind==='mushroom'){showMushroom(nearest.id);return;}
  showPlant(F.byId.get(nearest.id));
 }
 function showPlant(t){
@@ -835,7 +872,13 @@ function showPlant(t){
  playing=false;observation=true;vermesserFx.style.opacity=0;Sound?.setMode('observation');clearMovement();
  if(document.pointerLockElement)document.exitPointerLock();
 }
+function collectNote(record){
+ if(!playing||spectator||gameOver||!record?.sheet)return false;const sh=record.sheet;
+ if(!paperNotes.take(record))return false;noteCollection.add({seed:sh.seed,at:Date.now(),place:$('area').textContent||''});
+ equipmentNotice('Zettel eingepackt');nearest=gatherTarget=null;findTarget();return true;
+}
 function collectNearby(record=gatherTarget){if(playing&&!spectator&&record?.kind==='flashlight'){takeFlashlight();return;}
+ if(record?.kind==='paperNote')return collectNote(record);
  if(record?.kind==='apartmentPickup'){if(!playing||spectator||gameOver||nightHouse.active||factoryTravel.active||apartmentPickups.target(camera.position,camera.getWorldDirection(look),player)?.uid!==record.uid)return false;if(!apartmentPickups.collect(record))return false;inventorySelection=record.id;equipmentNotice(record.de+' eingepackt.');findTarget();return true;}
  if(record?.kind==='document')return collectDocument(record);
  if(gameOver||spectator||factoryTravel.active||!record||Math.hypot(record.x-player.x,record.z-player.z)>3||(!playing&&!inventoryOpen))return false;
@@ -845,7 +888,7 @@ function collectNearby(record=gatherTarget){if(playing&&!spectator&&record?.kind
 }
 function showMushroom(id){
  const m=M.byId.get(id);if(gameOver||!m||m.kind!=='mushroom'||(!playing&&!inventoryOpen))return;
- mushroomReturn=inventoryOpen;mushroomOpen=true;playing=false;observation=true;clearMovement();Sound?.setMode('observation');vermesserFx.style.opacity=0;
+ mushroomReturn=inventoryOpen;mushroomOpen=true;mushroomsSeen.add(id);playing=false;observation=true;clearMovement();Sound?.setMode('observation');vermesserFx.style.opacity=0;
  $('inventory').hidden=true;$('observation').hidden=true;document.body.classList.add('mushroom-open');
  for(const [key,value] of Object.entries({Name:m.de,Latin:m.latin,Use:m.use,Smell:m.smell,Appearance:m.appearance,Ecology:m.ecology,Constituents:m.constituents||'',Toxicity:m.toxicity,Credit:m.credit}))$('mushroom'+key).textContent=value;
  window.NovaFieldGuide.section($('mushroomConstituents'),!!m.constituents);window.NovaFieldGuide.refs(m.refs,'mushroomRefs');
@@ -1044,12 +1087,12 @@ function findTarget(){
  $('maskHint').hidden=true;
  // v107: a generated note in view comes first.
  if(!maskRoom.inside&&playing&&!spectator){camera.getWorldDirection(look);const note=paperNotes.target(camera.position,look);
-  if(note){nearest=note;gatherTarget=null;$('reticle').classList.add('target');$('touchCollect').hidden=true;$('towerHint').hidden=true;$('documentHint').hidden=true;$('touchExamine').setAttribute('aria-label','Zettel lesen');return;}}
+  if(note){nearest=gatherTarget=note;$('reticle').classList.add('target');$('touchCollect').hidden=false;$('towerHint').hidden=true;$('documentHint').hidden=true;$('touchExamine').setAttribute('aria-label','Zettel lesen');return;}}
  if(maskRoom.inside){camera.getWorldDirection(look);nearest=playing&&!spectator?maskRoom.target(camera.position,look,player):null;gatherTarget=null;$('towerHint').hidden=true;$('touchCollect').hidden=true;$('reticle').classList.toggle('target',!!nearest);$('documentHint').hidden=true;$('maskHint').hidden=!nearest||maskRoom.on;if(nearest)$('maskHint').textContent=nearest.label;$('touchExamine').setAttribute('aria-label',maskRoom.on?'Gasmaske abnehmen':nearest?.label||'Untersuchen');return;}
  if(paeikeselinn.active){nearest=gatherTarget=null;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;return;}if(biosphere.active){nearest=gatherTarget=null;$('towerHint').hidden=true;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;return;}$('towerHint').hidden=true;if(playing&&!spectator&&!factoryTravel.active&&!nightHouse.active&&!eyeRooms?.active&&towerTravel.active){camera.getWorldDirection(look);const ladder=towerTravel.target(player,camera.position,look),radio=towerTravel.state.mode==='platform'?S.radioTarget(camera.position,look):null;nearest=radio||ladder;gatherTarget=null;$('reticle').classList.toggle('target',!!nearest);$('touchCollect').hidden=true;$('documentHint').hidden=true;$('towerHint').hidden=!ladder||!!radio;$('touchExamine').setAttribute('aria-label',radio?(radio.on?(radio.fixedStation?'Radio ausschalten: ':'Frequenz wechseln: ')+S.radioLabel(radio):'Radio einschalten'):ladder?.label||'Untersuchen');return;}if(nightHouse.active){
-  camera.getWorldDirection(look);nearest=playing&&!spectator?(nightHouse.encounterTarget(camera.position,look)||nightHouse.radioTarget(camera.position,look)):null;gatherTarget=null;
+  camera.getWorldDirection(look);nearest=playing&&!spectator?(nightHouse.encounterTarget(camera.position,look)||nightHouse.radioTarget(camera.position,look)||nightHouse.fieldDoorTarget(camera.position,look)):null;gatherTarget=null;
   $('reticle').classList.toggle('target',!!nearest);$('touchCollect').hidden=true;$('documentHint').hidden=true;
-  $('touchExamine').setAttribute('aria-label',nearest?(nearest.kind==='karin'?'Mit Karin sprechen':nearest.on?'Frequenz wechseln: '+S.radioLabel(nearest):'Radio einschalten'):'Untersuchen');return;
+  $('touchExamine').setAttribute('aria-label',nearest?(nearest.kind==='fieldDoor'?'Tür öffnen':nearest.kind==='karin'?'Mit Karin sprechen':nearest.on?'Frequenz wechseln: '+S.radioLabel(nearest):'Radio einschalten'):'Untersuchen');return;
  }if(eyeRooms?.active){nearest=gatherTarget=null;$('reticle').classList.remove('target');$('touchCollect').hidden=true;$('documentHint').hidden=true;return;}nearest=null;gatherTarget=null;$('documentHint').hidden=true;$('touchCollect').hidden=true;if(factoryTravel.active&&playing&&!spectator){nearest=documentTarget()||(factoryVisuals.maze.wallTarget(camera)?{id:'wall',kind:'wall'}:null);if(nearest?.kind==='document')gatherTarget=nearest;updateDocumentHint(nearest);$('reticle').classList.toggle('target',!!nearest);return;}if(spectator||!playing){$('reticle').classList.remove('target');return;}let best=999;camera.getWorldDirection(look);
  for(const t of population.nearby(player.x,player.z,6)){const targetY=t.y+(F.isTree(F.byId.get(t.id))?1.45:Math.max(.06,t.h*.48));toTarget.set(t.x-camera.position.x,targetY-camera.position.y,t.z-camera.position.z);const distance=toTarget.length();if(distance>5.5||distance<.1)continue;const dot=toTarget.dot(look)/distance;if(dot<.94)continue;const score=distance+(1-dot)*24;if(score<best){best=score;nearest=t;}}
  const plant=forage.daturaPlant;toTarget.set(plant.x-camera.position.x,plant.y-camera.position.y,plant.z-camera.position.z);const plantDistance=toTarget.length(),plantDot=toTarget.dot(look)/plantDistance,plantScore=plantDistance+(1-plantDot)*24;if(plantDistance<4&&plantDot>.92&&plantScore<best){nearest=plant;best=plantScore;}
@@ -1221,6 +1264,22 @@ api.save={list:saveList,write:writeSave,read:loadSave,remove:removeSave,blocked:
 api.notes=paperNotes;
 // v108: Bliss Attractor room. force(): in the maze a neighbour room becomes one now, elsewhere the debug jump.
 api.wohnblock=wohnblockLook;
+// v117: the menu's GEGENSTÄNDE (menu-terminal.js) reads everything the player has gathered: notes
+// (Zettel, packed with G; kept in this browser like the documents), documents, photos, and the plant
+// and mushroom cards of this game.
+api.items=()=>{
+ const T=F.byId,num=t=>taxa.indexOf(t)+1,inv=new Map((inventory.state.items||[]).map(i=>[i.id,i.quantity]));
+ const plants=[...found].map(id=>T.get(id)).filter(Boolean).sort((a,b)=>num(a)-num(b)).map(t=>({id:t.id,number:num(t),name:t.de&&t.de!=='—'?t.de:t.lat,latin:t.lat,family:t.family,group:t.group,traits:t.traits||[],ecology:t.ecology,constituents:t.constituents||'',toxicity:t.toxicity,use:t.use,confusion:t.confusion,credit:t.credit,photo:window.NOVA_ASSET_DATA?.[t.photo]||t.photo}));
+ const mushrooms=M.species.filter(m=>m.kind==='mushroom'&&(mushroomsSeen.has(m.id)||inv.get(m.id)>0)).map((m,i)=>({id:m.id,number:M.species.indexOf(m)+1,name:m.de,latin:m.latin,count:inv.get(m.id)||0,use:m.use,smell:m.smell,appearance:m.appearance,ecology:m.ecology,constituents:m.constituents||'',toxicity:m.toxicity,credit:m.credit,photo:m.photo?(window.NOVA_ASSET_DATA?.[m.photo]||m.photo):''}));
+ const docs=documentCollection.list().map(d=>({id:d.id,title:d.title,date:d.date,medium:d.medium,body:d.body}));
+ const photos=fieldKit.photos().map(p=>({id:p.id,created:p.created,place:p.place,bearing:p.bearing,url:fieldKit.photoUrl(p)}));
+ return{notes:noteCollection.list(),documents:docs,photos,plants,mushrooms,running:ready&&!gameOver};
+};
+api.drawNote=(canvas,seed)=>paperNotes.draw(canvas,seed);
+// v117 debug: end the game with a reason, or travel as a door would (roof doors, field door).
+api.endGame=(reason='Debug')=>{if(!ready||gameOver)return false;endGame(reason);return true;};
+api.travel=destination=>{if(!ready||gameOver)throw new Error('The world is not ready.');doorTravel(destination);return api.getState();};
+api.roofDoorRoll=()=>roofDoor();
 api.maze={snapshot:()=>factoryTravel.snapshot(),loading:()=>factoryVisuals.maze.loadState?.(),programs:(from=0,full=false)=>renderer.info.programs.slice(from).map(p=>full?p.name+':'+p.cacheKey:p.name+':'+String(p.cacheKey).split(',').slice(-1)[0].slice(-70))};
 api.bliss={state:()=>blissRoom.state(),force:()=>factoryTravel.active?blissRoom.force():debugBliss(),enter:()=>debugBliss(),zoom:on=>blissRoom.zoom(on),reset:()=>blissRoom.reset(),save:()=>blissRoom.save(),load:data=>blissRoom.load(data)};
 api.forestProbe=()=>({night:journey.night,ending,escape:!!escapeEnding?.active,maze:factoryTravel.active,spot:forestFigureSpot(60,140),player:{x:player.x,z:player.z},count:forestFigures.list.length,calls:forestCalls});

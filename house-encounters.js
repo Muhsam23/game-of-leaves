@@ -41,7 +41,8 @@ const KINDS={
  // Bursts of .05 to 2.4 times its pace, now and then a hop of 2 to 3.6 m. Never steady.
  // v112: base pace 4.3 m/s (was 7.5), hops half as often: on average about 6 m/s, a little
  // slower than the sprinting player (7.5 m/s), so he can get away.
- flicker:{sight:24,speed:4.3,turn:30,hesitate:.5,doubt:1,catch:.95,blink:.6,searchRun:9,searchTime:10,roam:3.4,roamTurn:9,accel:16,scream:true,burst:true}
+ // v117: he stands and stares two seconds (was half a second) before the hunt and the scream.
+ flicker:{sight:24,speed:4.3,turn:30,hesitate:2,doubt:1,catch:.95,blink:.6,searchRun:9,searchTime:10,roam:3.4,roamTurn:9,accel:16,scream:true,burst:true}
 };
 const FIGURE_NAMES={vermesser:'Der Vermesser',suit:'Der Anzugmann',flicker:'Der Zitterer',karin:'Karin'};
 const smooth01=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -57,7 +58,8 @@ const ROOM_SPAWN=.3,ROOM_VISIT=.18;
 function figureChance(kind,minutes,depth){
  if(!depth)return 0;
  if(kind==='suit')return .02+.23*smooth01(0,10,minutes);
- if(kind==='flicker')return Math.min(.35,.05+.05*depth);
+ // v117: the Zitterer a little rarer: 7 % one room in, 21 % five rooms in, at most 24 % (was 10 / 30 / 35 %).
+ if(kind==='flicker')return Math.min(.24,.035+.035*depth);
  return 0;
 }
 function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak,closeSpeech,isSpeechOpen,random=Math.random}={}){

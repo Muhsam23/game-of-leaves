@@ -77,6 +77,16 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,prepare=n
   s.group.position.set(offset.x,0,offset.z);s.offset=offset;
  }
  function hide(slot){show(slot,null,null);}
+ // v117: G packs a sheet away (game.js keeps it for the menu's GEGENSTÄNDE). It leaves its room's
+ // list for the rest of the game, so it is not lying there again when the room comes back.
+ function take(t){
+  const sh=t?.sheet||t;let taken=false;
+  for(const s of shown.values()){const i=s.list.indexOf(sh);if(i<0)continue;s.list.splice(i,1);taken=true;
+   for(const g of [...s.group.children])if(g.userData.sheet===sh){s.group.remove(g);g.traverse(o=>{if(o.geometry&&o.geometry!==pinGeo)o.geometry.dispose();});if(g.userData.material)g.userData.material.users--;}}
+  if(taken)stats.taken=(stats.taken||0)+1;return taken;
+ }
+ // Draw a sheet into any canvas (the menu's list of collected notes).
+ function draw(canvas,seed){NB.render(canvas,seed,OPTIONS);return canvas;}
  function setVisible(slot,on){const s=shown.get(slot);if(s)s.group.visible=on;}
  // Look at a sheet within 2.4 m: returns a target for game.js (kind 'paperNote').
  function target(eye,look,blocked=null){
@@ -105,7 +115,7 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,prepare=n
  // v113: materials of the same kinds for loading screens to compile ahead (one sheet material stands for all).
  let sampleMat=null;
  function materials(){if(!sampleMat){const c=doc.createElement('canvas');c.width=c.height=4;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;sampleMat=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,alphaTest:.5});}return[pinMat,blank,sampleMat];}
- return{room,fixed,show,hide,setVisible,target,open,close,pump,reset,makeSheets,materials,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
+ return{room,fixed,show,hide,take,draw,setVisible,target,open,close,pump,reset,makeSheets,materials,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
 }
 window.NovaPaperNotes={create,OPTIONS,CHANCE};
 })();

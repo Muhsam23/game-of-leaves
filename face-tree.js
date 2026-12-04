@@ -200,7 +200,7 @@ root.NovaFaceTree={
   const canvas=document.createElement('canvas'),scratch=document.createElement('canvas');canvas.width=scratch.width=CW;canvas.height=scratch.height=CH;
   const ctx=canvas.getContext('2d'),faceTex=new T.CanvasTexture(canvas);faceTex.minFilter=T.LinearFilter;faceTex.generateMipmaps=false;
   const barkMat=new T.MeshLambertMaterial({map:barkTex,vertexColors:true});
-  const boughMat=new T.MeshLambertMaterial({map:boughTex,vertexColors:true,alphaTest:.5,side:T.DoubleSide});
+  const boughMat=new T.MeshLambertMaterial({map:boughTex,vertexColors:true,alphaTest:.5,side:T.DoubleSide});window.NovaAlphaCoverage?.apply(boughMat); // v117
   const faceMat=new T.MeshLambertMaterial({map:faceTex,vertexColors:true});
   const axes=patchAxes(),state={photo:photoImage||null,depth:1,overgrowth:.3,color:0,size:.216,cx:.48,cy:.36,ox:0,oy:0,...placement};
   const group=new T.Group();group.name='Gesichtsbaum';

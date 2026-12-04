@@ -185,7 +185,7 @@ function createModels(THREE,textureLoader,shared,windTime){
  for(const mat of photoBarks.values())materials.push(mat);
  function material(map,amount=.015){const mat=new THREE.MeshLambertMaterial({map,vertexColors:true,side:THREE.DoubleSide,alphaTest:.37});
   mat.onBeforeCompile=s=>{s.uniforms.novaTime=windTime;s.uniforms.novaWind={value:amount};s.vertexShader='uniform float novaTime;uniform float novaWind;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\nvec3 windOrigin=vec3(0.0);\n#ifdef USE_INSTANCING\nwindOrigin=instanceMatrix[3].xyz;\n#endif\ntransformed.x+=sin(novaTime*1.2+windOrigin.x*.21+windOrigin.z*.13)*novaWind*smoothstep(.02,.6,position.y);`);};
-  mat.customProgramCacheKey=()=> 'flora-wind-v4';materials.push(mat);return mat;
+  mat.customProgramCacheKey=()=> 'flora-wind-v4';window.NovaAlphaCoverage?.apply(mat);materials.push(mat);return mat;
  }
  const pine=material(shared.pine,.004),birch=material(shared.birch,.004),masonryMoss=material(shared.moss,0);
  const rowanFruit=new THREE.MeshLambertMaterial({map:shared.rowanFruit,vertexColors:true});

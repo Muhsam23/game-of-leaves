@@ -11,7 +11,8 @@
 const PACE={
  mouth:{walk:1.7,chase:4.6,leap:8.5,leapRange:4.5,detect:16,lose:7,catch:.95,turn:4.5,accel:5,noise:true,name:'Der Mundmann'},
  suit:{walk:1.3,chase:3.2,detect:12,lose:7,catch:.85,turn:4.5,accel:5,noise:true,name:'Der Anzugmann'},
- flicker:{walk:3.4,chase:4.3,detect:24,lose:7,catch:.95,turn:30,accel:16,burst:true,scream:true,crackle:true,name:'Der Zitterer'}
+ // v117: wait = seconds he stands and stares before the chase (and the scream) begins.
+ flicker:{walk:3.4,chase:4.3,detect:24,lose:7,catch:.95,turn:30,accel:16,burst:true,scream:true,crackle:true,wait:2,name:'Der Zitterer'}
 };
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -43,10 +44,16 @@ function create(THREE,{scene,ground,walkable,random=Math.random,onCatch,onScream
   if(!active){show(f,false);return;}
   if(f.arrive>0){f.arrive-=dt;show(f,false);if(f.arrive>0)return;f.state='chase';}
   const K=PACE[f.kind],d=Math.hypot(player.x-f.x,player.z-f.z),see=playing&&sight(f,player,d);f.distance=d;
-  if(see){if(f.state!=='chase'&&K.scream)onScream?.(Math.max(.35,1-d/40),f.kind);f.state='chase';f.lost=0;}
+  if(see){
+   // v117: a figure with K.wait first stands still and stares, then the chase begins.
+   if(f.state!=='chase'&&K.wait&&!(f.state==='wait'&&(f.waitT+=dt)>=K.wait)){if(f.state!=='wait'){f.state='wait';f.waitT=0;}}
+   else{if(f.state!=='chase'&&K.scream)onScream?.(Math.max(.35,1-d/40),f.kind);f.state='chase';}
+   f.lost=0;}
   else if(f.state==='chase'){f.lost+=dt;if(f.lost>K.lose||!playing)f.state='roam';}
+  else if(f.state==='wait'){f.lost+=dt;if(f.lost>1||!playing){f.state='roam';f.lost=0;}}
   let goal=null,speed=0;
   if(f.state==='chase'){goal={x:player.x,z:player.z};speed=K.leap&&see&&d<K.leapRange?K.leap:K.chase;}
+  else if(f.state==='wait'){goal={x:player.x,z:player.z};speed=0;}
   else{
    f.wanderT-=dt;
    if(!f.wander||f.wanderT<=0||Math.hypot(f.wander.x-f.x,f.wander.z-f.z)<1){

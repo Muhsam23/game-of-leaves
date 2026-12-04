@@ -27,7 +27,7 @@ const ACTIONS=[
  {id:'jump',n:'Springen',k:['Space',null]},
  {g:'HANDELN'},
  {id:'use',n:'Lesen · untersuchen · sprechen',k:['KeyE',null]},
- {id:'take',n:'Einpacken (Schriftstück, Fund)',k:['KeyG',null]},
+ {id:'take',n:'Einpacken (Zettel, Schriftstück, Fund)',k:['KeyG',null]},
  {id:'mask',n:'Gasmaske auf / ab',k:['KeyM',null]},
  {id:'light',n:'Taschenlampe ein / aus',k:['KeyF',null]},
  {id:'binoc',n:'Fernglas',k:['Digit1',null]},
@@ -162,6 +162,8 @@ const MENU=[
  {id:'play',de:()=>running()?'FORTSETZEN':'SPIELEN',off:()=>!ready()},
  {id:'new',de:()=>'NEUES SPIEL',off:()=>!ready()},
  '-',
+ {id:'items',de:()=>'GEGENSTÄNDE'},
+ '-',
  {id:'save',de:()=>'SPEICHERN',off:()=>!running()},
  {id:'load',de:()=>'LADEN'},
  '-',
@@ -200,7 +202,7 @@ function open(id){
  capture=null;view=id;
  document.body.classList.toggle('nt-debug',id==='debug');
  pane.innerHTML='';pane.scrollTop=0;pane.hidden=id==='home';pic.hidden=id!=='home';
- ({home:()=>{},new:paneNew,save:()=>paneSlots('save'),load:()=>paneSlots('load'),controls:paneControls,settings:paneSettings,credits:paneCredits,quit:paneQuit,debug:paneDebug})[id](pane);
+ ({home:()=>{},new:paneNew,items:paneItems,save:()=>paneSlots('save'),load:()=>paneSlots('load'),controls:paneControls,settings:paneSettings,credits:paneCredits,quit:paneQuit,debug:paneDebug})[id](pane);
  renderMenu();
 }
 function closeTerminalPane(){if(view!=='home')open('home');}
@@ -215,6 +217,54 @@ function paneNew(p){
  byId('ntNewYes').onclick=()=>{if(!ready()){msg('Die Welt wird noch geladen …');return;}open('home');if(running())clickWithoutConfirm(byId('newGame'));else startBtn.click();};
  byId('ntNewNo').onclick=()=>open('home');
  if(byId('ntNewSave'))byId('ntNewSave').onclick=()=>open('save');
+}
+
+/* ===================== Items (v117) ===================== */
+// Everything the player has gathered: notes (Zettel) and documents packed with G, the camera's
+// photos, and the plant and mushroom cards of this game (window.nova.items() in game.js).
+const ITEM_TABS=[['notes','ZETTEL'],['documents','SCHRIFTSTÜCKE'],['photos','FOTOS'],['plants','PFLANZEN'],['mushrooms','PILZE']];
+const EMPTY={notes:'Noch keine Zettel eingepackt.',documents:'Noch keine Schriftstücke eingepackt.',photos:'Noch keine Aufnahmen.',plants:'In diesem Spiel noch keine Pflanze bestimmt.',mushrooms:'In diesem Spiel noch keine Pilze gefunden.'};
+let itemTab='notes',itemDetail=null;
+const nn=n=>String(n).padStart(2,'0');
+const dateOf=ts=>ts?fmtDate(ts):'';
+const docDate=d=>(d||'').split('-').reverse().join('.');
+function paneItems(p=pane){
+ const data=api()?.items?.();
+ if(!data){p.innerHTML=head('GEGENSTÄNDE')+'<p>Die Welt wird noch geladen …</p>';return;}
+ const list=data[itemTab]||[];if(itemDetail!==null&&!list[itemDetail])itemDetail=null;
+ p.innerHTML=head('GEGENSTÄNDE',itemDetail===null?'':`${nn(itemDetail+1)} / ${nn(list.length)}`)+
+  '<div class="nt-tabs">'+ITEM_TABS.map(([k,n])=>`<button type="button" class="tab${k===itemTab?' on':''}" data-tab="${k}">${n} <span class="cnt">${data[k].length}</span></button>`).join('')+'</div><div id="ntItems" class="nt-items"></div>';
+ p.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{itemTab=b.dataset.tab;itemDetail=null;blip(1200,.02);paneItems(p);p.scrollTop=0;});
+ const box=byId('ntItems');
+ if(!list.length){box.innerHTML=`<p class="dim">${EMPTY[itemTab]}</p>`;return;}
+ if(itemDetail===null)itemList(box,list,p);else itemView(box,list[itemDetail],p);
+}
+function itemList(box,list,p){
+ if(itemTab==='photos'){
+  box.innerHTML='<div class="nt-thumbs">'+list.map((f,i)=>`<button type="button" class="thumb" data-i="${i}"><img alt="" src="${esc(f.url)}"><span>${nn(list.length-i)} · ${esc(f.place||'')}</span></button>`).join('')+'</div>';
+ }else{
+  const row=(i,a,b,c)=>`<tr class="s" data-i="${i}"><td>${a}</td><td>${b}</td><td class="dim">${c}</td></tr>`;
+  const rows=list.map((x,i)=>itemTab==='notes'?row(i,nn(list.length-i),'Zettel'+(x.place?' · '+esc(x.place):''),esc(dateOf(x.at)))
+   :itemTab==='documents'?row(i,nn(i+1),esc(x.title),esc(docDate(x.date)))
+   :row(i,nn(x.number),esc(x.name),esc(x.latin)+(itemTab==='mushrooms'&&x.count?' · '+x.count+' eingepackt':''))).join('');
+  box.innerHTML=`<table class="nt-slots nt-itemlist"><tbody>${rows}</tbody></table>`;
+ }
+ box.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{itemDetail=+el.dataset.i;blip(880,.03);paneItems(p);p.scrollTop=0;});
+}
+function itemNav(){return '<div class="nt-actions nt-itemnav"><button type="button" class="tb" data-nav="back">ZURÜCK</button><button type="button" class="tb" data-nav="-1">◄</button><button type="button" class="tb" data-nav="1">►</button></div>';}
+function itemsStep(d){const n=(api()?.items?.()[itemTab]||[]).length;if(!n)return;itemDetail=((itemDetail??0)+d+n)%n;blip(1200,.02);paneItems();pane.scrollTop=0;}
+function itemsBack(){itemDetail=null;blip(520,.03);paneItems();}
+function facts(rows){return rows.filter(([,v])=>v&&(!Array.isArray(v)||v.length)).map(([k,v])=>`<h3>${k}</h3>`+(Array.isArray(v)?'<ul>'+v.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':`<p>${esc(v)}</p>`)).join('');}
+function itemView(box,x,p){
+ let html=itemNav();
+ if(itemTab==='notes')html+=`<div class="nt-note"><canvas id="ntNoteCanvas" width="576" height="768"></canvas><p class="note">${esc(x.place||'Zettel')}${x.at?' · '+esc(dateOf(x.at)):''}</p></div>`;
+ else if(itemTab==='documents')html+=`<div class="nt-doc"><p class="hi">${esc(x.title)}</p><p class="note">${esc(docDate(x.date))}${x.medium==='printout'?' · Ausdruck':''}</p><div class="body">${esc(x.body)}</div></div>`;
+ else if(itemTab==='photos')html+=`<div class="nt-photo"><img alt="" src="${esc(x.url)}"><p class="note">${esc(x.place||'')} · ${x.bearing}° · ${esc(dateOf(x.created))}</p></div>`;
+ else if(itemTab==='plants')html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.family?' · '+esc(x.family):''}</p>`+facts([['MERKMALE',x.traits],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['NUTZUNG',x.use],['VERWECHSLUNG',x.confusion]])+`${x.credit?`<p class="note">Foto: ${esc(x.credit)}</p>`:''}</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
+ else html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.count?' · '+x.count+' eingepackt':''}</p>`+facts([['AUSSEHEN',x.appearance],['GERUCH',x.smell],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['VERWENDUNG',x.use]])+`${x.credit?`<p class="note">Foto: ${esc(x.credit)}</p>`:''}</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
+ box.innerHTML=html;
+ box.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>b.dataset.nav==='back'?itemsBack():itemsStep(+b.dataset.nav));
+ if(itemTab==='notes'){const c=byId('ntNoteCanvas');try{api().drawNote(c,x.seed);}catch(e){c.replaceWith(Object.assign(document.createElement('p'),{textContent:'Der Zettel lässt sich nicht anzeigen.'}));}}
 }
 
 /* ===================== Save / load ===================== */
@@ -475,6 +525,7 @@ addEventListener('keydown',e=>{
  if(!byId('ntBoot').hidden){finishBoot();e.preventDefault();return;}
  if(busy)return;
  if(e.target.closest&&e.target.closest('.sl-bar,select,input,textarea'))return;
+ if(view==='items'&&itemDetail!==null&&['ArrowLeft','ArrowRight','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(e.code==='Escape')itemsBack();else itemsStep(e.code==='ArrowRight'?1:-1);return;}
  if(e.code==='ArrowDown'||e.code==='ArrowUp'){e.preventDefault();e.stopImmediatePropagation();sel=(sel+(e.code==='ArrowDown'?1:-1)+ITEMS.length)%ITEMS.length;markSel();document.querySelectorAll('#ntMenu .nt-mi')[sel]?.focus({preventScroll:true});}
  else if(e.code==='Enter'||e.code==='NumpadEnter'){const a=document.activeElement;if(a&&a!==document.body&&ui.contains(a)&&!a.classList.contains('nt-mi'))return;e.preventDefault();e.stopImmediatePropagation();activate(ITEMS[sel].id);}
  else if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();backOrResume();}

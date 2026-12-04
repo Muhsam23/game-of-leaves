@@ -426,3 +426,50 @@ body.inventory-open #world{filter:brightness(.3) saturate(.4) blur(3px)}
 .document-sheet.real-paper{background-color:transparent;background-repeat:no-repeat;background-size:100% 100%;border-color:transparent;box-shadow:none;filter:drop-shadow(0 14px 34px rgba(0,0,0,.55))}
 .document-sheet.real-paper .document-body{scrollbar-width:thin;scrollbar-color:#8d846b transparent}
 .document-sheet.real-paper .document-body::-webkit-scrollbar{width:6px}.document-sheet.real-paper .document-body::-webkit-scrollbar-thumb{background:#8d846b}.document-sheet.real-paper .document-body::-webkit-scrollbar-track{background:transparent}
+/* v117: the game-over screen in the style of the menu terminal (black, phosphor green, mono).
+   Left half: the house in the field under the rainbow (assets/game-over-regenbogen.webp, the user's
+   picture cut to 895 x 619 so the whole rainbow stays), in its original colours. Right half: a text
+   written anew by a Markov chain at every game over (gameover-text.js). */
+.game-over-screen,.game-over-screen.poison-ending{--ph:#5fe889;--ph-hi:#b9f7cb;--ph-dim:#2f7d4b;--ph-faint:#123a22;--glow:0 0 6px rgba(95,232,137,.28);
+ z-index:30;display:block;padding:0;background:#000;color:var(--ph);text-shadow:var(--glow);text-align:left;overflow:hidden;pointer-events:auto;
+ font-family:"Consolas","Lucida Console","Courier New",monospace}
+.game-over-screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+body.nt-nocrt .game-over-screen::after{display:none}
+.game-over-screen:not([hidden]) .go-term{animation:ntOn .35s ease-out}
+.go-term{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 44px;padding:6vh 5vw;align-items:center}
+.go-pic{position:relative;z-index:3;margin:0;min-height:0;height:100%;display:flex;align-items:center;justify-content:center}  /* above the scanlines: the picture stays unfiltered */
+.go-pic img{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;aspect-ratio:895/619}
+.go-pane{min-height:0;max-height:100%;display:flex;flex-direction:column;border-left:1px solid var(--ph-faint);padding-left:40px}
+.go-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:8px;margin:2px 0 14px;border-bottom:1px solid var(--ph-faint)}
+.game-over-screen .go-head h2{margin:0;font:inherit;font-size:15px;letter-spacing:.14em;color:var(--ph-hi)}
+#gameOverReason{color:var(--ph-dim);font-size:13px;letter-spacing:.03em}
+.go-text{flex:0 1 auto;min-height:0;overflow:auto;padding-right:10px;font-size:15px;line-height:1.45;letter-spacing:.03em;scrollbar-width:thin;scrollbar-color:var(--ph-dim) transparent;hyphens:auto;-webkit-hyphens:auto}
+.go-text::-webkit-scrollbar{width:6px}.go-text::-webkit-scrollbar-thumb{background:var(--ph-dim)}
+.go-text p{margin:0 0 .9em;color:inherit;font-size:inherit;line-height:inherit}
+.go-actions{margin-top:14px}
+.game-over-screen .go-tb{width:auto;min-height:0;margin:3px 10px 3px 0;padding:2px 3px;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:15px;letter-spacing:.07em;color:var(--ph-hi);text-shadow:inherit;cursor:pointer}
+.game-over-screen .go-tb::before{content:"[ "}.game-over-screen .go-tb::after{content:" ]";display:inline}
+.game-over-screen .go-tb:hover,.game-over-screen .go-tb:focus-visible{background:var(--ph);color:#000;text-shadow:none;outline:none}
+@media(max-width:760px),(max-aspect-ratio:1/1){.go-term{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:18px;padding:4vh 5vw;align-items:start}
+ .go-pic{height:auto;max-height:38vh}.go-pic img{max-height:38vh}.go-pane{border-left:0;padding-left:0;height:100%}}
+/* v117: GEGENSTÄNDE in the menu terminal: notes, documents, photos, plant and mushroom cards.
+   Photos and plant pictures keep their original colours. */
+#novaTerm .nt-tabs{flex-wrap:wrap;gap:8px 18px}
+#novaTerm .tab .cnt{opacity:.75}
+#novaTerm .nt-itemlist td:first-child{width:3em;color:var(--ph-dim)}
+#novaTerm .nt-itemlist td:nth-child(2){white-space:normal}
+#novaTerm .nt-itemlist td:last-child{white-space:normal;font-size:13px}
+#novaTerm .nt-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#menu #novaTerm .nt-thumbs .thumb{display:flex;flex-direction:column;gap:4px;padding:4px;border:1px solid var(--ph-faint);font-size:12px;text-align:left}
+#menu #novaTerm .nt-thumbs .thumb:hover,#menu #novaTerm .nt-thumbs .thumb:focus-visible{border-color:var(--ph);outline:none}
+#novaTerm .nt-thumbs img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+#novaTerm .nt-thumbs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#novaTerm .nt-itemnav{margin:0 0 12px}
+#novaTerm .nt-note canvas{display:block;height:min(56vh,520px);width:auto;aspect-ratio:3/4;max-width:100%}
+#novaTerm .nt-photo img{display:block;max-width:100%;max-height:min(56vh,520px);width:auto;height:auto}
+#novaTerm .nt-doc .body{white-space:pre-wrap;margin-top:12px;max-width:72ch}
+#novaTerm .nt-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,38%);gap:24px;align-items:start}
+#novaTerm .nt-card img{display:block;width:100%;height:auto;max-height:52vh;object-fit:contain}
+#novaTerm .nt-card ul{margin:4px 0;padding-left:1.2em}
+#novaTerm .nt-card h3{margin-top:14px}
+@media(max-width:760px){#novaTerm .nt-card{grid-template-columns:1fr}#novaTerm .nt-card img{order:-1;max-height:30vh}}

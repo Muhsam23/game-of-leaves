@@ -77,7 +77,8 @@ function create(options){
  $('cameraShutter').addEventListener('click',shutter);$('cameraClose').addEventListener('click',toggleCamera);
  $('closeMap').addEventListener('click',()=>close());$('closePhotos').addEventListener('click',()=>close());$('mapZoom').addEventListener('click',()=>setZoom(zoom===1?2:1));$('photoDelete').addEventListener('click',deletePhoto);
  addEventListener('pagehide',()=>{for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();});
- return{open,close,key,toggleCamera,shutter,afterRender,ready,get cameraOn(){return cameraOn;},get state(){return{open:mode,cameraOn,pending:pending||encoding,photos:photos.length};}};
+ // v117: the menu's GEGENSTÄNDE lists the photos too.
+ return{open,close,key,toggleCamera,shutter,afterRender,ready,photos:()=>photos.slice(),photoUrl:url,get cameraOn(){return cameraOn;},get state(){return{open:mode,cameraOn,pending:pending||encoding,photos:photos.length};}};
 }
 window.NovaFieldKit={create,photoStore,mapPoint,bearing,SHEET};
 })();
