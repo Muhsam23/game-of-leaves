@@ -83,14 +83,17 @@ function soft(THREE,out,keys,w,h,d,x,y0,z,dome,frontUV=[0,0,1,1],repeat=[1,1]){
 // rusted serpentine springs of the frame show, and the cushion lies askew across the right seat. 2: the right
 // back cushion has fallen onto its seat and lies there face up; the left seat cushion has slid forward.
 // Stains, dust, mould and (in the housing block) lichens and moss come from moebel-verfall.js.
-function sofa(THREE,out,T,sx,variant=0){
+// v118: intact (size.intact) is the sofa as it was made, as in v115: no cushion slumped, fallen or missing, the
+// seats only a little soft; the apartment backroom has rooms with it (night-house.js).
+function sofa(THREE,out,T,sx,variant=0,intact=false){
+ if(intact)variant=-1;
  const W=T.w*sx,D=T.d,L=T.legs,A=T.armW,inner=W-2*A,n=3,cw=inner/n,seatTop=T.seat,baseTop=.26,front=D/2;
  const place=(start,fn)=>{for(const p of out.slice(start))fn(p.geometry);};
  // base frame, dark and set back a little, on four tapered, slightly splayed wooden legs
  soft(THREE,out,{top:'sofa_base',front:'sofa_base',side:'sofa_base'},W-.06,baseTop-L,D-.08,0,L,-.02,0);
  for(const x of [-1,1])for(const z of [-1,1]){const g=new THREE.CylinderGeometry(.024,.014,L,8);g.translate(0,-L/2,0);g.rotateZ(x*.12);g.rotateX(-z*.1);g.translate(x*(W/2-.08),L,z*(D/2-.1));out.push({key:'sofa_leg',geometry:g});}
  // three seat cushions: the photographed rounded front edge (v 0-.55 of the seat-front crop), sagging
- const sd=T.seatD,sz=front-sd/2-.01,sag=[-.034,-.046,-.028];
+ const sd=T.seatD,sz=front-sd/2-.01,sag=intact?[-.008,-.01,-.008]:[-.034,-.046,-.028];
  const seat=(i,x,y,z,yaw=0,tilt=0)=>{const start=out.length;soft(THREE,out,{top:'sofa_fabric',front:'sofa_seatfront',side:'sofa_fabric'},cw-.012,seatTop-baseTop-(i===1?.012:0),sd,0,0,0,sag[i],[0,0,1,.55],[cw/.34,1]);
   place(start,g=>{g.rotateZ(tilt);g.rotateY(yaw);g.translate(x,y,z);});};
  const sx0=i=>-inner/2+cw*(i+.5);
@@ -131,10 +134,11 @@ function sofa(THREE,out,T,sx,variant=0){
 // v116: the table (TYPES.table). The top bows a few millimetres and has swollen at the corner +x,+z; there the
 // veneer has come off in a torn triangle that is still hinged to the top and has curled up over the corner,
 // and the chipboard underneath shows. Veneer grain along the length.
-function table(THREE,out,T,sx,sy,sz){
+// v118: intact: a flat top with its veneer whole (no warp, no swollen corner, no torn veneer).
+function table(THREE,out,T,sx,sy,sz,intact=false){
  const W=T.w*sx,H=T.h*sy,D=T.d*sz,th=T.top,ap=T.apron,ins=T.inset,y1=H,y0=H-th;
  const sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
- const warp=(x,z)=>{const u=2*x/W,v=2*z/D;return .004*(u*u+v*v)+.014*sm((u-.45)/.55)*sm((v-.3)/.7);};
+ const warp=intact?()=>0:(x,z)=>{const u=2*x/W,v=2*z/D;return .004*(u*u+v*v)+.014*sm((u-.45)/.55)*sm((v-.3)/.7);};
  const vuv=(x,z)=>[z/.46+.5,x/.75+.5];   // the side veneer of the sideboard photo: grain along v
  // top: a fine grid following the warp
  {const g=new THREE.PlaneGeometry(W,D,26,16);g.rotateX(-Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;
@@ -146,7 +150,7 @@ function table(THREE,out,T,sx,sy,sz){
   if(along==='x'){if(s<0)g.rotateY(Math.PI);g.translate(0,0,s*D/2);}else{g.rotateY(s*Math.PI/2);g.translate(s*W/2,0,0);}
   g.computeVertexNormals();out.push({key:'table_edge',geometry:g});}
  // the torn-off corner: chipboard where the veneer was (a jagged triangle), the veneer curled up over it
- const P1=[W/2-.31,D/2],P2=[W/2,D/2-.27],C=[W/2,D/2],hinge=[];
+ if(!intact){const P1=[W/2-.31,D/2],P2=[W/2,D/2-.27],C=[W/2,D/2],hinge=[];
  for(let k=0;k<=9;k++){const t=k/9,j=k&&k<9?(((k*37)%11)/11-.5)*.035:0;hinge.push([P1[0]+(P2[0]-P1[0])*t-j*.55,P1[1]+(P2[1]-P1[1])*t-j*.65]);}
  {const shape=new THREE.Shape();shape.moveTo(C[0],-C[1]);for(const [x,z]of hinge)shape.lineTo(x,-z);shape.closePath();
   const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;
@@ -157,7 +161,7 @@ function table(THREE,out,T,sx,sy,sz){
   for(let i=0;i<p.count;i++){const s=p.getX(i)+.5,r=(p.getY(i)+.5)*L,a=r/R,w=1-.92*r/L,ss=.5+(s-.5)*w;
    const hx=P1[0]+tx*ss,hz=P1[1]+tz*ss,flatX=hx+ox*r,flatZ=hz+oz*r,lift=R*(1-Math.cos(a)),fw=R*Math.sin(a),y=y1+warp(hx,hz)+.0015+lift;
    p.setXYZ(i,hx+ox*fw,y,hz+oz*fw);uv.setXY(i,...vuv(flatX,flatZ));}
-  g.computeVertexNormals();out.push({key:'table_flap',geometry:g});}
+  g.computeVertexNormals();out.push({key:'table_flap',geometry:g});}}
  // apron and four tapered, slightly splayed legs
  box(THREE,out,'table_edge',W-2*ins,ap,.022,0,y0-ap/2,D/2-ins);box(THREE,out,'table_edge',W-2*ins,ap,.022,0,y0-ap/2,-(D/2-ins));
  box(THREE,out,'table_edge',.022,ap,D-2*ins-.044,W/2-ins,y0-ap/2,0);box(THREE,out,'table_edge',.022,ap,D-2*ins-.044,-(W/2-ins),y0-ap/2,0);
@@ -168,10 +172,10 @@ const cache=new Map();
 // v116: size.variant picks one of the sofa's decayed states.
 function parts(THREE,type,size=null){
  const T=TYPES[type];if(!T)return[];
- const key=type+':'+(size?[size.w,size.h,size.d].map(v=>(+v||0).toFixed(3)).join(','):'')+':'+(size?.variant||0);if(cache.has(key))return cache.get(key);
+ const key=type+':'+(size?[size.w,size.h,size.d].map(v=>(+v||0).toFixed(3)).join(','):'')+':'+(size?.variant||0)+(size?.intact?':intact':'');if(cache.has(key))return cache.get(key);
  const sx=size?.w?size.w/T.w:1,sy=size?.h?size.h/T.h:1,sz=size?.d?size.d/T.d:1,out=[];
- if(type==='sofa'){sofa(THREE,out,T,sx,size?.variant||0);}
- else if(type==='table'){table(THREE,out,T,sx,sy,sz);}
+ if(type==='sofa'){sofa(THREE,out,T,sx,size?.variant||0,!!size?.intact);}
+ else if(type==='table'){table(THREE,out,T,sx,sy,sz,!!size?.intact);}
  else if(type==='sideboard'||type==='wardrobe'){
   const W=T.w*sx,H=T.h*sy,D=T.d*sz,P=T.plinth*sy,K=KEYS[type];
   shell(THREE,out,K,W,H-P,D,P);

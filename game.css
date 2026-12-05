@@ -473,3 +473,12 @@ body.nt-nocrt .game-over-screen::after{display:none}
 #novaTerm .nt-card ul{margin:4px 0;padding-left:1.2em}
 #novaTerm .nt-card h3{margin-top:14px}
 @media(max-width:760px){#novaTerm .nt-card{grid-template-columns:1fr}#novaTerm .nt-card img{order:-1;max-height:30vh}}
+
+/* v119: Sunnytown 2, the VHS field that takes you (paeikeselinn-trap.js): tape OSD and the memory dump of the player. */
+#vhsOsd{position:fixed;left:6%;top:7%;font-size:34px;color:#f2f2f2;letter-spacing:.08em;text-shadow:2px 0 #1af,-2px 0 #f2a,0 0 6px rgba(255,255,255,.6);pointer-events:none;z-index:5;font-weight:bold;font-family:"Courier New",monospace}
+#vhsOsd[hidden]{display:none}
+#vhsOsd .t{position:fixed;right:7%;bottom:9%;font-size:26px}
+#vhsDump{position:fixed;left:3%;bottom:4%;margin:0;font:11px/1.25 "Courier New",monospace;color:#eaf2e2;text-shadow:1px 0 #f2a,-1px 0 #1af;opacity:0;pointer-events:none;z-index:5;white-space:pre}
+
+/* v119: the faint "verschlossen" at the bunker door: no box, no background, below the cross. */
+#lockedNote{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);color:#d9d6c4;font:13px/1 "Lucida Console",Monaco,monospace;letter-spacing:.32em;text-transform:lowercase;text-shadow:0 1px 3px #000c;opacity:0;transition:opacity .9s ease;pointer-events:none;z-index:6;white-space:nowrap}#lockedNote.on{opacity:.62;transition:opacity .18s ease}.menu-open #lockedNote,.escape-ending #lockedNote{display:none}

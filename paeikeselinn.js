@@ -1,4 +1,6 @@
 window.NovaPaeikeselinn={create({THREE,manager,worldScene,terrain,missingno,fade,images}){
+ // v119 (Sunnytown test station 2): the newer photos (Keller, Maschinenhalle, Wohnblock) load with the town's own list.
+ if(window.NovaSunnyFresh)for(const [k,v]of Object.entries(NovaSunnyFresh.ASSETS))if(!NOVA_SB_ASSETS[k])NOVA_SB_ASSETS[k]=v;
  const names=Object.keys(NOVA_SB_ASSETS),loader=new THREE.ImageLoader(manager),cache=new Map();let suspended=null;let loaded=0,world=null,phase='outside',fallTime=0,fallBase=0,source=null,jumpQueued=false,nearest=null;
  for(const name of names)loader.load(NOVA_SB_ASSETS[name],im=>{images[name]=im;loaded++;},undefined,()=>{loaded++;});
  function texture(path,clamped=false){const name=path.replace(/^paeikeselinn\//,''),key=name+':'+clamped;if(cache.has(key))return cache.get(key);const t=new THREE.Texture(images[name]);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.needsUpdate=true;cache.set(key,t);return t;}
@@ -12,7 +14,7 @@ window.NovaPaeikeselinn={create({THREE,manager,worldScene,terrain,missingno,fade
   const stake=new THREE.Mesh(box,stakeMat);stake.position.set(ax,ay+.55,az);stake.scale.set(.06,1.1,.06);group.add(stake);
   const strip=new THREE.Mesh(box,tapeMat),v=new THREE.Vector3(bx-ax,by-ay,bz-az);strip.position.set((ax+bx)/2,(ay+by)/2+.95,(az+bz)/2);strip.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),v.clone().normalize());strip.scale.set(v.length(),.035,.008);group.add(strip);
  }
- function prepare(){if(loaded<names.length)return false;if(!world){world=NovaPaeikeselinnWorld.create({THREE,texture,images});world.prepare();}return true;}
+ function prepare(){if(loaded<names.length)return false;if(!world){if(window.NovaSunnyFresh)for(const [o,n]of Object.entries(NovaSunnyFresh.OVERRIDES))if(images[n])images[o]=images[n];world=NovaPaeikeselinnWorld.create({THREE,texture,images});world.prepare();}return true;}
  function clearPopulation(){for(const r of pop.records.values())missingno.disposeRecord(r);pop.records.clear();nearest=null;missingno.visual.reset();}
  function enterTown(player){
   world.enter(source);phase='town';Object.assign(player,{x:world.pl.x,z:world.pl.z,walkY:world.pl.y,yaw:0,pitch:0});

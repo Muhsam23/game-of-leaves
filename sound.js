@@ -418,6 +418,11 @@ function endingAudio(){
  if(!endingMusicBus){endingMusicBus=ac.createGain();endingEffectsBus=ac.createGain();endingMusicBus.gain.value=0;endingEffectsBus.gain.value=0;endingMusicBus.connect(master);endingEffectsBus.connect(master);}
  updateBuses();return{context:ac,music:endingMusicBus,effects:endingEffectsBus};
 }
+// v119: Sunnytown 2 (paeikeselinn-trap.js) takes the town theme where it stands and lets it die like
+// a tape whose motor stops; it needs the shared context and the theme's playing position.
+function audioContext(){return init()?ac:null;}
+function trackTime(id){const l=layers.get(id);if(!l||!ac)return 0;if(l.media)return l.media.currentTime||0;const d=l.buffer?.duration||0;if(l.source&&d)return Math.max(0,ac.currentTime-l.startedAt)%d;return l.offset||0;}
+function volumes(){return{world:worldVolume,music:musicVolume,enabled:enabled&&!hidden};}
 function rectangle(x,z,b){return Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(b.z0-z,0,z-b.z1));}
 function spatialMix(state){
  const T=window.NovaTerrain,L=window.NovaLandmarks,C=window.NovaFactory,x=state.x,z=state.z,y=state.y??T.height(x,z)+1.68;
@@ -667,7 +672,7 @@ function tuneReception(channels,level){
 }
 function getState(){return{titleBlocked,machineRadio:machineReceiver?.getState()||null,missingNo:{intensity:missingNoStrength,initialized:!!missingNo},forestMusic:{track:forestTrack,active:worldTitleActive||meltingActive,wait:worldTitleWait,eligible:worldTitleEligible,time:forestTrack===forestMeltingId?(layers.get(forestMeltingId)?.media.currentTime||0):(mode==='menu'?worldTitleTime:title?.currentTime||0)},nightHouse:{zone:houseZone,track:houseTracks[houseZone]||null,interiorTime,scoreFade:houseZone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):null,tube:tube?tube.out.gain.value:0},figureSound:{...figureWanted,noiseGain:figureNoise?figureNoise.noise.gain.value:0},night:{active:nightActive,elapsed:nightElapsed,coast:nightCoast},backroomZone,backroomPlaylist:[...backroomTracks],backroomTrack:backroomTracks[backroomTrack],ready,enabled,mode,hidden,context:ac?.state||'uninitialized',titleLoaded,titlePlaying:!!title&&!title.paused&&ac?.state==='running',titleTime:title?.currentTime||0,worldVolume,musicVolume,clock,worldTitle:{active:worldTitleActive,eligible:worldTitleEligible,wait:worldTitleWait,time:mode==='menu'?worldTitleTime:title?.currentTime||0},spatial:lastMix,failures:[...failures],layers:[...layers.values()].map(l=>({id:l.id,loaded:l.media?!l.pending:!!l.buffer,playing:!!l.source,target:l.wanted,streamed:!!l.media,category:natureTracks.has(l.id)||radioIds.includes(l.id)?'world':'music'}))};}
 function resetWorld(){machineReceiver?.update(null,false);resetMissingNo();clearTimeout(meltingTimer);meltingTimer=null;forestTrack='main-theme';meltingActive=false;forestCycleStarted=false;backroomTracks=backroomPlaylists.main;backroomZone=null;houseZone=null;interiorTime=0;figureWanted={noise:0,crackle:0,at:-1};nightElapsed=0;nightActive=false;nightCoast=0;backroomTrack=0;backroomWanted=0;worldTitleActive=false;worldTitleEligible=false;worldTitleWait=120;worldTitleTime=0;for(const l of layers.values()){l.wanted=0;stopLayer(l);if(l.media){l.media.src='';l.mediaNode.disconnect();}l.gain.disconnect();l.pan?.disconnect();}layers.clear();clock=0;lastMix=null;updateBuses();}
-return{init,resetWorld,startRadio,scream,prepareScream,figures,speak,stopSpeech,setMissingNo,preloadTitle,setEnabled,setMode,setHidden,setVolumes,endingAudio,update,spatialMix,step,chirp,gull,getState,birdPresence:()=>lastMix?.birdPresence??1};
+return{init,resetWorld,startRadio,scream,prepareScream,figures,speak,stopSpeech,setMissingNo,preloadTitle,setEnabled,setMode,setHidden,setVolumes,endingAudio,audioContext,trackTime,volumes,update,spatialMix,step,chirp,gull,getState,birdPresence:()=>lastMix?.birdPresence??1};
 })();
 // This file is the first script in the page, before any world asset requests.
 window.CoastalSound.preloadTitle();

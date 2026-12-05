@@ -66,7 +66,8 @@ function buildSpec(seed,path=[],toySeed=0){
    // v114: the wooden table block in front of the sofa is gone; a photographed sideboard stands against
    // the side wall beside the sofa (soviet-cabinets.js), where the side hall leaves room for it.
    // v115: the cloth-block sofa is the photographed green three-seater (soviet-cabinets.js 'sofa').
-   cabinetAt(s,'sofa',x,z-.12,0,2.0,.85,.84);
+   // v118: about a third of the rooms keep the sofa as it was made (INTACT_CHANCE).
+   cabinetAt(s,'sofa',x,z-.12,0,2.0,.85,.84,intactFurniture(s.seed,'main'));
    cabinetAt(s,'sideboard',-s.rx+.26,z+1.7,Math.PI/2,1.35,.46,.81);
   }else if(s.theme===3){
    // v114: the painted counter block is now two photographed sideboards under the courtyard window.
@@ -104,15 +105,21 @@ function buildSpec(seed,path=[],toySeed=0){
 // now and then (SIGN_CHANCE); the rest of the time the spot stays empty. The rooms that held beds
 // are any size from narrow to absurdly large (bedRoomSize: log-uniform 3.6 to 110 m per side).
 // Each uses its own random stream, so the rest of the house is laid out as before.
+// v118: rooms of the apartment backroom whose sofa and table are still as they were made: the model of
+// v115 without the slumped, fallen or missing cushions, the table flat with its veneer whole, and no stains,
+// dust, bleaching or mould (moebel-verfall.js). One roll per room, from its own stream.
+const INTACT_CHANCE=.34;
+function intactFurniture(seed,room){return random(hash('intact-furniture-v118:'+room,seed))()<INTACT_CHANCE;}
 const SIGN_CHANCE=.15,SIGN_SETS=['parkverbot','kinder','fussweg','salnava','pasvalys','taxi','kurven','bushalt','tankstelle','tartu'];
 // v114: a cabinet from soviet-cabinets.js with its hidden collision block; along x or z by its yaw.
 // Kept out of the side halls that open in the main room's walls.
-function cabinetAt(s,type,x,z,ry,w,d,h){
+// v118: intact: the sofa or table as it was made, without decay (see intactFurniture).
+function cabinetAt(s,type,x,z,ry,w,d,h,intact=false){
  const turned=Math.abs(Math.sin(ry))>.5,fx=turned?d:w,fz=turned?w:d;
  if(s.branches.some(b=>Math.abs(Math.abs(x)-s.rx)<1.2&&Math.sign(x)===b.side&&Math.abs(z-b.z)<fz/2+HALF+.35))return false;
  const mouths=[{x:s.ports.find(p=>p.id==='s')?.x,z:-s.rz},{x:0,z:s.rz}];
  if(mouths.some(m=>Number.isFinite(m.x)&&Math.abs(z-m.z)<fz/2+1.2&&Math.abs(x-m.x)<fx/2+HALF+.35))return false;
- s.furniture.push({x,z,w:fx,d:fz,h,y:h/2,material:'wood',solid:true,hidden:true},{x,z,w:fx,d:fz,h,y:0,material:'wood',solid:false,cabinet:type,ry});
+ s.furniture.push({x,z,w:fx,d:fz,h,y:h/2,material:'wood',solid:true,hidden:true},{x,z,w:fx,d:fz,h,y:0,material:'wood',solid:false,cabinet:type,ry,intact});
  return true;
 }
 function wardrobe(s){
@@ -305,7 +312,7 @@ function blindFootprint(a){
 // stream leaves the established staircase graph and roof threshold unchanged.
 function furnishRooms(s){
  const r=random(hash('side-rooms',s.seed)),S=window.NovaSettlements;
- function addFurniture(kind,x,z,yaw=0){if(S?.furniturePieces)s.furniture.push(...S.furniturePieces(kind,x,z,yaw));}
+ function addFurniture(kind,x,z,yaw=0,intact=false){if(S?.furniturePieces)s.furniture.push(...S.furniturePieces(kind,x,z,yaw).map(p=>intact&&p.cabinet?{...p,intact:true}:p));}
  function addRadio(x,z,room,end=-1){
   const yaw=end===1?Math.PI:0;addFurniture('sideboard',x,z,yaw);addFurniture('radio',x,z,yaw);
   // v110: the backroom radios receive the radio tower's machine station as their first frequency
@@ -336,7 +343,8 @@ function furnishRooms(s){
    // Narrow rooms keep only what fits; the random draws stay in the same order.
    bedSpot(s,w<4.4?(x0+x1)/2:x0+2.1,d<4.4?(z0+z1)/2:z1-2.1,room.id);if(w>=3&&d>=3.4)addFurniture('kitchen',(x0+x1)/2,z0+.9,Math.PI);
    const sofa=r()<.8,table=r()<.7,bath=r()<.32;
-   if(sofa&&w>=6&&d>=5)addFurniture('sofa',x1-2.1,z1-2.5);if(table&&w>=4&&d>=6)addFurniture('table',(x0+x1)/2,z1-3.4);
+   const intact=intactFurniture(s.seed,i);
+   if(sofa&&w>=6&&d>=5)addFurniture('sofa',x1-2.1,z1-2.5,0,intact);if(table&&w>=4&&d>=6)addFurniture('table',(x0+x1)/2,z1-3.4,0,intact);
    if(bath&&w>=5&&d>=7){addFurniture('bath',x1-1.5,z0+3.2);addFurniture('toilet',x1-1.4,z0+5.2);}
   }else if(kind==='playroom'){
    // v113: the playroom's low cabinet is the photographed 1960s highboard (soviet-cabinets.js) against the
@@ -534,6 +542,8 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
  for(const [key,value]of Object.entries(furnitureMaterials))mats['day_'+key]=value.clone();
  // v113: photographed Soviet cabinets; the _shade variants darken with the dark side rooms (vertex colours).
  for(const [key,value]of Object.entries(textures.cabinetMaterials||{})){if(!value?.isMaterial)continue;mats[key]=value.clone();const shade=value.clone();shade.vertexColors=true;mats[key+'_shade']=shade;}
+ // v118: undecayed copies for the rooms whose furniture is still as it was made (intact_*).
+ for(const key of Object.keys(mats))if(/^(sofa|table)_/.test(key)&&mats[key]?.isMaterial)mats['intact_'+key]=mats[key].clone();
  // v116: the sofa and the table decayed here too (moebel-verfall.js), but without lichens, moss or plaster.
  window.NovaMoebelVerfall?.decorate(mats);
  mats.radioOn=new THREE.MeshBasicMaterial({color:0xf0b65c});mats.radioOff=new THREE.MeshBasicMaterial({color:0x28271d});
@@ -750,7 +760,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
   yield;accum=acc;
   for(const f of s.furniture){if(f.hidden)continue;
    // v113: Soviet cabinets (soviet-cabinets.js), merged like the rest of the furniture.
-   if(f.cabinet){if(window.NovaCabinets)for(const part of window.NovaCabinets.parts(THREE,f.cabinet,f.size)){const g=part.geometry.clone();g.rotateY(f.ry||0);g.translate(f.x,0,f.z);mesh(group,g,part.key);}continue;}
+   if(f.cabinet){if(window.NovaCabinets)for(const part of window.NovaCabinets.parts(THREE,f.cabinet,f.intact?{...(f.size||{}),intact:true}:f.size)){const g=part.geometry.clone();g.rotateY(f.ry||0);g.translate(f.x,0,f.z);mesh(group,g,f.intact&&mats['intact_'+part.key]?'intact_'+part.key:part.key);}continue;}
    if(f.template){const g=window.NovaSettlements.pieceGeometry(THREE,f);g.rotateX(f.rx||0);g.rotateY(f.ry||0);g.translate(f.x,f.y,f.z);mesh(group,g,f.material);}else box(group,f.x,f.y,f.z,f.w,f.h,f.d,f.material);}
   if(s.type==='apartment'){
    for(const x of [-s.rx*.55,s.rx*.55]){box(group,x,s.height-.055,0,1.9,.055,.14,'metal');box(group,x,s.height-.09,0,1.7,.035,.095,'light');}

@@ -1,0 +1,31 @@
+Unreal Nova 2000 · Algenraum · Quellen
+=====================================
+
+Turingmaschine (tm-pattern.js, turing-life.js)
+  Paul Rendell, "A Turing Machine in Conway's Game of Life" (2000), Muster tm.lif,
+  http://rendell-attic.org/gol/tm.htm . Unverändert übernommen; ergänzt um zwei Eater 1
+  (Fischhaken) auf den Gleiterbahnen bei (−22, 1215) und (518, 1672) in Musterkoordinaten.
+
+Neue Fotos (Poly Haven, CC0, https://polyhaven.com), heruntergeladen am 4.12.2026
+  assets/algenraum/floor.jpg           concrete_floor_02
+  assets/algenraum/board-concrete.jpg  concrete_layers_02
+  assets/algenraum/algae.jpg           concrete_moss   (nur noch für den dünnen Algenschleim)
+  Auf 1024 px verkleinert (tools/prepare_textures.py der Teststation).
+
+Aus dem Spiel, unverändert (algenraum.js lädt sie von dort)
+  assets/keller/concrete-facade.jpg, assets/keller/concrete-spalled.jpg, assets/keller/f-slab.jpg,
+  assets/keller/besm6-rack.jpg, assets/keller/besm6-panel.jpg, assets/keller/besm6-side.jpg,
+  assets/keller/besm6-wood.jpg, assets/keller/es1052-panel.jpg, assets/keller/e60-drives.jpg,
+  assets/keller/sm2103-panel.jpg, assets/keller/e100-panel.jpg, assets/bliss/besm6-console.jpg,
+  assets/bliss/besm6-lamps.jpg: siehe KELLER_CREDITS.txt und BLISS_CREDITS.txt
+  (Pexels License, Poly Haven CC0, Wikimedia Commons CC BY-SA 2.0/3.0/4.0, CC BY 2.0, CC0).
+  assets/rust.webp: Textur des Spiels (Rannamets 0.2, siehe CREDITS.txt); die Teststation
+  benutzte eine JPEG-Kopie davon (rust.jpg).
+  assets/wohnblock-boden/flechtenrosetten.png (Lecanora muralis, hedera.baltica, CC BY-SA 2.0) und
+  assets/wohnblock-boden/flechtenfeld.png (Patrick Roper, CC BY-SA 2.0): siehe
+  WOHNBLOCK_BODEN_CREDITS.txt.
+  assets/mh/lichen_atlas.png (Xanthoria parietina: Nynorsk kultursentrum, CC BY-SA 4.0; Parmelia
+  conspersa: Karl Blossfeldt, Public Domain Mark): siehe MASCHINENHALLE_CREDITS.txt.
+  Aus CC-BY-SA-Fotos abgeleitete Texturen stehen unter derselben Lizenz.
+
+Gezeichnet (keine Fotos): Spulen der Bandgeräte, Typenschild der Röhre, Bildschirmschrift.

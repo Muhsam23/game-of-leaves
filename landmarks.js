@@ -224,7 +224,11 @@ function buildTower(){
  for(const h of [height+2,height+3.8,height+5.6]){beam([x-.95,y+h,z+.8],[x+.95,y+h,z+.8],.04);beam([x,y+h,z],[x,y+h,z+1.6],.04);}
  const {x:hx,z:hz,doorWidth,doorHeight}=towerRoom,hy=terrainH(hx,hz)+.06,heightH=3.1;
  towerRoom.floorY=hy;
- const slab=rpiece(hx,hy-.08,hz,8.4,.16,6.4,RC.CONCRETE);slab.walkable=true;
+ // v119: the stair to the bunker (funk-bunker.js) opens in the west half of the floor; the slab is
+ // laid round the hole and overhangs the bunker's tunnel walls by 3 cm (no two faces share a plane).
+ const hole=towerRoom.stairHole={x0:hx-3.3,x1:hx-1.5,z0:hz-2.25,z1:hz+1.65},o=.03;
+ for(const [x0,x1,z0,z1]of [[hx-4.2,hole.x0+o,hz-3.2,hz+3.2],[hole.x1-o,hx+4.2,hz-3.2,hz+3.2],[hole.x0+o,hole.x1-o,hz-3.2,hole.z0+o],[hole.x0+o,hole.x1-o,hole.z1-o,hz+3.2]]){
+  const slab=rpiece((x0+x1)/2,hy-.08,(z0+z1)/2,x1-x0,.16,z1-z0,RC.CONCRETE);slab.walkable=true;}
  const wall=(cx,cz,w,h,depth,base=hy)=>rsolid(cx,base+h*.5,cz,w,h,depth,RC.CONCRETE);
  const wing=(8-doorWidth)*.5;
  wall(hx-(doorWidth+wing)*.5,hz+3,wing,heightH,.34);
@@ -253,7 +257,9 @@ function bridgeHeight(x,bridge=bridges[0]){
  return bridge.deckY;
 }
 function onBridge(x,z){return bridges.some(bridge=> x>=bridge.x0&&x<=bridge.x1&&Math.abs(z-bridge.z)<=bridge.width/2);}
-function bridgeReserved(x,z,margin=0){return bridges.some(bridge=> x>bridge.x0-8-margin&&x<bridge.x1+8+margin&&Math.abs(z-bridge.z)<bridge.width/2+1+margin);}
+// v118: also the sandy road with the parked car past the east end of the main bridge, to the edge of the
+// world (bridge-car.js): 2.5 m each side, a metre's verge, the lantern and the posts within.
+function bridgeReserved(x,z,margin=0){return bridges.some(b=> x>b.x0-8-margin&&x<b.x1+8+margin&&Math.abs(z-b.z)<b.width/2+1+margin)||x>bridge.x1-2-margin&&Math.abs(z-bridge.z)<4.4+margin;}
 function buildBridge(bridge){
  const add=p=>{p.wood=true;bridge.pieces.push(p);RUIN_PIECES.push(p);};
  const beam=(a,b,w,d=w)=>add({x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2,sx:w,sy:Math.hypot(...a.map((v,i)=>b[i]-v)),sz:d,geo:'beam',a,b});

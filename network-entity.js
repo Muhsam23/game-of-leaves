@@ -25,8 +25,11 @@ function photoHeadGeometry(back=false){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();return flat;
 }
 class NetworkEntity{
- constructor({scene,faceTexture,tendonTexture=null,home=new V(0,5.8,0),onState=()=>{},canSee=()=>true,moveOnGround=null,groundHeight=()=>0,homeYaw=0,anchorPoints=null,span=8.2}){
-  this.scene=scene;this.groundHeight=groundHeight;this.homeYaw=homeYaw;this.home=home.clone();this.onState=onState;this.canSee=canSee;this.moveOnGround=moveOnGround;this.group=new THREE.Group();this.group.name='NovaNetworkEntity';this.group.scale.x=span/8.2;scene.add(this.group);this.clock=0;this.positions=NODES.map(()=>new V());this.heads=[];this.links=[];this.legs=[];this.anchors=[];
+ // v118: graph: an own net {nodes,edges,limbs,anchors} in metres (unscaled), see NovaNetwork.irregularNet.
+ // trigger(player): replaces the 2.15 m around the nest (the barrier nets: the line between their trees).
+ constructor({scene,faceTexture,tendonTexture=null,home=new V(0,5.8,0),onState=()=>{},canSee=()=>true,moveOnGround=null,groundHeight=()=>0,homeYaw=0,anchorPoints=null,span=8.2,graph=null,trigger=null,name='NovaNetworkEntity'}){
+  this.nodes=graph?.nodes||NODES;this.edges=graph?.edges||EDGES;this.limbs=graph?.limbs||LIMBS;this.anchorSpecs=graph?.anchors||ANCHORS;this.trigger=trigger;this.render=true;
+  this.scene=scene;this.groundHeight=groundHeight;this.homeYaw=homeYaw;this.home=home.clone();this.onState=onState;this.canSee=canSee;this.moveOnGround=moveOnGround;this.group=new THREE.Group();this.group.name=name;this.group.scale.x=graph?1:span/8.2;scene.add(this.group);this.clock=0;this.positions=this.nodes.map(()=>new V());this.heads=[];this.links=[];this.legs=[];this.anchors=[];
   const black=new THREE.MeshLambertMaterial({color:tendonTexture?0x999999:0x020202,map:tendonTexture});
   // No specular reflection. Bound diffuse brightness so even the torch leaves the tissue black.
   black.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','outgoingLight = outgoingLight / (vec3(1.0) + outgoingLight / 0.022);\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');};
@@ -46,10 +49,10 @@ class NetworkEntity{
   // First two sockets match the photograph. Additional eyes sit asymmetrically on the skin.
   const eyePixels=[[300,410,25,29],[569,551,27,32],[404,283,24,30],[509,381,21,27],[370,555,24,29]];
   const ray=new THREE.Raycaster(),forward=new V(0,0,1);
-  for(let i=0;i<NODES.length;i++){
-   const h=new THREE.Group(),radius=NODES[i][3];h.name='PhotoHead'+i;h.userData.eyeCount=eyeCounts[i];h.userData.faceSource='user-photo';
+  for(let i=0;i<this.nodes.length;i++){
+   const h=new THREE.Group(),radius=this.nodes[i][3],eyes=eyeCounts[i%eyeCounts.length];h.name='PhotoHead'+i;h.userData.eyeCount=eyes;h.userData.faceSource='user-photo';
    const front=new THREE.Mesh(frontGeo,face),back=new THREE.Mesh(backGeo,skin);front.name='PhotoFace';back.name='PhotoSkin';front.castShadow=front.receiveShadow=back.castShadow=back.receiveShadow=true;h.add(front,back);front.updateMatrixWorld(true);
-   for(let j=0;j<eyeCounts[i];j++){
+   for(let j=0;j<eyes;j++){
     const [px,py,rx,ry]=eyePixels[j],x=(px-378)/270,y=(424-py)/290;
     ray.set(new V(x,y,3),new V(0,0,-1));const hit=ray.intersectObject(front)[0];
     if(!hit)throw new Error('Eye placement missed photograph surface');
@@ -59,18 +62,18 @@ class NetworkEntity{
   }
   // Tapered, irregular six-sided sinew, with lengthwise low-resolution fiber texture.
   const linkGeo=sinewGeometry(.025,.105);const otherGeo=sinewGeometry(.105,.025);
-  for(const [a,b]of EDGES){const m1=new THREE.Mesh(linkGeo,black),m2=new THREE.Mesh(otherGeo,black);m1.castShadow=m2.castShadow=true;this.group.add(m1,m2);this.links.push({a,b,m1,m2,mid:new V()});}
-  for(const spec of LIMBS){const upper=new THREE.Mesh(sinewGeometry(.045,.095),black),lower=new THREE.Mesh(sinewGeometry(.002,.085,5),black);upper.castShadow=lower.castShadow=true;this.group.add(upper,lower);this.legs.push({...spec,upper,lower,foot:new V(),start:new V(),goal:new V(),knee:new V(),p:1,ready:false});}
-  for(const spec of ANCHORS){const m=new THREE.Mesh(sinewGeometry(.036,.068,5),black);m.castShadow=true;scene.add(m);this.anchors.push({node:spec.node,mesh:m,top:anchorPoints?anchorPoints[this.anchors.length].clone():new V(...spec.p).add(home),release:0});}
+  for(const [a,b]of this.edges){const m1=new THREE.Mesh(linkGeo,black),m2=new THREE.Mesh(otherGeo,black);m1.castShadow=m2.castShadow=true;this.group.add(m1,m2);this.links.push({a,b,m1,m2,mid:new V()});}
+  for(const spec of this.limbs){const upper=new THREE.Mesh(sinewGeometry(.045,.095),black),lower=new THREE.Mesh(sinewGeometry(.002,.085,5),black);upper.castShadow=lower.castShadow=true;this.group.add(upper,lower);this.legs.push({...spec,upper,lower,foot:new V(),start:new V(),goal:new V(),knee:new V(),p:1,ready:false});}
+  for(const spec of this.anchorSpecs){const m=new THREE.Mesh(sinewGeometry(.036,.068,5),black);m.castShadow=true;scene.add(m);this.anchors.push({node:spec.node,mesh:m,top:anchorPoints?anchorPoints[this.anchors.length].clone():new V(...spec.p).add(home),release:0});}
   this.reset();
  }
  change(state){if(this.state===state)return;this.state=state;this.stateTime=0;this.onState(state);}
  reset(){this.state='nest';this.stateTime=0;this.exposure=0;this.speed=0;this.gait=0;this.unseen=0;this.group.position.copy(this.home);this.group.rotation.set(0,this.homeYaw,0);this.lastSeen=new V(0,1.7,12);this.legs.forEach(l=>{l.ready=false;l.p=1;});this.pose(0);this.onState('nest');}
  illuminated(lamp){if(!lamp?.on)return false;for(let i=0;i<this.positions.length;i++){const p=this.positions[i].clone().applyMatrix4(this.group.matrixWorld),d=p.distanceTo(lamp.position);if(d>CONFIG.lightRange||d<.001)continue;temp.subVectors(p,lamp.position).normalize();if(temp.dot(lamp.direction)>Math.cos(CONFIG.lightHalfAngle)&&this.canSee(lamp.position,p))return true;}return false;}
  update(dt,{player,flashlight,canCatch=true}){
-  dt=clamp(dt,0,.05);this.clock+=dt;this.stateTime+=dt;this.group.updateMatrixWorld(true);this.lit=this.illuminated(flashlight);
+  dt=clamp(dt,0,.05);this.clock+=dt;this.stateTime+=dt;if(this.render){this.group.updateMatrixWorld(true);this.lit=this.illuminated(flashlight);}else this.lit=false;
   if(this.state==='nest'||this.state==='alert'){
-   const near=Math.hypot(player.x-this.home.x,player.z-this.home.z)<2.15;
+   const near=this.trigger?this.trigger(player):Math.hypot(player.x-this.home.x,player.z-this.home.z)<2.15;
    this.exposure=clamp(this.exposure+dt*(this.lit?1:-.85),0,CONFIG.exposureSeconds);
    if(near||this.exposure>=CONFIG.exposureSeconds){this.lastSeen.copy(player);this.change('unfold');}else if(this.exposure>.12&&this.state==='nest')this.change('alert');else if(this.exposure===0&&this.state==='alert')this.change('nest');
   }else if(this.state==='unfold'){if(this.stateTime>CONFIG.unfoldSeconds)this.change('drop');}
@@ -91,13 +94,13 @@ class NetworkEntity{
    if(canCatch&&this.state==='hunt'&&dist<CONFIG.catchRadius&&Math.abs(player.y-this.groundHeight(center.x,center.z)-1.68)<1.5&&this.canSee(eye,player))this.change('caught');
    if(this.state==='return'&&len<.75)this.change('climb');
   }else if(this.state==='climb'){const t=clamp(this.stateTime/2.2,0,1);this.group.position.lerp(this.home,dt*2);const base=this.groundHeight(this.home.x,this.home.z)+2.48;this.group.position.y=base+(this.home.y-base)*t;this.group.rotation.y+=(this.homeYaw-this.group.rotation.y)*Math.min(1,dt*3);if(t===1)this.reset();}
-  this.pose(dt);
+  if(this.render)this.pose(dt);
  }
  pose(dt){
   const active=['hunt','search','return','caught'].includes(this.state),unfold=this.state==='unfold'?clamp(this.stateTime/CONFIG.unfoldSeconds,0,1):this.state==='drop'||active?1:0;
   const hanging=!active&&this.state!=='drop';const shake=this.state==='alert'?this.exposure*.03:this.state==='unfold'?.025:0;
-  for(let i=0;i<NODES.length;i++){
-   const [x,y,z]=NODES[i],p=this.positions[i];p.set(x*(1+unfold*.12),y*(active?.68:1-unfold*.08),z+unfold*Math.sin(i*2.1)*.42);
+  for(let i=0;i<this.nodes.length;i++){
+   const [x,y,z]=this.nodes[i],p=this.positions[i];p.set(x*(1+unfold*.12),y*(active?.68:1-unfold*.08),z+unfold*Math.sin(i*2.1)*.42);
    p.x+=Math.sin(this.clock*.48+i*.4)*.045+Math.sin(this.clock*35+i)*shake;
    p.y+=Math.sin(this.clock*.65+i*.9)*.065+(active?Math.sin(this.gait*6+i)*.035:0);
    this.heads[i].position.copy(p);this.heads[i].rotation.set(Math.sin(this.clock*.5+i)*.11,(i%3-1)*.14+Math.sin(this.clock*.6+i)*.1,(i%2?-.15:.12)+Math.sin(this.clock*.8+i)*.05);
@@ -125,8 +128,34 @@ class NetworkEntity{
   }
   // Eye sockets remain matte black in every state, including in the flashlight beam.
  }
- snapshot(){return{state:this.state,exposure:+this.exposure.toFixed(2),lit:this.lit,position:this.group.position.toArray(),speed:+this.speed.toFixed(2),heads:NODES.length,connections:EDGES.length};}
+ snapshot(){return{name:this.group.name,state:this.state,exposure:+this.exposure.toFixed(2),lit:this.lit,position:this.group.position.toArray().map(v=>+v.toFixed(2)),speed:+this.speed.toFixed(2),heads:this.nodes.length,connections:this.edges.length};}
  dispose(){this.group.traverse(o=>{if(o.isMesh)o.geometry.dispose();});const mats=new Set();this.group.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>mats.add(m));});mats.forEach(m=>m.dispose());this.anchors.forEach(a=>{a.mesh.geometry.dispose();this.scene.remove(a.mesh);});this.scene.remove(this.group);}
 }
-root.NovaNetwork={NetworkEntity,CONFIG,NODES,EDGES,ANCHORS};
+// v118: an irregular net for the barrier nets on the way from the factory to the lantern: heads scattered
+// over the width between two trees (metres, centre 0), ragged at top and bottom; each head tied to its two or
+// three nearest, the pieces then joined where they come closest, so the net hangs together but unevenly. The
+// outermost heads on each side are tied to the trunks (anchors: side -1 / 1, height relative to the nest).
+function irregularNet(seed,{width=10,top=1.7,bottom=-2.1}={}){
+ let s=seed>>>0||1;const r=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
+ const half=Math.max(2.2,width/2-1.05),n=Math.max(9,Math.min(19,Math.round(width*1.25+r()*4))),nodes=[];
+ const wave=[r()*6.3,r()*6.3,r()*6.3,r()*6.3];
+ for(let tries=0;nodes.length<n&&tries<3000;tries++){
+  const x=(r()*2-1)*half,u=x/half,hi=top-.55-.6*Math.sin(u*2.1+wave[0])*Math.sin(u*1.3+wave[1])+.25*Math.sin(u*4.7+wave[2]),lo=bottom+.5+.55*Math.sin(u*1.7+wave[3])*Math.sin(u*2.9+wave[0]);
+  const y=lo+(hi-lo)*r();if(hi-lo<.5)continue;const z=(r()-.4)*.75,rad=.26+r()*.16;
+  if(nodes.every(q=>Math.hypot((q[0]-x)*.9,q[1]-y)>.78))nodes.push([x,y,z,rad]);
+ }
+ const d=(a,b)=>Math.hypot(nodes[a][0]-nodes[b][0],nodes[a][1]-nodes[b][1]),key=(a,b)=>a<b?a+','+b:b+','+a,set=new Map();
+ for(let i=0;i<nodes.length;i++){const near=nodes.map((_,j)=>j).filter(j=>j!==i).sort((a,b)=>d(i,a)-d(i,b)),k=r()<.45?3:2;for(const j of near.slice(0,k))if(d(i,j)<2.6)set.set(key(i,j),[Math.min(i,j),Math.max(i,j)]);}
+ const parent=nodes.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));for(const [a,b]of set.values())parent[find(a)]=find(b);
+ for(;;){let best=null;for(let a=0;a<nodes.length;a++)for(let b=a+1;b<nodes.length;b++)if(find(a)!==find(b)&&(!best||d(a,b)<best[2]))best=[a,b,d(a,b)];if(!best)break;set.set(key(best[0],best[1]),[best[0],best[1]]);parent[find(best[0])]=find(best[1]);}
+ const edges=[...set.values()],byX=nodes.map((_,i)=>i).sort((a,b)=>nodes[a][0]-nodes[b][0]),anchors=[];
+ const ends=k=>[byX.slice(0,k),byX.slice(-k)];const [left,right]=ends(Math.min(3,Math.max(2,Math.floor(nodes.length/5))));
+ for(const i of left)anchors.push({node:i,side:-1,p:[-width/2,nodes[i][1]+(r()-.5)*.5,-.25]});
+ for(const i of right)anchors.push({node:i,side:1,p:[width/2,nodes[i][1]+(r()-.5)*.5,-.25]});
+ const low=nodes.map((_,i)=>i).sort((a,b)=>nodes[a][1]-nodes[b][1]).slice(0,Math.min(nodes.length,8)).sort((a,b)=>nodes[a][0]-nodes[b][0]),limbs=[];
+ const take=Math.min(low.length,4+Math.floor(r()*3));
+ for(let k=0;k<take;k++){const i=low[Math.round(k*(low.length-1)/Math.max(1,take-1))],x=nodes[i][0];limbs.push({node:i,x:x+Math.sign(x||1)*(.5+r()*.6),z:(k%2?-1:1)*(.6+r()*1.9),phase:k%2?.5:0});}
+ return{nodes,edges,limbs,anchors};
+}
+root.NovaNetwork={NetworkEntity,CONFIG,NODES,EDGES,ANCHORS,irregularNet};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,16 @@
+Abspann Teststation 5: Herkunft der neuen Teile
+===============================================
+
+Selbst erzeugt (Blender, blender/build_car.py und blender/compose_atlas.py):
+- Limousine und Laterne: Netz, UV, eingebrannte Verschattung (ending-car-data.js, assets/ending/car-atlas.webp).
+  Keine fremden Modelle, keine Markenzeichen, keine Schrift.
+- Im Atlas stecken zwei Texturen aus dem Spiel: rust.webp (Rost an Radläufen, Schwellern, Felgen, Laternenarm) und
+  wood.webp (Holzmast). Beide stammen laut CREDITS.txt aus dem Projekt Rannamets 0.2.
+- Staub auf den Scheiben, Instrumente, Lichtkegel, Abgas, Falter, Himmel: im Programm gezeichnet.
+
+Unverändert aus Unreal_Nova_2000_v117:
+- three.min.js (r128, MIT), terrain.js, factory.js, landmarks.js, coast.js, flora.js, flora-data.js, bark.js,
+  bark-sources.js, alpha-coverage.js, karin-model.js, karin-model-classic.js, karin-body.js, karin-head.js,
+  vermesser.js, ending-car.js, ending-world.js, escape-ending.js
+- assets/flora, assets/bark (Lizenzen in BARK_CREDITS.txt), Karin (KARIN_TEST_CREDITS.md), übrige Texturen (CREDITS.txt)
+- assets/audio/ending-interlude.mp3: die Aufnahme 05_Interlude.mp3, unverändert

@@ -1,4 +1,5 @@
 // Geometry imported from Päikeselinn sandbox v12, source e0bc00b.
+// Teststation 1 (Sunnytown): seeded streets, corridors, plazas and walk-in halls from NovaSunnyLayout, newer photo textures from NovaSunnyFresh.
 window.NovaPaeikeselinnWorld={create({THREE,texture,images:IMG}){
 const ASSET = window.NOVA_SB_ASSETS || {}, TAXA = window.NOVA_SB_TAXA, CORPORA = window.NOVA_SB_CORPORA || {};
 const { Encounter, Markov, DigitBag } = window.NovaEncounter;
@@ -43,6 +44,18 @@ const HUT = { x: 4, z: 0 }, FIELD = { x0: 6, x1: 46, z0: -20, z1: 20, g0: 0, g1:
 const EXIT4 = { 'SURVEY FIELD': { x: 5, z: 2.8, yaw: PI / 2 } };
 const CHUNK = 32, CH = 48, PR = .3, STEP = 1.05, EYE = 1.68;
 const markov = new Markov(CORPORA), digits = new DigitBag();
+let LAYOUT = null, FRESHR = null;
+const walkOk = new WeakMap(), wov = (b, x, z, r) => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1;
+// Old stair fragments survive only where the new street system leaves room.
+const WALK = {
+  ok(p) { if (!p || !LAYOUT) return p; let v = walkOk.get(p); if (v === undefined) { const b = p.bounds; v = ![[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]].some(([x, z]) => LAYOUT.reserved(x, z, 1)); walkOk.set(p, v); } return v ? p : null; },
+  plan(cx, cz, seed) { return WALK.ok(NovaWalkways.plan(cx, cz, seed)); },
+  nearby(x, z, seed, pad = 0) { return NovaWalkways.nearby(x, z, seed, pad).filter((p) => WALK.ok(p)); },
+  reserved(x, z, seed, pad = 0) { return WALK.nearby(x, z, seed, pad).length > 0; },
+  support(x, z, feet, base, seed, step = .38, r = .3) { let top = base; for (const p of WALK.nearby(x, z, seed, r)) for (const b of p.boxes) if (wov(b, x, z, r) && b.y1 <= feet + step + .00001) top = Math.max(top, b.y1); return top; },
+  blocked(x, z, feet, seed, r = .3) { for (const p of WALK.nearby(x, z, seed, r)) for (const b of p.boxes) if (wov(b, x, z, r) && b.y1 > feet + .38001 && b.y0 < feet + 1.7 - .02) return true; return false; },
+  ceiling(x, z, feet, nextFeet, seed, r = .3) { let top = nextFeet; for (const p of WALK.nearby(x, z, seed, r)) for (const b of p.boxes) if (wov(b, x, z, r) && b.y0 >= feet + 1.7 - .001 && b.y0 < top + 1.7) top = b.y0 - 1.7; return top; },
+};
 
 const TABLE = TAXA.ids.map((id, i) => TAXA.lat[i].toUpperCase() + ' ' + TAXA.de[i].toUpperCase()).join(' · ') + ' · OLD RADIO TOWER · FIELD NOTES 57 · NÕVA · ESTONIA · ';
 const GLYPHS = '▖▘▝▗▚▞▌▐░▒▓┼Ŀ';
@@ -207,9 +220,11 @@ function buildAtlas() {
     const family = ['plant-photos','flora','mushroom-photos','bark','rowan'].includes(entry.category) ? 'nature' : ['ina','wall-ai','wildlife','night'].includes(entry.category) || /skin|face/.test(entry.source) ? 'entity' : entry.category === 'biosphere' ? 'machine' : 'interior';
     (CELLS.families[family] ||= []).push(k);
   }
+  // Newer photo textures (Keller, Maschinenhalle, Wohnblock) join the collage material.
+  for (const key of Object.keys((window.NovaSunnyFresh && NovaSunnyFresh.FRESH) || {})) { const n2 = 'fresh/' + key; if (!IMG[n2] || /putz|flechten|lichen|ivy/.test(key)) continue; ASSETS.push(full(n2)); const k = cell(img(n2)); (CELLS.families.fresh ||= []).push(k); CELLS.asset.push(k); }
   // Category balance: the many botanical images cannot drown out machines, rooms and faces.
   const familySize=Math.max(...Object.values(CELLS.families).map(a=>a.length));
-  for (const name of ['machine','interior','entity','nature']) { const a = CELLS.families[name] || []; for(let i=0;i<familySize;i++) if(a.length) CELLS.remix.push(a[i%a.length]); }
+  for (const name of ['machine','interior','entity','nature','fresh','fresh']) { const a = CELLS.families[name] || []; for(let i=0;i<familySize;i++) if(a.length) CELLS.remix.push(a[i%a.length]); }
   const t = new THREE.CanvasTexture(atlas); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   M.page = pageMat(t); M.pageGround = pageMat(t, 0xb7c3ad);
   for (let k = 0; k < 6; k++) { const tt = textAtlas(9001 + k * 7919); M.text.push(pageMat(tt)); M.textGround.push(pageMat(floorTextAtlas(9001 + k * 7919), 0xffffff)); }
@@ -219,7 +234,9 @@ function textAtlas(seed) {
   for (let n = 0; n < 4; n++) {
     const x = (n % 2) * 256, y = Math.floor(n / 2) * 256;
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, 256, 256); ctx.clip();
-    ctx.fillStyle = n % 2 ? '#b5b79d' : '#23392f'; ctx.fillRect(x, y, 256, 256); ctx.fillStyle = n % 2 ? '#25372c' : '#bdc4ae';
+    ctx.fillStyle = n % 2 ? '#b5b79d' : '#23392f'; ctx.fillRect(x, y, 256, 256);
+    { const ph = IMG[['fresh/fWall', 'fresh/brick', 'fresh/fSlab', 'fresh/concreteFacade'][n]]; if (ph) { ctx.globalAlpha = n % 2 ? .62 : .3; ctx.drawImage(ph, x, y, 256, 256); ctx.globalAlpha = n % 2 ? .38 : .5; ctx.fillRect(x, y, 256, 256); ctx.globalAlpha = 1; } }
+    ctx.fillStyle = n % 2 ? '#25372c' : '#bdc4ae';
     if (n === 0) { ctx.font = '12px monospace'; for (let row = 0; row < 20; row++) ctx.fillText(mk.phrase(8), x + 4, y + 13 + row * 13); }
     if (n === 1) { const words = mk.phrase(7).split(' '); ctx.font = 'bold 31px monospace'; for (let row = 0; row < 7; row++) ctx.fillText(words[row % words.length], x + 8, y + 30 + row * 35, 240); }
     if (n === 2) { ctx.font = '11px monospace'; for (let row = 0; row < 22; row++) ctx.fillText(d.string(34), x + 2, y + 11 + row * 12); }
@@ -235,6 +252,7 @@ function floorTextAtlas(seed) {
   for(let n=0;n<4;n++){
     const x=n%2*256,y=Math.floor(n/2)*256;
     g.save();g.beginPath();g.rect(x,y,256,256);g.clip();g.fillStyle=paper[n];g.fillRect(x,y,256,256);
+    {const ph=IMG[['fresh/terrazzo','fresh/concrete','fresh/fFloor','fresh/granite'][n]];if(ph){g.drawImage(ph,x,y,256,256);g.globalAlpha=.4;g.fillRect(x,y,256,256);g.globalAlpha=1;}}
     g.font='9px '+CFONT;g.textBaseline='alphabetic';
     for(let row=0;row<26;row++){
       g.fillStyle=row%9===0?'#748878':ink[n];
@@ -524,11 +542,11 @@ const roadX = (cx, z) => cx * CH + 24 + 7 * Math.sin(z * .045 + cx * 1.7);
 const roadZ = (cz, x) => cz * CH + 24 + 7 * Math.sin(x * .045 + cz * 2.3);
 function statuePlan(cx,cz){
   const p=NovaStatues.plan(cx,cz,GW.seed);
-  return p&&!outsideEdge(p.x,p.z)&&!encounterClearing(p.x,p.z,p.radius)&&!NovaWalkways.reserved(p.x,p.z,GW.seed,p.radius)?p:null;
+  return p&&!outsideEdge(p.x,p.z)&&!encounterClearing(p.x,p.z,p.radius)&&!WALK.reserved(p.x,p.z,GW.seed,p.radius)&&!(LAYOUT&&LAYOUT.reserved(p.x,p.z,p.radius+2))?p:null;
 }
 function statueReserved(x,z,pad=0){return NovaStatues.nearby(x,z,GW.seed,pad).some(p=>statuePlan(p.cx,p.cz));}
 function isRoad(x, z, pad = 0) {
-  if (encounterClearing(x,z,pad) || NovaWalkways.reserved(x,z,GW.seed,pad) || statueReserved(x,z,pad)) return true; const cx = Math.floor(x / CH), cz = Math.floor(z / CH); return Math.abs(x - roadX(cx, z)) < 3 + pad || Math.abs(z - roadZ(cz, x)) < 3 + pad; }
+  if (encounterClearing(x,z,pad) || WALK.reserved(x,z,GW.seed,pad) || statueReserved(x,z,pad)) return true; if (LAYOUT) return LAYOUT.reserved(x, z, pad); const cx = Math.floor(x / CH), cz = Math.floor(z / CH); return Math.abs(x - roadX(cx, z)) < 3 + pad || Math.abs(z - roadZ(cz, x)) < 3 + pad; }
 const DNAMES = { plain: ['THE FLATTENED CITY', 'EMPTY COURTYARD', 'WATER MEMORY', 'FOREST ADDRESS'], blocks: ['TEXTURE DEBRIS', 'REPETITION WORKS', 'THE SENTENCE ARCHIVE'], buildings: ['MISREGISTERED HOUSING', 'SERIAL HALL', 'STAIRS TO NOWHERE'] };
 const DIST = new Map();
 function district(cx, cz) {
@@ -682,6 +700,8 @@ function buildFloor(cx, cz, kind, fl, ft) {
   const x0=cx*CH,z0=cz*CH,ts=kind==='blocks'?1:1.5,o={};
   for(let z=0;z<CH;z+=ts)for(let x=0;x<CH;x+=ts){
     const ax=x0+x,az=z0+z;if(outsideEdge(ax,az))continue;
+    const pv=LAYOUT&&LAYOUT.paved(ax+ts/2,az+ts/2);
+    if(pv){if(pv.kind==='hall'||pv.kind==='plaza')continue;if(!(pv.kind==='boulevard'&&pv.line.d<1.1)){FRESHR.floorTile(pv,ax,az,ts,0);continue;}}
     let y=0;
     if(kind==='blocks'){
       tileInfo(ax,az,o);if((o.flags&F_VOID)&&P.holes)continue;
@@ -693,7 +713,7 @@ function buildFloor(cx, cz, kind, fl, ft) {
   }
 }
 function buildWalkways(cx,cz,group,ti){
-  const plan=NovaWalkways.plan(cx,cz,GW.seed);if(!plan)return null;
+  const plan=WALK.plan(cx,cz,GW.seed);if(!plan)return null;
   const mesh=new Mesher();let i=0;
   for(const b of plan.boxes){
     const w=b.x1-b.x0,h=b.y1-b.y0,d=b.z1-b.z0;
@@ -723,7 +743,7 @@ function buildPlots(cx, cz, centers, dType, surf, text, solids, r) {
     }
   }
   for (const c of centers) {
-    const [x, z] = c; if(NovaWalkways.reserved(x0+x,z0+z,GW.seed,6)||statueReserved(x0+x,z0+z,6))continue; r = c[2] != null ? mulberry(c[2]) : r0; yo = c[3] || 0;
+    const [x, z] = c; if(WALK.reserved(x0+x,z0+z,GW.seed,6)||statueReserved(x0+x,z0+z,6))continue; r = c[2] != null ? mulberry(c[2]) : r0; yo = c[3] || 0;
     const type = r() < .5 ? dType % 10 : Math.floor(r() * 10), w = range(3.2, 6.2), h = range(2.7, 6.7);
     if (type === 0) {
       wall(x, z - 2.7, w, h, 0, false, 8); wall(x - 2.7, z, w, h * .8, 0, true, 9);
@@ -764,7 +784,7 @@ function buildGlitchChunk(cx, cz) {
   const fl = new Mesher(), ft = new Mesher(), surf = new Mesher(), text = new Mesher(), ti = (hash3(cx, cz, 5) * M.text.length) | 0;
   R = mulberry((Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ GW.seed) | 0);
   const r = R, x0 = cx * CH, z0 = cz * CH;
-  buildFloor(cx, cz, d.kind, fl, ft);
+  FRESHR && FRESHR.beginFloor(); buildFloor(cx, cz, d.kind, fl, ft); if (FRESHR) { FRESHR.endFloor(g); FRESHR.buildChunk(cx, cz, g); }
   if (d.kind === 'blocks') {
     for (let lz = 0; lz < CH; lz++) for (let lx = 0; lx < CH; lx++) {
       const tx = x0 + lx, tz = z0 + lz;
@@ -831,7 +851,7 @@ function buildGlitchChunk(cx, cz) {
     const b0 = src[gIndex(cx * CH + s * 7, cz * CH + s * 3, 2, L)], b1 = src[gIndex(cx * CH + s * 5 + 1, cz * CH + s * 11, 2, L)], b2 = src[gIndex(cx * CH + s * 13 + 2, cz * CH + s, 2, L)];
     if (hash3(cx * 7 + s, cz * 13, b0) > .8) continue;
     const tx = x0 + ((b0 * 7 + s * 13) % CH), tz = z0 + ((b1 * 5 + s * 29) % CH);
-    if (outsideEdge(tx, tz) || NovaWalkways.reserved(tx,tz,GW.seed,4)||statueReserved(tx,tz,4)) continue;
+    if (outsideEdge(tx, tz) || WALK.reserved(tx,tz,GW.seed,4)||statueReserved(tx,tz,4)) continue;
     const sx = (b2 & 1) ? 1 : -1, sy = (b2 & 2) ? 1 : -1, sz = (b2 & 4) ? 1 : -1, md = (b2 >> 3) % 4;
     const pred = (v) => (md === 1 || v.y * sy > 0) && (md === 0 || v.x * sx > 0) && (md < 2 || v.z * sz > 0);
     const dir = V3((b0 % 9) - 4, (b1 % 9) - 2, (b2 % 9) - 4); if (dir.lengthSq() < .5) dir.set(0, 1, 0);
@@ -869,7 +889,8 @@ function buildGlitchChunk(cx, cz) {
 
 function blockedGlitch(x, z, feet) {
   if (pl.under) return false;
-  if(NovaWalkways.blocked(x,z,feet,GW.seed,PR))return true;
+  if(WALK.blocked(x,z,feet,GW.seed,PR))return true;
+  if(LAYOUT&&LAYOUT.blocked(x,z,feet,PR))return true;
   for (const ox of [-PR, PR]) for (const oz of [-PR, PR]) if (surfaceAt(x + ox, z + oz) > feet + STEP) return true;
   if (districtAt(x, z).kind === 'blocks') {
     const tx = tileOf(x), tz = tileOf(z), o = {};
@@ -891,7 +912,7 @@ function blockedGlitch(x, z, feet) {
   }
   return false;
 }
-function walkHeightAt(x,z,feet,step=.38){return NovaWalkways.support(x,z,feet,surfaceAt(x,z),GW.seed,step,PR);}
+function walkHeightAt(x,z,feet,step=.38){const base=surfaceAt(x,z),a=WALK.support(x,z,feet,base,GW.seed,step,PR);return LAYOUT?Math.max(a,LAYOUT.support(x,z,feet,base,step,PR)):a;}
 function groundHere() { return mode === 'glitch' ? (pl.under ? -22 : walkHeightAt(pl.x,pl.z,pl.y,pl.grounded?.38:.02)) : 0; }
 function wading() { if (mode !== 'glitch' || pl.under || districtAt(pl.x, pl.z).kind !== 'blocks') return false; const o = tileInfo(tileOf(pl.x), tileOf(pl.z), TI); return (o.flags & F_WATER) && !(o.flags & F_WALK); }
 
@@ -907,8 +928,10 @@ function prepare(){
 function enter(source){
  prepare();GW.src=enc(JSON.stringify(source));GW.seed=(GW.src.length*131+GW.src[0]*7+GW.src[GW.src.length-1])|0;GW.area='Päikeselinn';GW.shift=[...GW.area].reduce((a,c)=>a+c.charCodeAt(0),0)%GT.length;
  DIST.clear();clearingCache.clear();setByteTextures(GW.src);mode='glitch';
- const x=roadX(0,30),z=roadZ(0,x)+2;Object.assign(pl,{x,z,y:9,vy:0,yaw:0,pitch:0,grounded:false,under:false,spectator:false,jump:false});
- setChunkKind('glitch');clearChunks();horizonKey='';streamChunks(9);
+ LAYOUT=NovaSunnyLayout.create(GW.seed);
+ FRESHR=NovaSunnyFresh.create({THREE,IMG,layout:LAYOUT,M,statues:npcStatues,makeText(){const m=new Mesher();return{box:(...a)=>m.box(...a),flush:(group)=>m.mesh(M.text[0],group,'surface')};}});FRESHR.setRoot(glitch);
+ const sp=LAYOUT.spawn(),x=sp.x,z=sp.z;Object.assign(pl,{x,z,y:9,vy:0,yaw:0,pitch:0,grounded:false,under:false,spectator:false,jump:false});
+ setChunkKind('glitch');clearChunks();horizonKey='';streamChunks(9);FRESHR.prewarm(x,z);
  return {...pl};
 }
 function move(dt,input,limit){
@@ -923,14 +946,16 @@ function move(dt,input,limit){
   const next=limit?.(before,{x:pl.x,z:pl.z});if(next){pl.x=next.x;pl.z=next.z;}
   if(input.jump&&pl.grounded){pl.vy=5.2;pl.grounded=false;}
   const ground=groundHere();pl.vy-=15*dt;
-  const nextY=pl.y+pl.vy*dt,ceiling=pl.vy>0?NovaWalkways.ceiling(pl.x,pl.z,pl.y,nextY,GW.seed,PR):nextY;
+  const nextY=pl.y+pl.vy*dt,ceiling=pl.vy>0?Math.min(WALK.ceiling(pl.x,pl.z,pl.y,nextY,GW.seed,PR),LAYOUT?LAYOUT.ceiling(pl.x,pl.z,pl.y,nextY,PR):nextY):nextY;
   if(ceiling<nextY)pl.vy=0;pl.y=ceiling;
   if(pl.y<=ground){pl.y=ground;pl.vy=0;pl.grounded=true;}else pl.grounded=pl.y-ground<.03;
+  // Endless stair shafts: the top landing is the bottom landing.
+  if(LAYOUT)for(const L of LAYOUT.loopsNear(pl.x,pl.z))if(pl.x>L.x0&&pl.x<L.x1&&pl.z>L.z0&&pl.z<L.z1&&pl.y>L.y0&&pl.y<L.y1){pl.x+=L.dx;pl.y+=L.dy;pl.z+=L.dz;pl.looped=(pl.looped||0)+1;break;}
  }
  const distance=Math.hypot(pl.x-before.x,pl.z-before.z);pl.bob+=distance*2.1;streamChunks(1);return distance;
 }
-return{scene,prepare,enter,move,pl,P,GW,chunks,materials:M,statuePlan,surfaceAt,walkHeightAt,blocked:blockedGlitch,
- update(dt,camera,cull=true){windTime.value+=dt;sunDisc.position.copy(camera.position).addScaledVector(sunDirection,900);
+return{scene,prepare,enter,move,pl,P,GW,chunks,materials:M,statuePlan,surfaceAt,walkHeightAt,blocked:blockedGlitch,get layout(){return LAYOUT;},get fresh(){return FRESHR;},
+ update(dt,camera,cull=true){windTime.value+=dt;if(FRESHR)FRESHR.update(pl.x,pl.z,dt);sunDisc.position.copy(camera.position).addScaledVector(sunDirection,900);
   // Mask views drift and fold the camera, so they keep every chunk drawn.
   if(cull){camera.updateMatrixWorld();cullFrustum.setFromProjectionMatrix(cullMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
   for(const im of CULLED){if(!cull){im.visible=true;continue;}cullSphere.copy(im.userData.novaCullSphere).applyMatrix4(im.matrixWorld);cullSphere.radius+=3;im.visible=cullFrustum.intersectsSphere(cullSphere);}},

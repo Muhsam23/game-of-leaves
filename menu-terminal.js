@@ -488,7 +488,7 @@ function paneQuit(p){
 
 /* ===================== Debug: every control of #debugMenu ===================== */
 function paneDebug(p){
- p.innerHTML=head('DEBUG','nur für Entwicklung')+'<h3>SPRINGEN ZU</h3><div class="nt-grid" id="ntDPl"></div><h3>ORTE UND WELT</h3><div class="nt-grid" id="ntDW"></div><h3>BEOBACHTEN</h3><div class="nt-grid" id="ntDO"></div><h3>KAMERAS</h3><div class="nt-set" id="ntDC"></div><h3>MESSWERTE</h3><div id="ntDStat" class="dim"></div><div class="nt-log" id="ntDLog"></div>';
+ p.innerHTML=head('DEBUG','nur für Entwicklung')+'<h3>SPRINGEN ZU</h3><div class="nt-grid" id="ntDPl"></div><h3>ORTE UND WELT</h3><div class="nt-grid" id="ntDW"></div><h3>BEOBACHTEN</h3><div class="nt-grid" id="ntDO"></div><h3>NACHTFIGUREN</h3><div class="nt-grid" id="ntDN"></div><h3>KAMERAS</h3><div class="nt-set" id="ntDC"></div><h3>MESSWERTE</h3><div id="ntDStat" class="dim"></div><div class="nt-log" id="ntDLog"></div>';
  const dm=byId('debugMenu');
  const mirror=(orig,parent,label,after=null)=>{const b=document.createElement('button');b.type='button';b.className='tb';b.dataset.src=orig.id||'';b.textContent=label||orig.textContent.trim();
   b.onclick=()=>{if(orig.disabled||(after&&!ready())){msg(ready()?'Gerade nicht verfügbar.':'Die Welt wird noch geladen …');return;}dlog(b.textContent.toLowerCase());orig.click();after?.();};b._orig=orig;parent.appendChild(b);return b;};
@@ -496,7 +496,14 @@ function paneDebug(p){
  const NAME={flySpectateStart:'VERMESSER BEOBACHTEN',flyStart:'ZUSCHAUERMODUS'};
  for(const b of dm.querySelectorAll('[data-view]'))mirror(b,byId('ntDPl'),PLACE[b.dataset.view]||b.textContent.trim().toUpperCase(),()=>{if(!menuEl.hidden)startBtn.click();});
  for(const b of dm.querySelectorAll('button.minor'))mirror(b,byId('ntDW'));
- for(const b of dm.querySelectorAll('button.secondary'))if(!b.closest('.animal-options')&&b.id!=='debugMenuBack')mirror(b,byId('ntDO'),NAME[b.id]);
+ for(const b of dm.querySelectorAll('button.secondary'))if(!b.closest('.animal-options')&&!b.classList.contains('night-npc')&&!b.classList.contains('extra-debug')&&b.id!=='debugMenuBack')mirror(b,byId('ntDO'),NAME[b.id]);
+ // v118: each night entity directly (game.js NIGHT_NPCS); by day the night is switched on first.
+ for(const b of dm.querySelectorAll('button.night-npc'))mirror(b,byId('ntDN'));
+ // v119: Sunnytown, credits and bunker each under their own heading, after the night figures.
+ {let at=byId('ntDN');const groups=new Map();
+  for(const b of dm.querySelectorAll('button.extra-debug')){const g=b.dataset.group||'MEHR';
+   if(!groups.has(g)){const h=document.createElement('h3');h.textContent=g;const d=document.createElement('div');d.className='nt-grid';at.after(h,d);at=d;groups.set(g,d);}
+   mirror(b,groups.get(g));}}
  for(const box of dm.querySelectorAll('.animal-options')){
   const label=box.querySelector('label')?.textContent||'',sel=box.querySelector('select'),btn=box.querySelector('button');if(!sel)continue;
   const span=document.createElement('span'),copy=document.createElement('select');

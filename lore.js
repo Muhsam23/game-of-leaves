@@ -38,7 +38,8 @@ add('LHT_03',N.lighthouse.x+3.95,N.lighthouse.base+N.lighthouse.height,N.lightho
 // v88: PIG_02 lay inside a closed pen; PIG_01 was hidden in a grass tuft. Both now
 // lie on open, walkable ground of the ruin, clear of plants.
 for(const [id,x,z,yaw]of [['PIG_01',111,244,.91],['PIG_02',113.5,253.5,-1.83]])add(id,x,T.height(x,z),z,yaw,{terrain:true});
-add('RAD_01',L.towerRoom.x-3.23,L.towerRoom.floorY,L.towerRoom.z-2.18,.31);
+// v119: RAD_01 lay where the bunker stair now opens; it lies at the back wall beside it.
+add('RAD_01',L.towerRoom.x-.62,L.towerRoom.floorY,L.towerRoom.z-2.45,.31);
 add('RAD_03',L.towerRoom.x+3.11,L.towerRoom.floorY,L.towerRoom.z-2.29,-1.77);
 const ruinX=-84.2,ruinZ=T.shore(-86)+18;
 add('RUIN_01',ruinX,T.height(ruinX,ruinZ),ruinZ,.93,{terrain:true});
