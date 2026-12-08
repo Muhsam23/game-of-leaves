@@ -9,6 +9,8 @@ let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'default',failIfMajorPerformanceCaveat:false});}
 catch(e){$('loadStatus').textContent='3D graphics are unavailable. Enable hardware acceleration or try another browser.';$('start').textContent='TRY AGAIN';$('start').disabled=false;$('start').onclick=()=>location.reload();return;}
 renderer.localClippingEnabled=true;renderer.setPixelRatio(1);renderer.outputEncoding=THREE.sRGBEncoding;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+// debug: ?progtrace records where each shader program was created (window.__progTrace)
+if(/[?&]progtrace\b/.test(location.search)){const a=renderer.info.programs,push=a.push;window.__progTrace=[];a.push=function(p){window.__progTrace.push([Math.round(performance.now()),p.name,(new Error().stack||'').split('\n').slice(2,12).map(s=>s.trim().replace(/^at /,'').replace(/https?:\/\/[^/]+\//,'').slice(0,80)).join(' < ')]);return push.apply(this,arguments);};}
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x9ca9a5,.027);scene.background=scene.fog.color;
 const camera=new THREE.PerspectiveCamera(67,1,.08,1300);camera.rotation.order='YXZ';
 const ambient=new THREE.HemisphereLight(0xc4d2cf,0x38432c,.82);scene.add(ambient);
@@ -40,7 +42,7 @@ function applyWorldPhase(){
  if(journey.night)scene.fog.density=.064-.008*vision;
  waterUniforms.fogDensity.value=scene.fog.density;
 }
-function beginNight(){if(journey.night)return;journey.night=true;applyWorldPhase();$('debugNight').textContent='NACHT AKTIV';$('debugNight').disabled=true;}
+function beginNight(){if(journey.night)return;journey.night=true;applyWorldPhase();$('debugNight').textContent='NACHT AKTIV';$('debugNight').disabled=true;prepareNight();}
 let eyeRooms=null,eyeRoomHouse=false,eyeReturnPortal=null;
 let ending=false,endingTime=0,baseFov=67,mushroomOpen=false,mushroomReturn=false,plantReturn=false,escapeEnding=null;
 let animalSpectator=-1,inaSpectator=false,npcSpectator=null,crosshairEnabled=true,walkCameraY=player.walkY+1.68;
@@ -379,11 +381,17 @@ const forage=M.createWorld(THREE,scene,population,inventory,(x,z)=>T.paeikeselin
 for(const material of new Set([...forage.models.values()].map(m=>m.material)))window.NovaInterference.applyBreathing(material,windTime);
 forage.plant.traverse(o=>{if(o.isMesh)window.NovaInterference.applyBreathing(o.material,windTime);});
 // v101: the new head and fitted body (Karin Teststation) on the classic Karin: forest apartment and ending.
-function upgradeKarin(model){if(!model||!window.NovaKarinHead)return;window.NovaKarinBody?.apply(model);const maps={},done=()=>{if(maps.face&&maps.hair)window.NovaKarinHead.attach(model,maps.face,maps.hair);};
- loader.load('assets/karin-face-source.png',t=>{maps.face=t;done();});loader.load('assets/karin-hair-back-source.png',t=>{maps.hair=t;done();});}
+// v120: the face and hair photos load once, with the world; the head goes on at once when they are there
+// (the credits wait for them behind their loading screen, so the old head never shows).
+const karinMaps={face:null,hair:null,waiting:[]};
+loader.load('assets/karin-face-source.png',t=>{karinMaps.face=t;karinMapsReady();});loader.load('assets/karin-hair-back-source.png',t=>{karinMaps.hair=t;karinMapsReady();});
+function karinMapsReady(){if(karinMaps.face&&karinMaps.hair)for(const f of karinMaps.waiting.splice(0))f();}
+function upgradeKarin(model){if(!model||!window.NovaKarinHead)return;window.NovaKarinBody?.apply(model);
+ const put=()=>{if(model.novaHead)return;window.NovaKarinHead.attach(model,karinMaps.face,karinMaps.hair);model.novaHead=true;};
+ if(karinMaps.face&&karinMaps.hair)put();else karinMaps.waiting.push(put);}
 const apartmentEvents=window.NovaApartmentEvents.create(THREE,scene,S,textures.karinAtlasClassic,{ground:T.height,blocked,mushrooms:forage.records,isAvailable:r=>!inventory.harvested.has(r.uid),gather:r=>inventory.harvest(r)});
 
-const flashlight=window.NovaFlashlight.create(THREE,scene,C,blocked);
+const flashlight=window.NovaFlashlight.create(THREE,scene,C,blocked,texture);
 // v118: the lantern of the end credits where it stands there, beside the parked car past the east end of the
 // bridge (15 m on, 3.6 m beside the road), lit at night (night-lantern.js); and the straight way to it from
 // the corner of the factory nearest to it, across which the barrier nets hang.
@@ -717,7 +725,21 @@ function forestFigureSpot(minD,maxD){
  return null;
 }
 let forestCalls=0;
-function placeForestFigures(){
+// v120: at the start of the night the three stand well apart: in three directions about a third of a
+// circle apart (a random turn for the whole), at 75–105, 100–130 and 125–155 m, at least 70 m from each
+// other, so they do not come from one side or as a group.
+function spreadFigureSpot(kind,index,base,placed){
+ const bands=[[75,105],[100,130],[125,155]],[lo,hi]=bands[index];
+ for(let i=0;i<260;i++){const a=base+index*2.094+(Math.random()-.5)*.9*(i<160?1:2.4),d=lo+Math.random()*(hi-lo),x=player.x+Math.sin(a)*d,z=player.z+Math.cos(a)*d,e=T.env(x,z);
+  if(e.d<60||e.wet>.72||T.inSettlement(x,z,6)||C.contains(x,z)||T.inRuin(x,z,2)||N.near(x,z,8)||blocked(x,z))continue;
+  if(placed.some(p=>Math.hypot(p.x-x,p.z-z)<70)&&i<200)continue;return{x,z,yaw:a+Math.PI};}
+ return forestFigureSpot(60,150);
+}
+function placeForestFigures(spread=false){
+ if(spread&&!forestFigures.list.length){
+  const kinds=['suit','flicker','mouth'].sort(()=>Math.random()-.5),base=Math.random()*Math.PI*2,placed=[];
+  kinds.forEach((kind,i)=>{const p=spreadFigureSpot(kind,i,base,placed);if(p){placed.push(p);forestFigures.spawn(kind,p.x,p.z,p.yaw);}});
+ }
  for(const kind of ['suit','flicker','mouth']){
   const f=forestFigures.list.find(q=>q.kind===kind);
   if(!f){const p=forestFigureSpot(60,140);if(p)forestFigures.spawn(kind,p.x,p.z,p.yaw);}
@@ -727,7 +749,7 @@ function placeForestFigures(){
 function updateForestFigures(dt){forestCalls++;
  const on=journey.night&&!factoryTravel.active&&!ending&&!escapeEnding?.active;
  if(!on){for(const f of forestFigures.list)forestFigures.step(f,dt,player,false,false);return;}
- placeForestFigures();
+ placeForestFigures(true);
  // v118: while one of them is watched (debug camera) they keep walking their rounds; they only hunt a player.
  const live=playing&&!spectator&&!gameOver&&!towerTravel.active,roam=playing&&!gameOver&&!towerTravel.active;
  for(const f of forestFigures.list){forestFigures.step(f,roam?dt:0,player,live,true);if(f.kind==='flicker'&&f.distance<70)Sound?.prepareScream?.('flicker');}
@@ -768,10 +790,23 @@ function endGame(reason,poisoned=false){
 }
 
 function showEndingActions(){
- const state=escapeEnding?.state;$('endingActions').hidden=!state?.active||state.playing;$('endingContinue').hidden=!!state?.complete;
- if(!$('endingActions').hidden)(state.complete?$('endingReplay'):$('endingContinue')).focus();
+ const state=escapeEnding?.state;
+ // v120: when the film has run out: the end screen (ENDE), not the old row of buttons.
+ if(state?.active&&state.complete){$('endingActions').hidden=true;if($('endScreen').hidden)showEndScreen();return;}
+ $('endingActions').hidden=!state?.active||state.playing;$('endingContinue').hidden=!!state?.complete;
+ if(!$('endingActions').hidden)$('endingContinue').focus();
 }
+// v120: after the credits: ENDE in the terminal look of the game-over screen, the user's lighthouse picture
+// on the left, on the right about fifty words written anew each time like the game-over text.
+function showEndScreen(){
+ const pic=$('endPic'),path='assets/ende-leuchtturm.webp';if(!pic.getAttribute('src'))pic.src=window.NOVA_ASSET_DATA?.[path]||path;
+ const box=$('endText');box.replaceChildren();
+ try{const r=window.NovaGameOverText?.generate(window.NovaBackroomDoors?.trueRandom||Math.random,{min:44,max:56});for(const t of r?.paragraphs||[]){const p=document.createElement('p');p.textContent=t;box.appendChild(p);}}catch(e){console.warn('end text',e);}
+ box.scrollTop=0;$('endingActions').hidden=true;$('endingAudioRetry').hidden=true;$('endScreen').hidden=false;$('endRestart').focus();
+}
+$('endRestart').addEventListener('click',()=>restartGame());$('endMenu').addEventListener('click',()=>restartGame(true));
 function startEscapeEnding(){
+ if(creditsLoading)return;
  fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);apartmentEvents.close();clearMovement();playing=false;observation=false;inventoryOpen=false;plantReturn=false;
  for(const id of ['menu','observation','inventory','mushroomObservation','gameOver'])$(id).hidden=true;
  document.body.classList.remove('menu-open','inventory-open','mushroom-open','game-over','world-playing');document.body.classList.add('escape-ending');
@@ -779,8 +814,26 @@ function startEscapeEnding(){
  if(document.pointerLockElement)document.exitPointerLock();
  // v119: the new credits (Abspann test station 5, version "Test v6"): one long take to the car, the
  // Blender sedan and lantern, the endless forest road; same interface as v117's NovaEscapeEnding.
- if(!escapeEnding)escapeEnding=(window.NovaEscapeEndingV6||window.NovaEscapeEnding).create({THREE,renderer,texture,upgradeKarin,sound:Sound,resources:{floraModels,population,windTime},onComplete:showEndingActions,onAudioFailure:failed=>{$('endingAudioRetry').hidden=!failed;}});
- escapeEnding.start();resize();showEndingActions();
+ // v120: built and prepared behind the loading screen first (creditsSteps); the film starts only when its
+ // world is built, its textures, the new Karin's head and the music are there and every shot was drawn once.
+ $('endScreen').hidden=true;$('endingActions').hidden=true;creditsLoading=true;
+ stageLoading(creditsSteps(),()=>{creditsLoading=false;if(!escapeEnding){restartGame(true);return;}lookControls.reset();escapeEnding.start();resize();showEndingActions();});
+}
+function creditsSteps(){
+ const steps=[],until=(test,seconds)=>{let t0=0;return()=>{if(!t0)t0=performance.now();return test()||performance.now()-t0>seconds*1000;};};
+ steps.push(()=>{if(!escapeEnding)escapeEnding=(window.NovaEscapeEndingV6||window.NovaEscapeEnding).create({THREE,renderer,texture,upgradeKarin,sound:Sound,resources:{floraModels,population,windTime},onComplete:showEndingActions,onAudioFailure:failed=>{$('endingAudioRetry').hidden=!failed;}});
+  const pic=$('endPic'),path='assets/ende-leuchtturm.webp';if(!pic.getAttribute('src'))pic.src=window.NOVA_ASSET_DATA?.[path]||path;});
+ steps.push(until(()=>!escapeEnding.pendingTextures||escapeEnding.pendingTextures()===0,25));
+ steps.push(until(()=>escapeEnding.karinHead!==false,25));
+ steps.push(until(()=>escapeEnding.musicReady!==false,8));
+ steps.push(()=>{resize();});
+ // v120: all programs of the ending linked at once (parallel), before the shots are drawn unseen
+ {let linked=0;steps.push(()=>{
+  if(linked===0){if(!escapeEnding.linkPasses||!window.NovaRenderWarmup?.prelink)return true;linked=1;
+   window.NovaRenderWarmup.prelink(renderer,escapeEnding.linkPasses(),escapeEnding.linkRoots,()=>{linked=2;stageLoad.part=0;},(k,n)=>{stageLoad.part=n?k/n:0;});}
+  return linked===2;});}
+ for(let i=0;i<16;i++)steps.push(()=>{if(escapeEnding.warmStep){if(i<escapeEnding.warmSteps)escapeEnding.warmStep(i);}else if(i===0)escapeEnding.warm?.();});
+ return steps;
 }
 $('endingContinue').addEventListener('click',()=>{escapeEnding?.resume();showEndingActions();});
 $('endingReplay').addEventListener('click',()=>{escapeEnding?.start();showEndingActions();});
@@ -789,7 +842,7 @@ $('endingMenu').addEventListener('click',()=>restartGame(true));
 $('endingAudioRetry').addEventListener('click',()=>{audioStart();Sound?.setMode('ending');escapeEnding?.retryAudio();});
 
 function restartGame(toMenu=false){sessionPlay=0;if(!restoringSave){playTime=0;lastAutosave=0;}for(const [name,part]of saveParts)try{part.reset?.();}catch(e){console.warn('reset part',name,e);}maskRoom.reset();paeikeselinn.reset();resetSunny();missingno.reset();
- escapeEnding?.reset();document.body.classList.remove('escape-ending');$('endingActions').hidden=true;$('endingAudioRetry').hidden=true;plantReturn=false;closeEyeRoom();
+ escapeEnding?.reset();document.body.classList.remove('escape-ending');$('endingActions').hidden=true;$('endingAudioRetry').hidden=true;$('endScreen').hidden=true;plantReturn=false;closeEyeRoom();
  Object.assign(journey,{night:false,crossing:false,escaped:false});nightEntities.reset();nightHouse.reset();biosphere.reset(player);biosphereFigure.reset();backroomDoors.reset();blissRoom.reset();forestFigures.clear();paperNotes.reset();dayNotesPlaced=false;houseCameraReturn=null;$('debugNight').textContent='AUF NACHT UMSCHALTEN';$('debugNight').disabled=false;
  inaDialogue.reset();ina.reset();gameOver=false;ending=false;endingTime=0;fieldDoorAnim=null;carBusy=false;bridgeCar.close();psiloNearby=false;mazeEncounter.reset();wildlife.reset();visions.reset();interference.reset();$('gameOver').classList.remove('poison-ending');vermesser.dying=false;found.clear();mushroomsSeen.clear();inventory.reset();apartmentPickups.reset();apartmentEvents.reset();flashlight.reset();updateFlashlightUi();kopffuessler.reset();inventorySelection=null;inventoryNearby=null;inventoryOpen=false;forage.refresh(player.x,player.z,true);$('discovered').textContent=`FIELD NOTES   0 / ${taxa.length}`;
  $('gameOver').hidden=true;document.body.classList.remove('game-over');S.resetRadios();apartmentToys.resetDay(S,apartmentPickups.records);Sound?.resetWorld?.();placeView('bridge');if(toMenu===true)pause();else start();
@@ -959,7 +1012,7 @@ function updateAudioUi(){const a=Sound?.getState();$('sound').textContent='SOUND
 function audioStart(){try{if(!Sound?.init())throw new Error('Audio unavailable');Sound.setMode(playing?'world':observation?'observation':'menu');Sound.setEnabled(true);if(worldBuilt)maskRoom.activateAudio();}catch(e){soundEnabled=false;Sound?.setEnabled(false);}updateAudioUi();}
 function audioStop(){maskRoom.mute();Sound?.setEnabled(false);updateAudioUi();}
 function start(captureMouse=true){if(escapeEnding?.active){escapeEnding.resume();showEndingActions();return;}if(!ready||gameOver)return;document.body.classList.remove('title-screen');plantReturn=false;fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');interference.reset();playing=true;observation=false;inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');$('observation').hidden=true;$('menu').hidden=true;document.body.classList.remove('menu-open');clearMovement();if(captureMouse)capture();Sound?.setMode('world');if(soundEnabled)audioStart();}
-function pause(){maskRoom.mute();if(escapeEnding?.active){escapeEnding.pause();showEndingActions();return;}if(gameOver)return;if(playing)autosave();fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');vermesserFx.style.opacity=0;playing=false;observation=false;clearMovement();Sound?.setMode('menu');$('menu').hidden=false;$('observation').hidden=true;document.body.classList.add('menu-open');$('start').textContent='Resume';window.NovaMenu?.show(null,false);$('start').focus();if(document.pointerLockElement)document.exitPointerLock();}
+function pause(){if(stageLoad.on&&creditsLoading)return;maskRoom.mute();if(escapeEnding?.active){escapeEnding.pause();showEndingActions();return;}if(gameOver)return;if(playing)autosave();fieldKit.close(false);documentReader.close(false);inaDialogue.close(false);mushroomOpen=false;$('mushroomObservation').hidden=true;document.body.classList.remove('mushroom-open');inventoryOpen=false;inventoryNearby=null;$('inventory').hidden=true;document.body.classList.remove('inventory-open');vermesserFx.style.opacity=0;playing=false;observation=false;clearMovement();Sound?.setMode('menu');$('menu').hidden=false;$('observation').hidden=true;document.body.classList.add('menu-open');$('start').textContent='Resume';window.NovaMenu?.show(null,false);$('start').focus();if(document.pointerLockElement)document.exitPointerLock();}
 function updateSpectatorUi(){document.body.classList.toggle('spectator',spectator);document.body.classList.toggle('fly-spectator',flySpectator);document.body.classList.toggle('animal-spectator',animalSpectator>=0);document.body.classList.toggle('ina-spectator',inaSpectator);$('inaSpectateStart').textContent=inaSpectator?'ZURÜCK INS SPIEL · N':'FIGUR BEOBACHTEN · N';$('inaSpectateStart').setAttribute('aria-pressed',String(inaSpectator));if(animalSpectator>=0)$('animalTarget').value=String(animalSpectator);$('spectatorBtn').textContent=spectator&&!flySpectator?'WALK':'SPECTATOR';$('spectatorBtn').setAttribute('aria-pressed',String(spectator&&!flySpectator));$('flySpectatorBtn').textContent=flySpectator?'WALK':'FOLLOW';$('flySpectatorBtn').setAttribute('aria-pressed',String(flySpectator));}
 // New NPCs register one live target provider and appear in the same selector.
 const npcTargets=new Map();let npcTargetPose=null,npcPreview=null;
@@ -1175,7 +1228,7 @@ document.addEventListener('nova-audio-state',updateAudioUi);
 $('menu').addEventListener('pointerdown',e=>{if(soundEnabled&&!['sound','start','flyStart','flySpectateStart'].includes(e.target.id))audioStart();});
 $('menu').addEventListener('click',e=>{if(soundEnabled&&!playing&&!observation&&e.target.id!=='sound')audioStart();});
 $('menu').addEventListener('keydown',e=>{if(soundEnabled&&!e.repeat)audioStart();});
-addEventListener('keydown',e=>{if(escapeEnding?.active){if(e.code==='Escape'){e.preventDefault();if(escapeEnding.state.playing)escapeEnding.pause();else escapeEnding.resume();showEndingActions();}return;}if(!playing&&!$('menu').hidden)return;if(!playing&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)&&e.code!=='Escape')return;if(fieldKit.key(e))return;if(documentReader.key(e))return;if(playing&&cellar.key(e,player))return;if(playing&&bunkerKeyEvent(e))return;if(inaDialogue.isOpen){
+addEventListener('keydown',e=>{if(stageLoad.on){if(e.code==='Escape'||e.code==='KeyF')e.preventDefault();return;}if(escapeEnding?.active){if(e.code==='Escape'){e.preventDefault();if(escapeEnding.state.playing)escapeEnding.pause();else escapeEnding.resume();showEndingActions();}return;}if(!playing&&!$('menu').hidden)return;if(!playing&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)&&e.code!=='Escape')return;if(fieldKit.key(e))return;if(documentReader.key(e))return;if(playing&&cellar.key(e,player))return;if(playing&&bunkerKeyEvent(e))return;if(inaDialogue.isOpen){
  if(e.code==='Escape'){e.preventDefault();inaDialogue.close();}
  else if(e.code==='KeyE'&&!e.repeat&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();inaDialogue.answer();}
  return;
@@ -1267,10 +1320,21 @@ function positionCamera(dt=0){
  if(fall.active)walkCameraY=Math.max(eyeY,fall.y+1.68);else if(onStairs&&dt>0&&Math.abs(eyeY-walkCameraY)<1.5)walkCameraY+=(eyeY-walkCameraY)*(1-Math.exp(-dt*14));else walkCameraY=eyeY;
  camera.position.set(player.x,spectator?player.flyY:walkCameraY+jump.state.height+(moving&&!onStairs?Math.sin(player.bob)*.024:0),player.z);camera.rotation.set(player.pitch,player.yaw,playing&&!spectator?apartmentEvents.roll:0,'YXZ');const altitude=Math.max(0,camera.position.y-T.height(player.x,player.z));scene.fog.density=spectator?.027-smooth(20,110,altitude)*.018:towerTravel.active?.027-smooth(8,88,player.walkY-L.tower.y)*.018:N.near(player.x,player.z,5)?.027-smooth(3,18,player.walkY-N.lighthouse.base)*.014:.027;waterUniforms.fogDensity.value=scene.fog.density;}
 // v110: interaction hints show only the bound letters (use, take), faint, at the bottom right.
-const keyHintEl=$('keyHint');let keyHintText=null,keyLetters=null,keyLettersAt=-1e9;
+const keyHintEl=$('keyHint');let keyHintText=null,keyLetters=null,keyLettersAt=-1e9;const torchHintEl=$('torchHint');
 function keyLetter(code,fallback){code=code||fallback;return/^Key[A-Z]$/.test(code)?code.slice(3).toLowerCase():/^Digit\d$/.test(code)?code.slice(5):/^Mouse\d$/.test(code)?['lmt','mmt','rmt'][+code.slice(5)]||'maus':code.replace(/(Left|Right)$/,'').toLowerCase();}
+// v120: with the torch in the bag at night "Taschenlampe F" (the bound key) shows faintly at the bottom
+// centre for ten seconds of play, then fades out (#torchHint). Once per night, again after a new pick-up.
+let torchHintArmed=true,torchHintLeft=0,torchHintAt=0;
+function updateTorchHint(now){
+ const dt=Math.min(.25,Math.max(0,(now-torchHintAt)/1000));torchHintAt=now;
+ const has=!!(ready&&journey.night&&flashlight.state.owned);if(!has)torchHintArmed=true;
+ const live=has&&playing&&!spectator&&!gameOver&&!stageLoad.on&&!escapeEnding?.active&&!creditsLoading;
+ if(live&&torchHintArmed){torchHintArmed=false;torchHintLeft=10;const b=window.NovaTerminal?.binds||{};torchHintEl.textContent='Taschenlampe '+keyLetter(b.light?.[0],'KeyF').toUpperCase();}
+ if(live)torchHintLeft=Math.max(0,torchHintLeft-dt);
+ const on=live&&torchHintLeft>0;if(on!==torchHintEl.classList.contains('on'))torchHintEl.classList.toggle('on',on);
+}
 function updateKeyHint(){
- const now=performance.now();if(!keyLetters||now-keyLettersAt>800){const b=window.NovaTerminal?.binds||{};keyLetters={use:keyLetter(b.use?.[0],'KeyE'),take:keyLetter(b.take?.[0],'KeyG')};keyLettersAt=now;}
+ const now=performance.now();updateTorchHint(now);if(!keyLetters||now-keyLettersAt>800){const b=window.NovaTerminal?.binds||{};keyLetters={use:keyLetter(b.use?.[0],'KeyE'),take:keyLetter(b.take?.[0],'KeyG')};keyLettersAt=now;}
  let text='';
  if(ready&&playing&&!spectator&&!gameOver&&!observation&&!inventoryOpen){
   const take=!!gatherTarget&&!(gatherTarget.kind==='document'&&gatherTarget.docIds?.every(id=>documentCollection.has(id)));
@@ -1312,7 +1376,7 @@ function findTarget(){
  const maskDoor=!factoryTravel.active&&!journey.night?maskRoom.target(camera.position,look,player,playing&&!spectator):null;if(maskDoor)nearest=maskDoor;
  const car=!factoryTravel.active&&!maskDoor?bridgeCar.target(camera.position,look):null;if(car)nearest=car;
  const bkey=!factoryTravel.active&&!maskDoor?bunkerKey.target(camera.position,look):null;if(bkey)nearest=gatherTarget=bkey;
- $('reticle').classList.toggle('target',!!nearest||!!gatherTarget);$('touchCollect').hidden=!gatherTarget;updateDocumentHint(nearest);if(megaphone&&nearest===megaphone){$('maskHint').hidden=false;$('maskHint').textContent=megaphone.label;$('touchExamine').setAttribute('aria-label',megaphone.label);}if(maskDoor&&!maskRoom.on){$('maskHint').hidden=false;$('maskHint').textContent=maskDoor.label;$('touchExamine').setAttribute('aria-label',maskDoor.label);}if(nearest?.id===M.datura.id){$('documentHint').hidden=false;$('documentHint').textContent='Stechapfel';}if(pickup){$('documentHint').hidden=false;$('documentHint').textContent=pickup.de;$('touchCollect').setAttribute('aria-label',pickup.de+' aufheben');}if(lamp){$('documentHint').hidden=false;$('documentHint').textContent='Taschenlampe';}
+ $('reticle').classList.toggle('target',!!nearest||!!gatherTarget);$('touchCollect').hidden=!gatherTarget;updateDocumentHint(nearest);if(megaphone&&nearest===megaphone){$('maskHint').hidden=false;$('maskHint').textContent=megaphone.label;$('touchExamine').setAttribute('aria-label',megaphone.label);}if(maskDoor&&!maskRoom.on){$('maskHint').hidden=false;$('maskHint').textContent=maskDoor.label;$('touchExamine').setAttribute('aria-label',maskDoor.label);}if(nearest?.id===M.datura.id){$('documentHint').hidden=false;$('documentHint').textContent='Stechapfel';}if(pickup){$('documentHint').hidden=false;$('documentHint').textContent=pickup.de;$('touchCollect').setAttribute('aria-label',pickup.de+' aufheben');}
 
 }
 let nextBird=2.5,nextGull=7,stepDistance=0,audioTick=0,broadcastTime=0;
@@ -1353,8 +1417,65 @@ const fieldKit=window.NovaFieldKit.create({
  onOpen(){playing=false;observation=false;inventoryOpen=false;clearMovement();$('inventory').hidden=true;document.body.classList.remove('inventory-open');$('documentHint').hidden=true;Sound?.setMode('observation');if(document.pointerLockElement)document.exitPointerLock();},
  onClose(){start();}
 });
+// v120: a loading screen for the night and for the credits, the same as the backrooms' (#houseLoading). Its
+// steps run one per frame while the world stands still; a step that returns false is asked again next frame
+// (waiting for a texture or the music). The screen is painted twice before the first step.
+const stageLoad={on:false,steps:[],index:0,wait:0,done:null,part:0};let creditsLoading=false;
+function loadBar(p){const el=$('houseLoading'),k=Math.round(Math.max(0,Math.min(1,p))*20);el.hidden=false;el.textContent='LADEN '+'█'.repeat(k)+'░'.repeat(20-k)+' '+Math.round(p*100)+' %';}
+function stageLoading(steps,done){Object.assign(stageLoad,{on:true,steps,index:0,wait:2,done,part:0});clearMovement();loadBar(0);}
+function stageTick(){
+ if(stageLoad.wait>0){stageLoad.wait--;return;}
+ const step=stageLoad.steps[stageLoad.index];
+ if(!step){stageLoad.on=false;$('houseLoading').hidden=true;clock.getDelta();const done=stageLoad.done;stageLoad.done=null;done?.();return;}
+ let r;
+ try{r=step();}catch(e){console.warn('Laden',e);r=true;}
+ if(r!==false){stageLoad.index++;stageLoad.part=0;}loadBar((stageLoad.index+Math.min(stageLoad.part||0,.99))/stageLoad.steps.length);
+}
+// v120: the night behind the loading screen. Before, the first minutes of a night stuttered: the lantern's
+// light and the torch beam changed the light count, so every material of the forest compiled again on the
+// spot, and the night figures' shaders compiled (twice: before and after the mushroom hook) when they first
+// came into view. Now the figures are placed, every material hooked and compiled for the night's lights with
+// the torch off and on, and the view drawn once unseen; then the night starts.
+let nightTarget=null;
+function nightSteps(){
+ const steps=[],outside=()=>!factoryTravel.active&&!nightHouse.active&&!eyeRooms?.active&&!cellar.active&&!bunker.active&&!biosphere.active&&!paeikeselinn.active&&!maskRoom.inside;
+ const torch=flashlight.light,lit=(on,fn)=>{
+  const parent=torch.parent,visible=torch.visible,intensity=torch.intensity;
+  try{if(on){if(torch.parent!==scene){scene.add(torch);scene.add(torch.target);}torch.intensity=.001;torch.visible=true;eye.getWorldDirection(look);torch.position.copy(eye.position);torch.target.position.copy(eye.position).addScaledVector(look,20);torch.updateMatrixWorld(true);torch.target.updateMatrixWorld(true);}else torch.visible=false;
+   fn();}
+  finally{if(parent!==torch.parent){if(parent){parent.add(torch);parent.add(torch.target);}else{torch.parent?.remove(torch);torch.target.parent?.remove(torch.target);}}torch.visible=visible;torch.intensity=intensity;}
+ },draw=on=>lit(on,()=>{
+  renderer.compile(scene,eye);
+  // the unseen frame goes to a target with the screen's encoding, else it compiles a second, linear set
+  if(!nightTarget){nightTarget=new THREE.WebGLRenderTarget(64,64);nightTarget.texture.encoding=renderer.outputEncoding;}
+  const prev=renderer.getRenderTarget();renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(nightTarget);renderer.render(scene,eye);renderer.setRenderTarget(prev);
+ });
+ // all night programs (torch off and on) handed to the driver at once, linked in parallel
+ let linked=window.NovaRenderWarmup?.prelink?0:2;
+ const prelink=()=>{
+  if(linked===0){linked=1;window.NovaRenderWarmup.prelink(renderer,[()=>lit(false,()=>renderer.compile(scene,eye)),()=>lit(true,()=>renderer.compile(scene,eye))],[scene],()=>{linked=2;stageLoad.part=0;},(k,n)=>{stageLoad.part=n?k/n:0;});}
+  return linked===2;
+ };
+ const eye=camera;
+ steps.push(()=>{applyWorldPhase();if(outside()){updateCamera(0);placeForestFigures(true);}
+  nightEntities.update(0,{night:true,playing:false,mazeActive:!outside(),spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});
+  nightLantern.update(camera,true,outside(),0,C.contains(camera.position.x,camera.position.z));flora.refresh(player.x,player.z,0,true);forage.refresh(player.x,player.z,true);});
+ // the night figures out of view count too: shown for the compile, as the warm-up does at the start
+ steps.push(()=>{const shown=[];const show=o=>{if(o&&!o.visible){shown.push(o);o.visible=true;}};
+  for(const n of nightEntities.networks){show(n.group);n.anchors.forEach(a=>show(a.mesh));}show(nightEntities.wisp.group);show(nightEntities.headling.root);
+  for(const f of forestFigures.list){show(f.model.group);show(f.model.trail);}
+  interference.psilo.prepare(scene,true);stageLoad.shown=shown;});
+ steps.push(prelink);
+ steps.push(()=>draw(false));
+ steps.push(()=>draw(true));
+ steps.push(()=>{for(const o of stageLoad.shown||[])o.visible=false;stageLoad.shown=null;
+  nightEntities.update(0,{night:true,playing:false,mazeActive:!outside(),spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});});
+ steps.push(()=>draw(flashlight.state.owned&&flashlight.state.on));
+ return steps;
+}
+function prepareNight(){if(!ready||stageLoad.on||creditsLoading||escapeEnding?.active)return;stageLoading(nightSteps(),()=>{lookControls.reset();applyWorldPhase();});}
 const roomLoading=$('roomLoading');
-function animate(){requestAnimationFrame(animate);updateKeyHint();if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;if(playing&&!gameOver&&!document.hidden){playTime+=dt;sessionPlay+=dt;}NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing&&!blissRoom.zoomed?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);updateFall(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}if(cellar.active){renderCellar(dt,distance);return;}if(bunker.active){renderBunker(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
+function animate(){requestAnimationFrame(animate);updateKeyHint();if(quitScreenShown())return;roomLoading.classList.toggle('on',!!(ready&&nightHouse.active&&nightHouse.loading));document.body.classList.toggle('world-playing',playing&&!gameOver);const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);if(!ready)return;if(stageLoad.on){stageTick();return;}if(detailedResolution!==(!!escapeEnding?.active||nightHouse.active&&nightHouse.mode==='roof'))resize();if(escapeEnding?.active){escapeEnding.update(document.hidden?0:rawDt);return;}elapsed+=dt;if(playing&&!gameOver&&!document.hidden){playTime+=dt;sessionPlay+=dt;}NovaPerformance.sample(rawDt,renderer);maskRoom.tick(dt,{playing:playing&&!gameOver,enabled:soundEnabled,volume:Number($('worldVolume').value)/100,hidden:document.hidden,spectator});lookControls.update(rawDt);if(playing&&!spectator){inventory.tick(dt);if(inventory.state.dead)endGame(inventory.death.reason,true);}if(ending&&!document.hidden)endingTime+=dt;missingno.sync(dt,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:playing&&!gameOver&&!document.hidden&&!spectator});const missingRevision=factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active;const distance=playing&&!blissRoom.zoomed?move(dt):0;if(missingRevision!==factoryTravel.revision+':'+nightHouse.revision+':'+paeikeselinn.active)missingno.sync(0,{travel:factoryTravel,mazeScene:factoryVisuals.maze.scene,house:nightHouse,player,eligible:!maskRoom.inside&&!paeikeselinn.active&&!biosphere.active&&!eyeRooms?.active&&!spectator,enabled:false});updateBackroomDoors(dt);updateJump(dt);updateFall(dt);if(escapeEnding?.active){resize();escapeEnding.update(0);return;}if(maskRoom.inside){renderMaskRoom(dt,distance);return;}if(paeikeselinn.active){renderPaeikeselinn(dt,distance);return;}if(biosphere.active){renderBiosphere(dt,distance);return;}if(nightHouse.active){renderNightHouse(dt,distance);return;}if(eyeRooms?.active){renderEyeRoom(dt,distance);return;}if(cellar.active){renderCellar(dt,distance);return;}if(bunker.active){renderBunker(dt,distance);return;}apartmentEvents.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator);kopffuessler.update(dt,player,{playing:playing&&!spectator&&!gameOver,mazeActive:factoryTravel.active,travel:factoryTravel,worldBlocked:(x,z)=>blocked(x,z),mazeBlocked:(x,z)=>factoryTravel.entityBlocked(x,z,.48),worldGround:L.walkHeight,mazeGround:()=>C.floor,onCatch:reason=>endGame(reason)});updateVermesser(dt);updateForestFigures(dt);wildlife.update(dt,player,playing&&!factoryTravel.active&&!gameOver,spectator,[journey.night?nightEntities.headling.state:null,kopffuessler.state.zone==='world'?kopffuessler.state:null]);ina.update(dt,player,playing&&!factoryTravel.active&&!gameOver,inaDialogue.isOpen&&inaDialogue.state.speaker==='ina'&&!document.hidden,camera.position,spectator);updateCamera(dt);nightEntities.update(dt,{night:journey.night,playing:playing&&!gameOver,mazeActive:factoryTravel.active,spectator,player,camera,flashlight:flashlight.state,wildlife,onCatch:reason=>endGame(reason)});if(towerTravel.active)findTarget();updateSound(dt,distance);updatePlantBreathing();
  const focusAnimal=inaSpectator?npcPose():wildlife.animals[animalSpectator],focusX=focusAnimal?focusAnimal.x:flySpectator||ending?vermesser.x:player.x,focusZ=focusAnimal?focusAnimal.z:flySpectator||ending?vermesser.z:player.z;
  if(frame++%6===0){if(!factoryTravel.active||ending)flora.refresh(focusX,focusZ,spectator||ending||towerTravel.active?camera.position.y:0);if(!factoryTravel.active)forage.refresh(focusX,focusZ);findTarget();hudText('area',factoryTravel.active?(factoryTravel.level<0?'UNTERGESCHOSS':factoryTravel.level>0?'KINDERETAGE':'UNREGISTERED FACTORY WING'):N.near(focusX,focusZ,15)?'OVERGROWN LIGHTHOUSE':C.contains(focusX,focusZ)?'COMPUTER FACTORY':Math.hypot(focusX-L.tower.x,focusZ-L.tower.z)<24?'OLD RADIO TOWER':T.area(focusX,focusZ));const heading=(((flySpectator?vermesser.yaw:player.yaw)*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);hudText('flightHeight',inaSpectator?(npcTargets.get(npcSpectator)?.name||'NPC')+' · KAMERA':flySpectator?'FLY CAM · AUTO FOLLOW':spectator?Math.round(camera.position.y)+' m · FLIGHT':'');}
  biosphere.update(dt,player,camera,touch);coastalVisuals.update(focusX,focusZ);settlementVisuals.update(focusX,focusZ,performanceSettings.distance);apartmentToys.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;apartmentPickups.root.visible=settlementVisuals.groups.get('housing').visible&&!journey.night;loreWorld.update();forestMotes.update(dt,camera,renderer,!journey.night&&!factoryTravel.active&&!ending);nightLantern.update(camera,journey.night,!factoryTravel.active&&!ending&&!escapeEnding?.active,dt,C.contains(camera.position.x,camera.position.z));bridgeCar.update(dt);
@@ -1483,6 +1604,10 @@ api.bliss={state:()=>blissRoom.state(),force:()=>factoryTravel.active?blissRoom.
 // v119: bunker under the radio tower, its key on the lighthouse, Sunnytown actions, the new credits.
 api.bunker={state:()=>({...bunker.state,keyTaken:bunkerKey.taken,key:bunkerKey.position,area:bunker.active?bunker.area(player):null,player:{x:+player.x.toFixed(2),z:+player.z.toFixed(2),y:+player.walkY.toFixed(2)}}),go:w=>w==='key'?debugBunkerKey():debugBunker(w),giveKey:(v=true)=>{bunker.hasKey=v;bunkerKey.setTaken(v);},closeDoor:()=>bunker.closeDoor(),use:()=>bunkerKeyEvent({code:'KeyE'}),take:takeBunkerKey,target:()=>nearest?{kind:nearest.kind,name:nearest.name}:null,module:bunker,key:bunkerKey};
 api.sunny=a=>sunnyAction(a);api.sunnyState=()=>({inTown:paeikeselinn.inTown,mode:vcr.mode,trap:!!vcr.view});api.credits=()=>{if(!ready||gameOver||escapeEnding?.active)return false;start(false);startEscapeEnding();return true;};
+// v120: torch, loading screen and end screen for tests.
+api.torch={give(){if(flashlight.collect()){updateFlashlightUi();return true;}return false;},toggle(){toggleFlashlight();return flashlight.state;},get state(){return{...flashlight.state,hint:torchHintEl.textContent,hintOn:torchHintEl.classList.contains('on'),hintLeft:+torchHintLeft.toFixed(1)};}};
+api.stage=()=>({on:stageLoad.on,index:stageLoad.index,steps:stageLoad.steps.length,credits:creditsLoading,programs:renderer.info.programs.length});
+api.endScreen=()=>({shown:!$('endScreen').hidden,words:$('endText').textContent.split(/\s+/).filter(Boolean).length,text:$('endText').textContent});
 api.lantern=()=>({...LANTERN,on:nightLantern.on,glow:nightLantern.glowState,route:lanternRoute,ground:L.walkHeight(LANTERN.x,LANTERN.z),blocked:blocked(LANTERN.x,LANTERN.z)});api.observeNight=id=>{observeNight(id);return npcSpectator;};api.npcPose=()=>npcSpectator?npcPose():null;api.nightNpcs=()=>NIGHT_NPCS.slice();
 api.forestProbe=()=>({night:journey.night,ending,escape:!!escapeEnding?.active,maze:factoryTravel.active,spot:forestFigureSpot(60,140),player:{x:player.x,z:player.z},count:forestFigures.list.length,calls:forestCalls});
 api.figures={house:houseEncounters,biosphere:biosphereFigure,biosphereRooms:biosphere,nightHouse,forest:forestFigures};

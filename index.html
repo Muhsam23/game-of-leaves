@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Unreal Nova 2000</title><!-- NOVA_OFFLINE_TITLE --><script src="station/plane-voice.inline.js?v=119"></script><script src="station/plane-voice-espeak.inline.js?v=119"></script><script src="station/plane-radio.js?v=119"></script><script src="sound.js?v=119"></script><link rel="stylesheet" href="game.css?v=119"></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Unreal Nova 2000</title><!-- NOVA_OFFLINE_TITLE --><script src="station/plane-voice.inline.js?v=120"></script><script src="station/plane-voice-espeak.inline.js?v=120"></script><script src="station/plane-radio.js?v=120"></script><script src="sound.js?v=120"></script><link rel="stylesheet" href="game.css?v=120"></head>
 <body class="menu-open title-screen">
 <canvas id="world" aria-label="First-person coastal forest"></canvas>
 <div id="maskApproach" aria-hidden="true"><svg viewBox="0 0 768 1024" preserveAspectRatio="xMidYMid meet"><defs><mask id="insideCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="768" height="1024"><path d="M384 7C165 7 23 96 5 251L0 592C39 768 188 918 331 979Q340 1014 382 1024L444 1018C592 983 731 821 768 680V262C750 91 608 7 384 7Z" fill="white"/><path d="M74 378C94 324 153 287 214 287C269 285 306 310 324 352C342 397 340 437 312 476L286 503Q277 477 219 478Q159 477 145 516L111 500C82 469 73 427 74 378Z M526 330C552 285 596 252 630 250C672 253 702 286 724 321L758 359C772 421 749 478 705 511L678 508Q660 481 620 492L581 510C548 479 518 436 520 386Z" fill="black"/></mask></defs><image data-mask-photo="interior" x="0" y="0" width="768" height="1024" mask="url(#insideCutout)"/></svg></div>
@@ -7,7 +7,7 @@
 
 <span id="maskHint" hidden></span><div id="houseLoading" role="status" hidden>Laden …</div><div id="painScreen" aria-hidden="true"></div>
 
-<section id="endingActions" hidden aria-label="Abspann-Steuerung"><button id="endingContinue">FORTSETZEN</button><button id="endingReplay">NOCH EINMAL</button><button id="endingRestart">NEUES SPIEL</button><button id="endingMenu">ZUM MENÜ</button></section>
+<section id="endingActions" hidden aria-label="Abspann-Steuerung"><button id="endingContinue">FORTSETZEN</button><button id="endingReplay" hidden>NOCH EINMAL</button><button id="endingRestart">NEU BEGINNEN</button><button id="endingMenu">ZUM MENÜ</button></section>
 <button id="endingAudioRetry" hidden>TON STARTEN</button>
 <div id="vignette" aria-hidden="true"></div>
 <div id="vermesserFx" aria-hidden="true"></div><div id="roomLoading" aria-hidden="true">lädt …</div>
@@ -16,7 +16,7 @@
 <footer id="bottom"><span id="discovered">FIELD NOTES &nbsp; 0 / 57</span><span id="compass">N</span></footer>
 <div id="notice" role="status"></div>
 <div id="documentHint" hidden></div>
-<div id="towerHint" hidden>Leiter</div><div id="keyHint" aria-hidden="true" hidden></div>
+<div id="towerHint" hidden>Leiter</div><div id="keyHint" aria-hidden="true" hidden></div><div id="torchHint" aria-hidden="true"></div>
 <nav id="fieldEquipment" aria-label="Ausrüstung"><button id="mapButton" title="Karte" aria-label="Karte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg></button><button id="cameraButton" title="Kamera" aria-label="Kamera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="photosButton" title="Fotos" aria-label="Fotos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3ZM3 17l5-6 5 5 3-3 5 6"/><circle cx="15" cy="8" r="2"/></svg></button></nav>
 <div id="cameraViewfinder" hidden aria-label="Kamerasucher"><div class="finder-frame"></div><p>KAMERA · <span id="photoCount">0</span> AUFNAHMEN</p><div class="camera-actions"><button id="cameraShutter">Aufnahme</button><button id="cameraPhotos">Fotos</button><button id="cameraClose">Wegstecken</button></div></div>
 <section id="fieldMap" class="equipment-panel map-panel" hidden role="dialog" aria-modal="true" aria-labelledby="mapTitle">
@@ -58,6 +58,7 @@
 <div id="paeikeselinnFade" aria-hidden="true"></div>
 <div id="vhsOsd" hidden aria-hidden="true"><span id="vhsOsdL">▮▮ PAUSE</span><span class="t" id="vhsOsdT">SP 0:00:00</span></div><pre id="vhsDump" aria-hidden="true"></pre>
 <section id="gameOver" class="screen game-over-screen" hidden role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" lang="de"><div class="go-term"><figure class="go-pic"><img id="gameOverPic" alt="Ein weißes Haus auf einer grünen Wiese unter grauem Himmel, darüber ein blasser Regenbogen." decoding="async"></figure><div class="go-pane"><div class="go-head"><h2 id="gameOverTitle">GAME OVER</h2><span id="gameOverReason"></span></div><div id="gameOverText" class="go-text" aria-live="polite"></div><div class="go-actions"><button id="restartGame" class="go-tb">NEU BEGINNEN</button></div></div></div></section>
+<section id="endScreen" class="screen game-over-screen end-screen" hidden role="dialog" aria-modal="true" aria-labelledby="endTitle" lang="de"><div class="go-term"><figure class="go-pic"><img id="endPic" alt="Der überwachsene Leuchtturm im Nebel hinter Strandgras." decoding="async"></figure><div class="go-pane"><div class="go-head"><h2 id="endTitle">ENDE</h2></div><div id="endText" class="go-text" aria-live="polite"></div><div class="go-actions"><button id="endRestart" class="go-tb">NEU BEGINNEN</button><button id="endMenu" class="go-tb">ZUM MENÜ</button></div></div></div></section>
 <section id="observation" class="observation nc" hidden role="dialog" aria-modal="true" aria-labelledby="speciesName" lang="de">
 <header class="nc-head"><h2 id="speciesName"></h2><span class="nc-right"><span class="nc-nr">NR. <b id="speciesNumber"></b></span><button id="closeObservation" aria-label="Pflanzeninfo schließen">[×]</button></span></header>
 <div class="nc-sub"><i id="speciesLatin"></i> · <p id="speciesFamily" class="plant-family"></p></div>
@@ -92,123 +93,123 @@
 <div id="touchControls"><div id="joystick" aria-label="Movement joystick"><span id="stick"></span></div><div id="flightControls"><button id="flyUp" aria-label="Fly up">↑</button><button id="flyDown" aria-label="Fly down">↓</button></div><div id="inaControls"><button id="npcPrevious" aria-label="Vorherige Figur">←</button><button id="inaReturn" type="button" aria-label="Return from Ina camera" title="Zurück ins Spiel">↩</button><button id="npcNext" aria-label="Nächste Figur">→</button></div><div id="animalControls"><button id="animalPrevious" aria-label="Previous animal">←</button><button id="animalReturn" aria-label="Return to walking">↩</button><button id="animalNext" aria-label="Next animal">→</button></div><button id="touchCollect" hidden aria-label="Pilz oder Heidelbeeren sammeln"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v10h14V10M3 7h18M12 2v12m-4-4 4 4 4-4"/></svg></button><button id="touchExamine" aria-label="Examine, speak or switch radio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></button><button id="touchBag" aria-label="Inventar öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14v13H5zM8 8V5a4 4 0 0 1 8 0v3"/></svg></button><button id="touchMap" aria-label="Karte · K"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg></button><button id="touchFlashlight" hidden aria-label="Taschenlampe ein oder aus" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 11 5-5 4 4-5 5Zm4 4-4 4-3-3 4-4m8-7 3-3m0 7h4M12 3V0"/></svg></button><button id="touchCamera" aria-label="Kamera · V"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5l2-3h4l2 3h5v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="touchPause" aria-label="Spiel pausieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16"/></svg></button></div>
 <noscript>This prototype needs JavaScript and WebGL.</noscript>
 <script type="application/x-nova-script" data-nova-src="three.min.js"></script>
-<script type="application/x-nova-script" data-nova-src="flora-data.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="terrain.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mh-layout.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="maschinenhalle.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="factory.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wall-model.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wall-voice.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="backrooms.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="landmarks.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="radio-tower.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="coast.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="day-apartment.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="soviet-props.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="apartment-pickups.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="apartment-toy-models.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="apartment-toys.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="soviet-cabinets.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="lichens.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="soviet-beds.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="settlements.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="moebel-verfall.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wohnblock-boden.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wohnblock-flora.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="bark-sources.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="bark.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="alpha-coverage.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="flora.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="flybrain.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="field-guide.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="vermesser.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="psilocybin.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="interference.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mushroom-guide.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="visions.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="foraging.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="animals.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="hares.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wildlife.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="encounters.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ina-model.js?v=119"></script><script type="application/x-nova-script" data-nova-src="ina-head.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ina-corpus.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ina-markov.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ina.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="nova-documents.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="document-glyphs.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="lore.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="field-kit.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="karin-model.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="karin-model-classic.js?v=119"></script><script type="application/x-nova-script" data-nova-src="karin-body.js?v=119"></script><script type="application/x-nova-script" data-nova-src="karin-head.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="karin-corpus.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="karin-markov.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="predator.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="kopffuessler.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="apartment-events.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="flashlight.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="eye-rooms.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="eye-room-adapter.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="network-entity.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="wisp.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="night-entities.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="night-lantern.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="bridge-car.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="house-photo-materials.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="house-portals.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="backroom-entities.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="house-encounters.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="pool-props.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="soviet-signs.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="night-house.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ending-car.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ending-world.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="escape-ending.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ending-car-data.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="ending-car-v6.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="escape-ending-v6.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="biosphere-worldgen.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="biosphere-flora-data.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="biosphere-photoflora.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="biosphere.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="open-figures.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="biosphere-figure.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="backroom-doors.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="backroom-notes.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paper-notes.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="jump.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-data.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="missingno-core.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-population.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-scenery.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-walkways.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-statues.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="missingno-optics.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="missingno-psilo.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="missingno-visual.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="missingno.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-layout.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-fresh.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-world.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-gore.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="paeikeselinn-trap.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="scream-features.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="performance.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-state.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="reality-machines.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-model.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-apartment-machine.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-memory.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-wohnblock.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-world.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-effects.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-audio.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="mask-game.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="render-warmup.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="forest-motes.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="face-tree.js?v=119"></script><script type="application/x-nova-script" data-nova-src="bliss-korpus.js?v=119"></script><script type="application/x-nova-script" data-nova-src="bliss-markov.js?v=119"></script><script type="application/x-nova-script" data-nova-src="bliss-room.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-korpus.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-markov.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-dotfont.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-terminal.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-look.js?v=119"></script><script type="application/x-nova-script" data-nova-src="keller-world.js?v=119"></script><script type="application/x-nova-script" data-nova-src="tm-pattern.js?v=119"></script><script type="application/x-nova-script" data-nova-src="turing-life.js?v=119"></script><script type="application/x-nova-script" data-nova-src="algenraum.js?v=119"></script><script type="application/x-nova-script" data-nova-src="funk-bunker.js?v=119"></script><script type="application/x-nova-script" data-nova-src="game.js?v=119"></script>
-<script type="application/x-nova-script" data-nova-src="gameover-text.js?v=119"></script>
-<script src="menu-terminal.js?v=119"></script>
-<script src="boot.js?v=119"></script>
+<script type="application/x-nova-script" data-nova-src="flora-data.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="terrain.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mh-layout.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="maschinenhalle.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="factory.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wall-model.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wall-voice.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="backrooms.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="landmarks.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="radio-tower.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="coast.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="day-apartment.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="soviet-props.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="apartment-pickups.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="apartment-toy-models.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="apartment-toys.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="soviet-cabinets.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="lichens.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="soviet-beds.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="settlements.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="moebel-verfall.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wohnblock-boden.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wohnblock-flora.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="bark-sources.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="bark.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="alpha-coverage.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="flora.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="flybrain.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="field-guide.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="vermesser.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="psilocybin.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="interference.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mushroom-guide.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="visions.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="foraging.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="animals.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="hares.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wildlife.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="encounters.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ina-model.js?v=120"></script><script type="application/x-nova-script" data-nova-src="ina-head.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ina-corpus.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ina-markov.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ina.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="nova-documents.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="document-glyphs.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="lore.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="field-kit.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="karin-model.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="karin-model-classic.js?v=120"></script><script type="application/x-nova-script" data-nova-src="karin-body.js?v=120"></script><script type="application/x-nova-script" data-nova-src="karin-head.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="karin-corpus.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="karin-markov.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="predator.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="kopffuessler.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="apartment-events.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="flashlight.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="eye-rooms.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="eye-room-adapter.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="network-entity.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="wisp.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="night-entities.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="night-lantern.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="bridge-car.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="house-photo-materials.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="house-portals.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="backroom-entities.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="house-encounters.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="pool-props.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="soviet-signs.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="night-house.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ending-car.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ending-world.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="escape-ending.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ending-car-data.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="ending-car-v6.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="escape-ending-v6.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="biosphere-worldgen.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="biosphere-flora-data.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="biosphere-photoflora.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="biosphere.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="open-figures.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="biosphere-figure.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="backroom-doors.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="backroom-notes.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paper-notes.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="jump.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-data.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="missingno-core.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-population.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-scenery.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-walkways.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-statues.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="missingno-optics.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="missingno-psilo.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="missingno-visual.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="missingno.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-layout.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-fresh.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-world.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-gore.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="paeikeselinn-trap.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="scream-features.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="performance.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-state.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="reality-machines.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-model.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-apartment-machine.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-memory.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-wohnblock.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-world.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-effects.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-audio.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="mask-game.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="render-warmup.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="forest-motes.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="face-tree.js?v=120"></script><script type="application/x-nova-script" data-nova-src="bliss-korpus.js?v=120"></script><script type="application/x-nova-script" data-nova-src="bliss-markov.js?v=120"></script><script type="application/x-nova-script" data-nova-src="bliss-room.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-korpus.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-markov.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-dotfont.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-terminal.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-look.js?v=120"></script><script type="application/x-nova-script" data-nova-src="keller-world.js?v=120"></script><script type="application/x-nova-script" data-nova-src="tm-pattern.js?v=120"></script><script type="application/x-nova-script" data-nova-src="turing-life.js?v=120"></script><script type="application/x-nova-script" data-nova-src="algenraum.js?v=120"></script><script type="application/x-nova-script" data-nova-src="funk-bunker.js?v=120"></script><script type="application/x-nova-script" data-nova-src="game.js?v=120"></script>
+<script type="application/x-nova-script" data-nova-src="gameover-text.js?v=120"></script>
+<script src="menu-terminal.js?v=120"></script>
+<script src="boot.js?v=120"></script>
 </body></html>

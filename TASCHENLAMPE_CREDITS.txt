@@ -1,0 +1,18 @@
+Taschenlampe (v120) - Fotoquellen
+=================================
+
+assets/taschenlampe-ussr-atlas.webp ist aus zwei Fotos derselben sowjetischen Taschenlampe
+(Rundlampe fuer zwei Monozellen, verchromtes geripptes Rohr, Schiebeschalter, Drahtoese,
+violettgrauer Kunststoffkopf, roter Ring, Chromreflektor) zusammengesetzt:
+
+- Rohr (abgerollt aus der Seitenansicht), Bodenkappe, Reflektor, roter Ring, Schiebeschalter:
+  "Diassembled USSR flashligh.JPG", Foto: Dmitry G / Wikimedia Commons, CC BY-SA 3.0 (auch GFDL)
+  https://commons.wikimedia.org/wiki/File:Diassembled_USSR_flashligh.JPG
+
+- Kunststoff des Kopfes (Farbe/Oberflaeche):
+  "USSR flashlight.JPG", Foto: Dmitry G / Wikimedia Commons, CC BY-SA 3.0 (auch GFDL)
+  https://commons.wikimedia.org/wiki/File:USSR_flashlight.JPG
+
+Bearbeitung: zugeschnitten, Rohr zylindrisch abgerollt, runde Teile freigestellt, das Loch im
+Reflektor mit einer Gluehbirne gefuellt, Kunststoff in der Helligkeit angeglichen.
+Die Textur steht wie die Fotos unter CC BY-SA 3.0.

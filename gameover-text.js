@@ -1,4 +1,5 @@
-// v117: the text on the game-over screen. Every game over writes a new one, 200 to 250 words,
+// v117: the text on the game-over screen. Every game over writes a new one (v120: 100 to 150 words;
+// the end screen after the credits gets one of about 50 words the same way),
 // with a word Markov chain over the game's own texts: Karin's corpus, Ina's corpus, the wall's
 // novels, See the Below and the Bliss Attractor (the cellar terminal), the plant and mushroom
 // cards and the documents. Nothing is written here; the chain only recombines what is in the game.
@@ -83,11 +84,11 @@ function sentence(c,random){
  if(words<5||words>40||c.source.has(raw))return null;const text=tidy(raw);if(!END.test(text))return null;
  return{text,words};
 }
-// 200 to 250 words in two to four paragraphs.
-function generate(random=Math.random,{min=200,max=250}={}){
+// v120: 100 to 150 words in two paragraphs (game over); the end screen asks for 40 to 60 in one.
+function generate(random=Math.random,{min=100,max=150}={}){
  const c=build(random),list=[];let words=0,tries=0;
  while(words<min&&tries<4000){tries++;const s=sentence(c,random);if(!s||words+s.words>max)continue;list.push(s);words+=s.words;}
- const n=Math.max(2,Math.min(4,Math.round(list.length/4))),paragraphs=[];let at=0;
+ const n=Math.max(1,Math.min(words>90?2:1,list.length)),paragraphs=[];let at=0;
  for(let p=0;p<n;p++){const end=p===n-1?list.length:Math.round(list.length*(p+1)/n);const part=list.slice(at,end).map(s=>s.text).join(' ');if(part)paragraphs.push(part);at=end;}
  return{paragraphs,words,sentences:list.length};
 }

@@ -92,7 +92,7 @@
 #touchFlashlight{position:absolute;right:18px;bottom:305px}body:not(.touch) #touchFlashlight{display:none}#touchFlashlight[hidden]{display:none}
 
 /* The approved ending fills the same canvas without world HUD or filters. */
-body.escape-ending> :not(#world):not(#endingActions):not(#endingAudioRetry){display:none!important}
+body.escape-ending> :not(#world):not(#endingActions):not(#endingAudioRetry):not(#endScreen):not(#houseLoading){display:none!important}
 #endingActions:not([hidden]){position:fixed;inset:auto 20px 10%;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;z-index:100}
 #endingActions button,#endingAudioRetry{padding:13px 18px;background:#101714ed}
 #endingAudioRetry:not([hidden]){position:fixed;right:20px;bottom:20px;z-index:101}
@@ -482,3 +482,21 @@ body.nt-nocrt .game-over-screen::after{display:none}
 
 /* v119: the faint "verschlossen" at the bunker door: no box, no background, below the cross. */
 #lockedNote{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);color:#d9d6c4;font:13px/1 "Lucida Console",Monaco,monospace;letter-spacing:.32em;text-transform:lowercase;text-shadow:0 1px 3px #000c;opacity:0;transition:opacity .9s ease;pointer-events:none;z-index:6;white-space:nowrap}#lockedNote.on{opacity:.62;transition:opacity .18s ease}.menu-open #lockedNote,.escape-ending #lockedNote{display:none}
+
+/* v120: the end screen after the credits, in the game-over terminal look: the user's lighthouse picture
+   (assets/ende-leuchtturm.webp, cut to 1095 x 757 with the whole lighthouse, original colours, above the
+   scanlines) on the left, ENDE and about fifty generated words on the right. The old boxed buttons of the
+   credits (pause, sound) now look like the terminal's bracket buttons, on no panel. */
+.end-screen .go-pic img{aspect-ratio:1095/757}
+.end-screen .go-head h2{letter-spacing:.32em}
+.end-screen .go-text{font-size:16px;line-height:1.55}
+#endingActions:not([hidden]){inset:auto 0 7vh;gap:6px 18px;font-family:"Consolas","Lucida Console","Courier New",monospace}
+#endingActions button,#endingAudioRetry{padding:2px 3px;border:0;border-radius:0;background:none;box-shadow:none;font:15px/1.4 "Consolas","Lucida Console","Courier New",monospace;letter-spacing:.07em;color:#b9f7cb;text-shadow:0 0 6px rgba(95,232,137,.28),0 1px 3px #000}
+#endingActions button::before,#endingAudioRetry::before{content:"[ "}#endingActions button::after,#endingAudioRetry::after{content:" ]"}
+#endingActions button:hover,#endingActions button:focus-visible,#endingAudioRetry:hover,#endingAudioRetry:focus-visible{background:#5fe889;color:#000;text-shadow:none;outline:none}
+#endingActions [hidden]{display:none!important}
+/* v120: with the torch in the bag at night, "Taschenlampe F" shows faintly at the bottom centre for ten
+   seconds, then fades (game.js updateTorchHint). Above the key letters, in their small terminal type. */
+#torchHint{position:fixed;z-index:8;left:50%;bottom:46px;transform:translateX(-50%);color:#e8e6da;opacity:0;font:12px/1 Consolas,"Lucida Console",monospace;letter-spacing:.14em;white-space:pre;text-shadow:0 1px 2px #000a;pointer-events:none;user-select:none;transition:opacity 2.4s ease}
+#torchHint.on{opacity:.36;transition:opacity .8s ease}
+.menu-open #torchHint,.inventory-open #torchHint,.document-open #torchHint,.game-over #torchHint,.escape-ending #torchHint{display:none!important}

@@ -276,7 +276,7 @@ function shot(t){let p,look,fov=48;const car0=car.position;
  sky.position.copy(camera.position);
 }
 let renderW=0,renderH=0;const size=new T.Vector2();
-const warmTarget=new T.WebGLRenderTarget(8,8);let warmed=false;
+const warmTarget=new T.WebGLRenderTarget(8,8);warmTarget.texture.encoding=renderer.outputEncoding;let warmed=false;
 function render(toScreen=true){
  renderer.getDrawingBufferSize(size);const w=size.x,h=size.y;
  if(w!==renderW||h!==renderH){renderW=w;renderH=h;camera.aspect=w/h;target.setSize(w,h);postMat.uniforms.resolution.value.set(w,h);}
@@ -287,7 +287,21 @@ function render(toScreen=true){
 }
 // Zeichnet jede Einstellung einmal unsichtbar vor: Programme übersetzt, Texturen auf der Grafikkarte, Pflanzen angelegt.
 // Ohne das stockt das Bild am ersten Schnitt jeder Einstellung. Aufrufen, wenn die Texturen geladen sind.
-function warm(){const keep=time,keepMode=mode;mode='film';for(const t of [.5,5,7,9.5,11,14.5,16,19.5,22.8,24,26.5,30,31.6,40,45.1,55]){time=t;render(false);}time=keep;mode=keepMode;warmed=true;}
+const WARM=[.5,5,7,9.5,11,14.5,16,19.5,22.8,24,26.5,30,31.6,40,45.1,55];
+function warm(){for(let i=0;i<WARM.length;i++)warmStep(i);}
+// v120: the same, one shot per call, so the game's loading screen can spread it over frames.
+function warmStep(i){const keep=time,keepMode=mode;mode='film';time=WARM[i];render(false);time=keep;mode=keepMode;if(i>=WARM.length-1)warmed=true;}
+// v120: the compile passes of every shot (scene into its float target, then the picture pass), for the
+// loading screen to link all of the ending's programs at once (NovaRenderWarmup.prelink).
+function linkPasses(){
+ const pass=(t,s,c)=>{const prev=renderer.getRenderTarget();renderer.setRenderTarget(t);try{renderer.compile(s,c);}finally{renderer.setRenderTarget(prev);}};
+ return WARM.map(t0=>()=>{const keep=time,keepMode=mode;mode='film';time=t0;try{animateScene(time);shot(time);world.update(time);pass(target,scene,camera);}finally{time=keep;mode=keepMode;}})
+  .concat([()=>pass(warmTarget,postScene,postCamera)]);
+}
+// v120: textures of the ending that have not arrived yet (the loading screen waits for them).
+function pendingTextures(){const out=new Set(),seen=new Set(),check=t=>{if(t?.isTexture&&!t.isRenderTargetTexture&&!t.image)out.add(t);};
+ scene.traverse(o=>{for(const m of [].concat(o.material||[])){if(!m||seen.has(m))continue;seen.add(m);for(const v of Object.values(m))check(v);for(const u of Object.values(m.uniforms||{}))check(u?.value);}});
+ return out.size;}
 function play(){if(!warmed)warm();active=true;started=true;playing=true;complete=false;sound?.setMode('ending');initAudio();audio?.ctx.resume().catch(()=>{});syncAudio(true);}
 function start(){time=0;musicFailed=false;play();}
 function pause(){playing=false;syncAudio();}
@@ -308,7 +322,7 @@ function update(dt){
   if(time>=DURATION){playing=false;complete=true;onComplete?.();}syncAudio();
  }render();
 }
-return{start,pause,resume,reset,update,seek,warm,get info(){return{triangles:renderer.info.render.triangles,calls:renderer.info.render.calls};},retryAudio(){musicFailed=false;syncAudio(true);},
+return{start,pause,resume,reset,update,seek,warm,warmStep,warmSteps:WARM.length,pendingTextures,linkPasses,linkRoots:[scene,postScene],get musicReady(){return music.readyState>=3||musicFailed;},get karinHead(){return !!traveller.novaHead;},get info(){return{triangles:renderer.info.render.triangles,calls:renderer.info.render.calls};},retryAudio(){musicFailed=false;syncAudio(true);},
  setOption(name,value){opt[name]=value;},setMode(m){mode=m;},setSpeed(s){speed=s;},setView(name,values){VIEW[name]=values;},cuts:CUT,
  get active(){return active;},
  get state(){return{active,playing,complete,time,duration:DURATION,carZ:car.position.z,doorAngle:door.rotation.y,person:person.position.toArray(),lamp:lampLevel(time),source:'Abspann Test v6',options:{...opt},music:{track:'05_Interlude.mp3',time:music.currentTime,paused:music.paused,failed:musicFailed}};}};

@@ -948,6 +948,19 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
   // The lights, fog and clipping of the game itself (rebuild(), scene.onBeforeRender). v91
   // compiled without fog and without the clipping plane of the doorway views, so none of
   // its programs matched and everything was compiled again in play.
+  // v120: the same two states (with and without the torch) handed to the parallel link first.
+  if(queue.link)for(const lit of torch?[false,true]:[false])queue.link(compile=>{
+   const keep={inside:inside.visible,outside:outside.visible,field:field.visible,fog:scene.fog,ambient:ambient.intensity,sun:sun.intensity},
+    t=torch&&{parent:torch.parent,intensity:torch.intensity,visible:torch.visible};
+   try{
+    inside.visible=outside.visible=field.visible=false;scene.fog=new THREE.FogExp2(0x858577,.012);ambient.intensity=.95;sun.intensity=.10;
+    if(lit){scene.add(torch);scene.add(torch.target);torch.intensity=3.4;torch.visible=true;}
+    compile(scene,eye,NO_CLIP);
+   }finally{
+    if(lit){scene.remove(torch);scene.remove(torch.target);t.parent?.add(torch);t.parent?.add(torch.target);torch.intensity=t.intensity;torch.visible=t.visible;}
+    inside.visible=keep.inside;outside.visible=keep.outside;field.visible=keep.field;scene.fog=keep.fog;ambient.intensity=keep.ambient;sun.intensity=keep.sun;
+   }
+  },[sample]);
   queue.draw(()=>{inside.visible=outside.visible=field.visible=false;scene.fog=new THREE.FogExp2(0x858577,.012);ambient.intensity=.95;sun.intensity=.10;});
   queue.visit(scene,eye,[sample],{compile:false});
   if(torch)queue.draw(()=>{torch.userData.warmParent=torch.parent;torch.userData.warmIntensity=torch.intensity;torch.userData.warmVisible=torch.visible;scene.add(torch);scene.add(torch.target);torch.intensity=3.4;torch.visible=true;});

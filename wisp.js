@@ -55,7 +55,11 @@
         transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
       });
       this.halo=new THREE.Mesh(new THREE.PlaneGeometry(.60,.66),this.haloMaterial);this.halo.frustumCulled=false;this.halo.renderOrder=1;this.group.add(this.halo);
-      this.light=new THREE.PointLight(0x74baff,.09,2.1,2);this.group.add(this.light);
+      // v120: the light hangs in the scene, not in the group, and is never hidden, only dark (intensity 0)
+      // while the Irrlicht is not shown: three.js builds every material's program for the number of
+      // lights in view, so a light that came and went with the Irrlicht (day/night, side worlds) made
+      // the whole forest compile again (~90 programs at nightfall). Same light, same look.
+      this.light=new THREE.PointLight(0x74baff,0,2.1,2);this.light.name='Irrlicht';this.light.position.copy(position);scene.add(this.light);
       this.target=new THREE.Vector3();this.lookMatrix=new THREE.Matrix4();this.lookQuaternion=new THREE.Quaternion();this.up=new THREE.Vector3(0,1,0);
       this.face.visible=this.skull.visible=this.halo.visible=false;
     }
@@ -71,7 +75,7 @@
       const im=this.faceMap.image;
       this.textureReady=!!(im&&(im.naturalWidth||im.width)>0&&(im.naturalHeight||im.height)>0);
       this.face.visible=this.skull.visible=this.halo.visible=this.textureReady;
-      this.light.visible=this.textureReady;
+      this.light.position.copy(this.group.position);this.light.intensity=this.textureReady&&this.group.visible?.09:0;
       this.target.copy(camera.position);
       this.lookMatrix.lookAt(this.target,this.group.position,this.up);
       this.lookQuaternion.setFromRotationMatrix(this.lookMatrix);
@@ -79,7 +83,9 @@
     }
     reset(){this.time=0;this.group.position.copy(this.home);}
     getState(){return{position:this.group.position.toArray(),distance:this.distance,textureReady:this.textureReady,reveal:this.textureReady?this.reveal:0,radiance:this.radiance.value,faceSize:[this.faceWidth,this.faceHeight],scale:this.group.scale.toArray()};}
-    dispose(){if(this.disposed)return;this.disposed=true;this.group.parent?.remove(this.group);this.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
+    // v120: shown(false) darkens the light when the caller hides the group without an update.
+    shown(on){this.group.visible=on;if(!on)this.light.intensity=0;}
+    dispose(){if(this.disposed)return;this.disposed=true;this.group.parent?.remove(this.group);this.light.parent?.remove(this.light);this.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
   };
 })();
 

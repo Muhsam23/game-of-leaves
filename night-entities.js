@@ -3,10 +3,14 @@
 // kind hung low between trees across the straight way from the factory to the lantern at the bridge
 // (route.from -> route.to), in three bands with gaps, so that whoever walks towards the light is likely to
 // walk into one.
+// v120: instead of the three bands, four nets hang right on the straight way from the factory to the lantern
+// (at 30, 46, 62 and 78 % of it), each between two trees on either side of the line, and they hang low: the
+// lowest heads a hand above the grass, the highest about 3.4 m up, so there is no walking under them. Who comes
+// within NEAR metres of one is hunted by it (unfold, drop, hunt as before).
 // Nets further than VIEW metres from the camera are not drawn or posed.
 (() => {
 'use strict';
-const VIEW=62,BANDS=[.36,.58,.8],BAND_HALF=13;
+const VIEW=62,NETS_AT=[.30,.46,.62,.78],NEAR=6.5,HANG=2.5;
 function create({THREE,scene,population,ground,blocked,textures,settlements,landmarks,route=null}){
  const T=window.NovaTerrain,V=THREE.Vector3,pond=T.ponds[1];
  const safe=(x,z)=>!blocked(x,z)&&[[.48,0],[-.48,0],[0,.48],[0,-.48]].every(([dx,dz])=>!blocked(x+dx,z+dz));
@@ -48,34 +52,31 @@ function create({THREE,scene,population,ground,blocked,textures,settlements,land
  const network=new window.NovaNetwork.NetworkEntity({scene,faceTexture:textures.networkFace,tendonTexture:textures.networkSinew,home,homeYaw:yaw,anchorPoints:anchors,span:pair.span,groundHeight:ground,canSee:sight,moveOnGround:networkStep});
  network.id='network';network.label='Netzwerk · Nest am Teich';
  const nets=[];
- // v118: the barrier nets. A band is a chain of trees across the line, each pair of neighbours (5.5 to
- // 12.5 m apart) carrying one net; now and then a pair is left open, never the one the line passes through.
+ // v120: the barrier nets, four on the line itself. For each spot a pair of trees, one on each side of the
+ // line (1 to 9 m off it), 4.5 to 11 m apart, close to the spot along the way; trees are used once.
  if(route){
   const dx=route.to.x-route.from.x,dz=route.to.z-route.from.z,length=Math.hypot(dx,dz),ux=dx/length,uz=dz/length,nx=-uz,nz=ux;
   const local=t=>({t,a:(t.x-route.from.x)*ux+(t.z-route.from.z)*uz,s:(t.x-route.from.x)*nx+(t.z-route.from.z)*nz});
-  let seed=0x4e455453;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const used=new Set();
-  for(const [band,f]of BANDS.entries()){
-   const at=f*length,cand=population.trees.filter(t=>t.h>6.5&&!used.has(t)).map(local).filter(c=>Math.abs(c.a-at)<11&&Math.abs(c.s)<BAND_HALF+9).sort((p,q)=>p.s-q.s);
-   let cur=cand.find(c=>c.s>-BAND_HALF-8&&c.s<-BAND_HALF+6)||cand[0];const chain=cur?[cur]:[];
-   while(cur&&cur.s<BAND_HALF){
-    let next=null,score=Infinity;
-    for(const c of cand){if(c.s<=cur.s+2)continue;const d=Math.hypot(c.t.x-cur.t.x,c.t.z-cur.t.z);if(d<5.5||d>12.5||Math.abs(c.t.y-cur.t.y)>2.2)continue;const sc=Math.abs(d-9)+Math.abs(c.a-at)*.6+Math.abs(c.a-cur.a)*.8;if(sc<score){score=sc;next=c;}}
-    if(!next)break;chain.push(next);cur=next;
-   }
-   for(let i=0;i<chain.length-1;i++){
-    const A=chain[i],B=chain[i+1],crosses=A.s<=0&&B.s>=0;
-    if(!crosses&&rnd()<.3)continue;
-    const a=A.t,b=B.t,mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;if(!safe(mx,mz))continue;
-    const span=Math.hypot(b.x-a.x,b.z-a.z),graph=window.NovaNetwork.irregularNet(0x4e4554+band*97+i*13,{width:span});
-    const g0=Math.max(ground(mx,mz),ground(a.x,a.z),ground(b.x,b.z)),netHome=new V(mx,g0+3.45,mz),netYaw=Math.atan2(-(b.z-a.z),b.x-a.x),ax=new V(b.x-a.x,0,b.z-a.z).normalize();
-    const tops=graph.anchors.map(q=>{const tree=q.side<0?a:b;return new V(tree.x,netHome.y+q.p[1],tree.z).addScaledVector(ax,-q.side*(tree.r||.2));});
-    // Walking into it: within 1.3 m of the line between the two trunks.
-    const trigger=p=>{const vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz,k=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.z-a.z)*vz)/l2)),d=Math.hypot(p.x-(a.x+vx*k),p.z-(a.z+vz*k));return d<1.3&&p.y-ground(p.x,p.z)<2.6;};
-    const net=new window.NovaNetwork.NetworkEntity({scene,faceTexture:textures.networkFace,tendonTexture:textures.networkSinew,home:netHome,homeYaw:netYaw,anchorPoints:tops,span,graph,trigger,groundHeight:ground,canSee:sight,moveOnGround:networkStep,name:'NovaNetworkNet'});
-    net.id='network-net-'+(nets.length+1);net.label='Netz '+(nets.length+1)+' · Band '+(band+1)+' zur Laterne';net.band=band;net.trees=[{x:a.x,z:a.z},{x:b.x,z:b.z}];net.crosses=crosses;
-    nets.push(net);used.add(a);used.add(b);
-   }
+  const all=population.trees.filter(t=>t.h>6.5).map(local).filter(c=>c.a>-12&&c.a<length+12&&Math.abs(c.s)<10),used=new Set();
+  function pairAt(at,reach){
+   let best=null,score=Infinity;const near=all.filter(c=>!used.has(c.t)&&Math.abs(c.a-at)<reach);
+   for(const A of near){if(A.s>-1||A.s<-9)continue;
+    for(const B of near){if(B.s<1||B.s>9)continue;const span=Math.hypot(B.t.x-A.t.x,B.t.z-A.t.z);if(span<4.5||span>11||Math.abs(B.t.y-A.t.y)>2.2)continue;
+     const ma=(A.a+B.a)/2,ms=(A.s+B.s)/2,mx=(A.t.x+B.t.x)/2,mz=(A.t.z+B.t.z)/2,sc=Math.abs(ms)*1.6+Math.abs(ma-at)+Math.abs(span-7.5)*.5+Math.abs(A.a-B.a)*.8;
+     if(sc<score&&safe(mx,mz)){score=sc;best={A,B,span};}}}
+   return best;
+  }
+  for(const [k,f]of NETS_AT.entries()){
+   const pick=pairAt(f*length,7)||pairAt(f*length,14)||pairAt(f*length,22);if(!pick)continue;
+   const a=pick.A.t,b=pick.B.t,mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,span=pick.span;used.add(a);used.add(b);
+   const graph=window.NovaNetwork.irregularNet(0x4e4554+k*131,{width:span,top:1.0,bottom:-2.3});
+   const g0=Math.max(ground(mx,mz),ground(a.x,a.z),ground(b.x,b.z)),netHome=new V(mx,g0+HANG,mz),netYaw=Math.atan2(-(b.z-a.z),b.x-a.x),ax=new V(b.x-a.x,0,b.z-a.z).normalize();
+   const tops=graph.anchors.map(q=>{const tree=q.side<0?a:b;return new V(tree.x,netHome.y+q.p[1],tree.z).addScaledVector(ax,-q.side*(tree.r||.2));});
+   // Coming near: within NEAR metres of the line between the two trunks (on the ground, not from a roof).
+   const trigger=p=>{const vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz,t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.z-a.z)*vz)/l2)),d=Math.hypot(p.x-(a.x+vx*t),p.z-(a.z+vz*t));return d<NEAR&&p.y-ground(p.x,p.z)<2.6;};
+   const net=new window.NovaNetwork.NetworkEntity({scene,faceTexture:textures.networkFace,tendonTexture:textures.networkSinew,home:netHome,homeYaw:netYaw,anchorPoints:tops,span,graph,trigger,groundHeight:ground,canSee:sight,moveOnGround:networkStep,name:'NovaNetworkNet'});
+   net.id='network-net-'+(nets.length+1);net.label='Netz '+(nets.length+1)+' · Weg zur Laterne ('+Math.round(f*100)+' %)';net.band=k;net.trees=[{x:a.x,z:a.z},{x:b.x,z:b.z}];net.crosses=true;
+   nets.push(net);
   }
  }
  const networks=[network,...nets];
@@ -88,13 +89,13 @@ function create({THREE,scene,population,ground,blocked,textures,settlements,land
  function wispBlocked(x,z){return !safe(x,z)||(encounter.phase==='roam'&&Math.hypot(x-wispHome.x,z-wispHome.z)>36);}
  function sense(angle){let v=0;for(const [d,w]of [[1.2,.45],[3.1,1]])if(wispBlocked(actor.x-Math.sin(actor.yaw+angle)*d,actor.z-Math.cos(actor.yaw+angle)*d))v=Math.max(v,w);return v;}
  function showNet(n,on){n.render=on;n.group.visible=on;if(on)n.pose(0);else for(const a of n.anchors)a.mesh.visible=false;}
- function visible(on){wisp.group.visible=on;for(const n of networks)showNet(n,on&&(n===network||n.render));headling.root.visible=on&&headling.state.active;}
+ function visible(on){wisp.shown(on);for(const n of networks)showNet(n,on&&(n===network||n.render));headling.root.visible=on&&headling.state.active;}
  function reset(){started=active=false;for(const n of networks){n.route=[];n.routeTime=0;n.reset();}controller.reset();brain.reset();Object.assign(actor,wispHome,{yaw:0,speed:0,angularVelocity:0,walk:0});encounter={phase:'roam',fx:0};wisp.reset();headling.reset();visible(false);}
  function update(dt,{night,playing,mazeActive,spectator,player,camera,flashlight,onCatch,wildlife}){
   active=night&&!mazeActive;
   if(night&&!started){started=true;headling.patrol(landmarks.tower,ground,(x,z)=>!safe(x,z));}
   if(!active){visible(false);return;}
-  wisp.group.visible=true;headling.root.visible=headling.state.active;
+  wisp.shown(true);headling.root.visible=headling.state.active;
   const moving=playing;let nearest=Infinity;
   eye.set(player.x,player.walkY+1.68,player.z);camera.getWorldDirection(direction);
   const lamp={on:!spectator&&flashlight.owned&&flashlight.on,position:camera.position,direction},target=spectator?new V(1e6,1e6,1e6):eye;
