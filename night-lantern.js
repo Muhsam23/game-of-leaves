@@ -4,9 +4,10 @@
 // The night fog hides everything beyond some 40 m, so from far away (the factory is about 650 m off) the
 // lantern would be gone, and the forest between would hide even a real light. Seen from afar it shows as
 // the faint warm glow a lamp makes in mist, some 36 m wide around a point 6 m above it, dimmer the further
-// away: drawn 12 m in front of the eye in its direction, so only what is that near covers it (a trunk beside
-// you, a wall); hills cover it when the ground rises above the line to it (checked a few times a second, from 8 m
-// past the eye on, so the grass at your feet does not count),
+// away: drawn in its direction (until v120 12 m in front of the eye, so only what was that near covered it and
+// it shone through every tree further off; since v121 46 m away, behind all the night fog still shows, so
+// trees cover it); hills cover it when the ground rises above the line to it (checked a few times a second,
+// from 8 m past the eye on, so the grass at your feet does not count),
 // and inside the factory (indoors) it is not there.
 // v120: all of it smaller and dimmer, the user found it too big: the far glow is now a small warm point
 // (its own tight texture, 9 m wide at 90 m shrinking to 5 m at the factory, i.e. a few pixels there, at about
@@ -34,7 +35,7 @@ function create(THREE,scene,{x,z,ground,yaw=0,height=null,lamp=null}){
  // whole forest compile again, at the start (~45 programs right after loading) and at nightfall (~100).
  const light=new THREE.PointLight(0xffd69b,0,14,2);light.name='Laternenlicht';light.position.set(lens.x,lens.y-.25,lens.z);group.add(light);group.updateMatrixWorld(true);scene.attach(light);
  const at=new THREE.Vector3(),dome=new THREE.Vector3(),dir=new THREE.Vector3(),smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
- let on=false,clear=1,clearT=0;
+ let on=false,clear=1,clearT=0;const FAR=46;
  // the ground between the eye and the glow (height(x,z) of the terrain), sampled along the line
  function terrainClear(from,to,d){if(!height)return 1;let worst=-1e9;const f0=Math.min(.5,8/d);for(let i=1;i<48;i++){const f=f0+(1-f0)*i/48,px=from.x+(to.x-from.x)*f,pz=from.z+(to.z-from.z)*f,py=from.y+(to.y-from.y)*f;worst=Math.max(worst,height(px,pz)-py);}return 1-smooth(-.3,.7,worst);}
  function update(camera,night,active=true,dt=.016,indoors=false){
@@ -45,7 +46,11 @@ function create(THREE,scene,{x,z,ground,yaw=0,height=null,lamp=null}){
   clearT-=dt;if(clearT<=0){clearT=.35;clear=d>60?terrainClear(camera.position,dome,d):1;}
   // near: the real glow in the fog; from about 35 m on the far glow takes over, fading with distance
   const fade=indoors?0:smooth(32,90,d)*clear*(.42-.12*smooth(90,650,d));beacon.visible=fade>.005;if(!beacon.visible)return;
-  const placed=Math.min(d,12);beacon.position.copy(camera.position).addScaledVector(dir,placed/d);
+  // v121: the far glow stood 12 m before the eye, so it lay over every trunk further away than that and
+  // seemed to shine through the trees. It now stands FAR m away (or at the lamp when that is nearer), behind
+  // everything the night fog still shows (at 46 m the fog has swallowed all of it), so each tree, bough and
+  // rise of the ground on the line to the lamp covers it, pixel by pixel; its size on screen stays the same.
+  const placed=Math.min(d,FAR);beacon.position.copy(camera.position).addScaledVector(dir,placed/d);
   beacon.scale.setScalar((9-4*smooth(90,650,d))*placed/d);beacon.material.opacity=fade;
  }
  return{group,light,update,position:{x,z,y:ground+lens.y-.04},get on(){return on;},get glowState(){return{visible:beacon.visible,opacity:+beacon.material.opacity.toFixed(3),clear:+clear.toFixed(2)};}};

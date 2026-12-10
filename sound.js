@@ -10,7 +10,12 @@ const nightTracks=['night-taiga','night-catatonia','night-shore'];
 const houseTracks={interior:'night-plattenbau',roof:'night-roof-interlude',paeikeselinn:'paikeselinn_theme'};
 const slowTracks=new Set([...nightTracks,...Object.values(houseTracks)]);
 const forestMeltingId='forest-melting-point',forestMeltingGain=.195,forestMeltingFade=12;
-const recordedRadioIds=['radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'];
+// v122: the numbers-station song is replaced: the German numbers station in the backroom radios, the
+// Czech lady in all other radios, and "Saturn" as the backroom radios' second frequency. The three are the
+// author's MP3 files (stationFiles); the levels are matched to the old station in the mix (stationTrim).
+const recordedRadioIds=['radio-german-numbers','radio-czech-lady','radio-saturn','radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'];
+const stationFiles={'radio-german-numbers':'radio-german-numbers.mp3','radio-czech-lady':'radio-czech-lady.mp3','radio-saturn':'saturn.mp3'};
+const stationTrim={'radio-german-numbers':.78,'radio-czech-lady':.95};
 const streamedTracks=new Set([...slowTracks,'backroom-black-hole',forestMeltingId,...recordedRadioIds]);
 const natureTracks=new Set(['night-taiga','night-shore']);
 // v94: the recorded Vermesser scream (made by the player's author); since v104 the only one.
@@ -26,7 +31,7 @@ let nightElapsed=0,nightActive=false,nightCoast=0,houseZone=null;
 let interiorTime=0,tube=null,figureNoise=null,figureWanted={noise:0,crackle:0,at:-1};
 const interiorScore={start:60,full:240}; // the house track fades in from 1:00 to 4:00
 
-const radioIds=['apartment-station','apartment-4625','apartment-catatonia',...recordedRadioIds];
+const radioIds=['apartment-4625','apartment-catatonia',...recordedRadioIds];
 const scoreLevel=3.2; // +12 dB versus v11, only on the in-world soundtrack bus.
 const scoreAttack=.45,scoreRelease=1.5;
 let radioDry=null,radioWet=null,radioHall=null,radioHiss=null,sfxBus=null,receiver=null;
@@ -34,7 +39,9 @@ let radioDry=null,radioWet=null,radioHall=null,radioHiss=null,sfxBus=null,receiv
 // floor: colour of the hiss, a heterodyne whistle, mains hum, how narrow and how hard
 // the signal is clipped. Switching stations sweeps the whistle across the band.
 const receptionProfiles={
- 'apartment-station':{hiss:2400,q:.6,level:.55,whistle:1730,wl:.030,hum:0,band:1050,bq:.9,drive:4.5,low:2900},
+ 'radio-czech-lady':{hiss:2400,q:.6,level:.55,whistle:1730,wl:.030,hum:0,band:1050,bq:.9,drive:4.5,low:2900},
+ 'radio-german-numbers':{hiss:2400,q:.6,level:.55,whistle:1730,wl:.030,hum:0,band:1050,bq:.9,drive:4.5,low:2900},
+ 'radio-saturn':{hiss:1600,q:.9,level:.5,whistle:2650,wl:.022,hum:.03,band:900,bq:.8,drive:4,low:3300},
  'apartment-4625':{hiss:1350,q:1.1,level:.75,whistle:3100,wl:.018,hum:.05,band:800,bq:1.4,drive:7,low:2300},
  'apartment-catatonia':{hiss:3800,q:.5,level:.42,whistle:620,wl:.040,hum:0,band:1500,bq:.7,drive:3.5,low:3600},
  'radio-ste-005':{hiss:900,q:.8,level:.66,whistle:0,wl:0,hum:.07,band:950,bq:1,drive:6,low:2500},
@@ -53,7 +60,7 @@ let worldVolume=1,musicVolume=.35,clock=0,lastMix=null,farmRoofs=null;
 let missingNo=null,missingNoState=null,missingNoStrength=0;
 const layers=new Map(),failures=new Set();
 function signal(){document.dispatchEvent(new CustomEvent('nova-audio-state'));}
-function url(id){const path='assets/audio/'+id+'.ogg';return window.NOVA_ASSET_DATA?.[path]||(path+(id==='backroom-shortwave'?'?v=20':id===forestMeltingId?'?v=59':''));}
+function url(id){const path='assets/audio/'+(stationFiles[id]||id+'.ogg');return window.NOVA_ASSET_DATA?.[path]||(path+(id==='backroom-shortwave'?'?v=20':id===forestMeltingId?'?v=59':''));}
 function prepareTitle(){
  if(title)return;
  title=new Audio();title.loop=true;title.preload='auto';
@@ -461,7 +468,7 @@ function update(state,dt){
  dt=clamp(dt,0,.25);clock+=dt;nightActive=!!state.night;if(nightActive&&!state.factory?.labyrinth&&mode==='world'&&musicVolume>0)nightElapsed+=dt;lastMix=spatialMix(state);const m=lastMix;
  // These isolated spaces also override the outdoor mix during daytime.
  // v109: 'cellar' (under the factory) is isolated like the mask room but keeps the factory's Doom score.
- const nextHouseZone=['mask','paeikeselinn','field','cellar'].includes(state.nightHouse)?state.nightHouse:nightActive&&Object.hasOwn(houseTracks,state.nightHouse)?state.nightHouse:null;
+ const nextHouseZone=['mask','paeikeselinn','field','cellar','taevatee','xen'].includes(state.nightHouse)?state.nightHouse:nightActive&&Object.hasOwn(houseTracks,state.nightHouse)?state.nightHouse:null;
  if(nextHouseZone!==houseZone){houseZone=nextHouseZone;updateBuses();}
  if(houseZone==='interior'&&mode==='world')interiorTime+=dt;else if(houseZone!=='roof')interiorTime=0;
  tuneTube(houseZone==='interior'&&mode==='world'?1:0,dt);
@@ -486,7 +493,7 @@ function update(state,dt){
   if(broken&&!radioHiss&&noiseBuf&&receiver)startReception();
   if(radioHiss)tuneReception(state.apartmentRadio?.channels,broken*radioGain);}
  for(const id of radioIds){
-  const channel=state.apartmentRadio?.channels?.find(c=>c.id===id),gain=radioAllowed?clamp(channel?.gain||0,0,.85):0;
+  const channel=state.apartmentRadio?.channels?.find(c=>c.id===id),gain=radioAllowed?clamp(channel?.gain||0,0,.85)*(stationTrim[id]||1):0;
   mixLayer(id,gain,radioBus);
   const receiver=layers.get(id);if(receiver?.pan)target(receiver.pan.pan,clamp(channel?.pan||0,-1,1),.1);
  }
@@ -656,7 +663,7 @@ function startReception(){
 }
 function tuneReception(channels,level){
  let station=null,best=0;for(const c of channels||[])if((c.gain||0)>best){best=c.gain;station=c.id;}
- const p=receptionProfiles[station]||receptionProfiles['apartment-station'],r=receiver,t=ac.currentTime;
+ const p=receptionProfiles[station]||receptionProfiles['radio-czech-lady'],r=receiver,t=ac.currentTime;
  if(station&&station!==r.station){
   // Turning the dial: the whistle glides across the band and the noise swells for a moment.
   r.station=station;r.sweepUntil=t+.7;

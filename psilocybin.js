@@ -104,27 +104,40 @@ vec2 novaLattice(vec2 x,float pu,vec2 tg,float s){
  return vec2(.25+(f.x-.25)*ff*.55+(c.x-.25)*fc*.45,max(lf*ff*.75,lc*fc*.7));
 }
 `;
+// v121: the pattern block is in every lit material (210 of the game's programs), and it was two thirds of
+// what each of them cost the driver to translate: novaLattice() stood in the text three times (one per
+// axis), and the width of a pixel (fwidth) was asked inside the "is the pattern on at all" test, which
+// forces the driver to drop that test and run the whole block for every pixel, mushrooms or not. Now the
+// three axes are one loop over the same call (same weights, same order of the sum, so the same picture),
+// and the pixel width is taken before the test, so without mushrooms the block is really skipped.
 function triplanar(source,scale,side){
- return `vec3 nw=pow(abs(normalize(vNovaN)),vec3(4.));nw/=nw.x+nw.y+nw.z+1e-5;
- vec2 nx1=${source}.zy*${scale},nx2=${source}.xy*${scale},nx3=${source}.xz*${scale};
+ return {pre:`vec2 nx1=${source}.zy*${scale},nx2=${source}.xy*${scale},nx3=${source}.xz*${scale};
  nx1+=(vec2(novaNoise(nx1/40.),novaNoise(nx1/40.+5.1))-.5)*14.;nx2+=(vec2(novaNoise(nx2/40.),novaNoise(nx2/40.+5.1))-.5)*14.;nx3+=(vec2(novaNoise(nx3/40.),novaNoise(nx3/40.+5.1))-.5)*14.;
+ float npu1=length(fwidth(nx1))*.7071,npu2=length(fwidth(nx2))*.7071,npu3=length(fwidth(nx3))*.7071;`,
+ body:`vec3 nw=pow(abs(normalize(vNovaN)),vec3(4.));nw/=nw.x+nw.y+nw.z+1e-5;
  vec2 nr=vec2(0.);float nsum=0.;
- if(nw.x>.08){nr+=nw.x*novaLattice(nx1,length(fwidth(nx1))*.7071,${side});nsum+=nw.x;}
- if(nw.z>.08){nr+=nw.z*novaLattice(nx2,length(fwidth(nx2))*.7071,${side});nsum+=nw.z;}
- if(nw.y>.08){nr+=nw.y*novaLattice(nx3,length(fwidth(nx3))*.7071,vec2(1.,0.),1.);nsum+=nw.y;}
- nr/=max(nsum,1e-4);`;
+ for(int na=0;na<3;na++){
+  float nwa=na==0?nw.x:na==1?nw.z:nw.y;
+  if(nwa>.08){
+   vec2 nxa=na==0?nx1:na==1?nx2:nx3;float npa=na==0?npu1:na==1?npu2:npu3;
+   vec3 nsd=na==2?vec3(1.,0.,1.):vec3(${side});
+   nr+=nwa*novaLattice(nxa,npa,nsd.xy,nsd.z);nsum+=nwa;
+  }
+ }
+ nr/=max(nsum,1e-4);`};
 }
 function fragPattern(k){
- const scale=(13/k.period).toFixed(4);let body;
- if(k.pattern==='ground')body=`vec2 nx=vNovaWorld.xz*${scale};nx+=(vec2(novaNoise(nx/52.),novaNoise(nx/52.+7.3))-.5)*26.;vec2 nr=novaLattice(nx,length(fwidth(nx))*.7071,vec2(1.,0.),1.);`;
- else if(k.pattern==='surface')body=triplanar('vNovaWorld',scale,'vec2(1.,0.),1.');
- else body=triplanar('vNovaRel',scale,k.pattern==='bark'?'vec2(0.,1.),.5':'vec2(1.,0.),1.');
+ const scale=(13/k.period).toFixed(4);let part;
+ if(k.pattern==='ground')part={pre:`vec2 nx=vNovaWorld.xz*${scale};nx+=(vec2(novaNoise(nx/52.),novaNoise(nx/52.+7.3))-.5)*26.;float npu=length(fwidth(nx))*.7071;`,body:`vec2 nr=novaLattice(nx,npu,vec2(1.,0.),1.);`};
+ else if(k.pattern==='surface')part=triplanar('vNovaWorld',scale,'1.,0.,1.');
+ else part=triplanar('vNovaRel',scale,k.pattern==='bark'?'0.,1.,.5':'1.,0.,1.');
  const near=settings.patternNear.toFixed(1),far=settings.patternFar.toFixed(1);
  return `
 {float nDist=distance(vNovaWorld,uNovaEye);
 float namt=uNovaPattern>.001&&nDist<${far}?uNovaPattern*${k.strength.toFixed(3)}*(1.-smoothstep(${near},${far},nDist))*mix(.35,1.,smoothstep(.3,.72,novaNoise(vNovaWorld.xz*.16+vNovaWorld.y*.11+uNovaTime*.01))):0.;
+${part.pre}
 if(namt>.004){
- ${body}
+ ${part.body}
  vec3 ng=clamp(gl_FragColor.rgb,0.,1.);
  float nsp=nr.x-.25,nlum=dot(ng,vec3(.2126,.7152,.0722));
  ng=clamp(novaHue(ng,namt*nsp*${k.hue.toFixed(3)}),0.,1.);
@@ -279,7 +292,7 @@ function create(THREE){
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+VERT_HEAD).replace('#include <project_vertex>','#include <project_vertex>\n'+VERT_TAIL);
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_HEAD).replace('#include <encodings_fragment>','#include <encodings_fragment>\n'+fragPattern(k));
   };
-  material.customProgramCacheKey=()=>priorKey+'|nova-psilo-'+kind+'-v16';
+  material.customProgramCacheKey=()=>priorKey+'|nova-psilo-'+kind+'-v17';
   material.extensions={...(material.extensions||{}),derivatives:true};material.needsUpdate=true;
   return true;
  }

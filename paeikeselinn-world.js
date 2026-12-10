@@ -185,7 +185,9 @@ const NOVA_MATERIALS = window.NOVA_MATERIALS || [];
 const ATLAS_GRID = 32, ATLAS_CELL = 128;
 const ASSETS = [];
 function drawAsset(g, k, dx, dy, dw, dh) { const a = ASSETS[mod(k, ASSETS.length)]; if (a && a.img) g.drawImage(a.img, a.sx, a.sy, a.sw, a.sh, dx, dy, dw, dh); }
-function buildAtlas() {
+// v121: a generator, so the town can be built piece by piece while the forest's programs link (and in
+// pauses after that) instead of in one block of ten seconds before the menu. Same cells in the same order.
+function* buildAtlas() {
   const full = (n) => { const im = IMG[n]; return im ? { img: im, sx: 0, sy: 0, sw: im.width, sh: im.height } : null; };
   for (const n of ['moss.webp', 'floor.jpg', 'sand.jpg', 'ruin.jpg', 'rust.webp', 'wood.webp', 'bark.jpg', 'pine-bough.webp', 'birch-bough.webp']) { const a = full(n); if (a) ASSETS.push(a); }
   const sky = IMG['sky-atlas.webp'], fl = IMG['flora-atlas.webp'];
@@ -195,11 +197,12 @@ function buildAtlas() {
   let n = 0;
   const cell = (draw) => { const i = n++; ag.save(); ag.translate((i % ATLAS_GRID) * ATLAS_CELL, Math.floor(i / ATLAS_GRID) * ATLAS_CELL); ag.beginPath(); ag.rect(0, 0, 128, 128); ag.clip(); ag.fillStyle = '#627568'; ag.fillRect(0, 0, 128, 128); draw(ag); ag.restore(); return i; };
   const img = (name, sx, sy, sw, sh) => (g) => { const im = IMG[name]; if (im) g.drawImage(im, sx ?? 0, sy ?? 0, sw ?? im.width, sh ?? im.height, 0, 0, 128, 128); };
-  for (const [k, n2] of [['moss', 'moss.webp'], ['floor', 'floor.jpg'], ['sand', 'sand.jpg'], ['ruin', 'ruin.jpg'], ['rust', 'rust.webp'], ['wood', 'wood.webp'], ['bark', 'bark.jpg'], ['pine', 'pine-bough.webp'], ['birch', 'birch-bough.webp']]) CELLS[k] = cell(img(n2));
+  for (const [k, n2] of [['moss', 'moss.webp'], ['floor', 'floor.jpg'], ['sand', 'sand.jpg'], ['ruin', 'ruin.jpg'], ['rust', 'rust.webp'], ['wood', 'wood.webp'], ['bark', 'bark.jpg'], ['pine', 'pine-bough.webp'], ['birch', 'birch-bough.webp']]) { CELLS[k] = cell(img(n2)); yield; }
   const ru = IMG['ruin.jpg'], ba = IMG['bark.jpg'];
   for (let i = 0; i < 4; i++) CELLS['ruin' + i] = cell(img('ruin.jpg', (i % 2) * (ru ? ru.width / 2 : 0), Math.floor(i / 2) * (ru ? ru.height / 2 : 0), ru ? ru.width / 2 : 1, ru ? ru.height / 2 : 1));
   for (let i = 0; i < 4; i++) CELLS['bark' + i] = cell(img('bark.jpg', i * (ba ? ba.width / 4 : 0), 0, ba ? ba.width / 4 : 1, ba ? ba.height : 1));
-  for (let i = 0; i < 6; i++) CELLS['sky' + i] = cell((g) => { if (sky) g.drawImage(sky, (i % 3) * sky.width / 3, Math.floor(i / 3) * sky.height / 2, sky.width / 3, sky.height / 2, 0, 0, 128, 128); });
+  for (let i = 0; i < 6; i++) { yield; CELLS['sky' + i] = cell((g) => { if (sky) g.drawImage(sky, (i % 3) * sky.width / 3, Math.floor(i / 3) * sky.height / 2, sky.width / 3, sky.height / 2, 0, 0, 128, 128); }); }
+  yield;
   for (let w = 0; w < 4; w++) CELLS['win' + w] = cell((g) => {
     if (ru) g.drawImage(ru, 0, 0, ru.width / 2, ru.height / 2, 0, 0, 128, 128);
     const rows = w === 2 ? 9 : 4, cols = w === 3 ? 1 : 3;
@@ -208,26 +211,27 @@ function buildAtlas() {
   for (let w = 0; w < 2; w++) CELLS['water' + w] = cell((g) => { g.fillStyle = w ? '#243d42' : '#567576'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 90; i++) { g.fillStyle = i % 2 ? 'rgba(175,193,183,.3)' : 'rgba(20,47,66,.4)'; g.fillRect(rnd() * 128, rnd() * 128, 4 + rnd() * 45, 1 + rnd() * 2); } });
   CELLS.door = cell((g) => { img('wood.webp')(g); g.fillStyle = 'rgba(20,33,28,.8)'; g.fillRect(17, 6, 94, 122); g.strokeStyle = '#a8ac8a'; g.lineWidth = 3; g.strokeRect(18, 7, 91, 119); g.fillStyle = '#c4b48c'; g.fillRect(95, 68, 5, 5); });
   CELLS.sign = cell((g) => { g.fillStyle='#314038'; g.fillRect(0,0,128,128); g.fillStyle='#bbbba2'; g.font='8px monospace'; for(let i=0;i<14;i++)g.fillText(dg.string(8)+' '+dg.string(4),2,9+i*9); });
-  for (let i = 0; i < NT; i++) { const c = cell((g) => drawAsset(g, ASSETS.length - NT + i, 0, 0, 128, 128)); CELLS.flora.push(c); CELLS.asset.push(c); }
+  for (let i = 0; i < NT; i++) { const c = cell((g) => drawAsset(g, ASSETS.length - NT + i, 0, 0, 128, 128)); CELLS.flora.push(c); CELLS.asset.push(c); yield; }
   for (const k of ['moss', 'floor', 'sand', 'ruin', 'rust', 'wood', 'bark', 'pine', 'birch', 'sky0', 'sky1', 'sky2', 'sky4', 'ruin0', 'ruin1', 'ruin2', 'ruin3', 'bark0', 'bark1']) CELLS.asset.push(CELLS[k]);
-  for (let i = 0; i < 28; i++) CELLS.collage.push(cell((g) => {
+  for (let i = 0; i < 28; i++) { yield; CELLS.collage.push(cell((g) => {
     for (let row = 0; row < 8; row++) for (let col = 0; col < 4; col++) drawAsset(g, Math.floor(rnd() * ASSETS.length), col * 32, row * 16, 32, 16);
     if (i < 10) { g.fillStyle = 'rgba(35,55,43,.47)'; g.fillRect(0, 0, 128, 128); g.font = '7px monospace'; for (let j = 0; j < 15; j++) { g.fillStyle = j % 3 ? '#cfceb3' : '#293830'; g.fillText(dg.string(4) + ' ' + dg.string(3) + ' ' + dg.string(5), 2, 8 + j * 8.5); } }
-  }));
+  })); }
   for (const entry of NOVA_MATERIALS) {
     const a = full(entry.key); if (!a) continue;
     ASSETS.push(a); const k = cell(img(entry.key)); CELLS.nova[entry.key] = k; CELLS.asset.push(k);
     const family = ['plant-photos','flora','mushroom-photos','bark','rowan'].includes(entry.category) ? 'nature' : ['ina','wall-ai','wildlife','night'].includes(entry.category) || /skin|face/.test(entry.source) ? 'entity' : entry.category === 'biosphere' ? 'machine' : 'interior';
     (CELLS.families[family] ||= []).push(k);
+    yield;
   }
   // Newer photo textures (Keller, Maschinenhalle, Wohnblock) join the collage material.
-  for (const key of Object.keys((window.NovaSunnyFresh && NovaSunnyFresh.FRESH) || {})) { const n2 = 'fresh/' + key; if (!IMG[n2] || /putz|flechten|lichen|ivy/.test(key)) continue; ASSETS.push(full(n2)); const k = cell(img(n2)); (CELLS.families.fresh ||= []).push(k); CELLS.asset.push(k); }
+  for (const key of Object.keys((window.NovaSunnyFresh && NovaSunnyFresh.FRESH) || {})) { const n2 = 'fresh/' + key; if (!IMG[n2] || /putz|flechten|lichen|ivy/.test(key)) continue; ASSETS.push(full(n2)); const k = cell(img(n2)); (CELLS.families.fresh ||= []).push(k); CELLS.asset.push(k); yield; }
   // Category balance: the many botanical images cannot drown out machines, rooms and faces.
   const familySize=Math.max(...Object.values(CELLS.families).map(a=>a.length));
   for (const name of ['machine','interior','entity','nature','fresh','fresh']) { const a = CELLS.families[name] || []; for(let i=0;i<familySize;i++) if(a.length) CELLS.remix.push(a[i%a.length]); }
   const t = new THREE.CanvasTexture(atlas); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   M.page = pageMat(t); M.pageGround = pageMat(t, 0xb7c3ad);
-  for (let k = 0; k < 6; k++) { const tt = textAtlas(9001 + k * 7919); M.text.push(pageMat(tt)); M.textGround.push(pageMat(floorTextAtlas(9001 + k * 7919), 0xffffff)); }
+  for (let k = 0; k < 6; k++) { const tt = textAtlas(9001 + k * 7919); M.text.push(pageMat(tt)); M.textGround.push(pageMat(floorTextAtlas(9001 + k * 7919), 0xffffff)); yield; }
 }
 function textAtlas(seed) {
   const c = cv(512, 512), ctx = c.getContext('2d'), r = mulberry(seed), d = new DigitBag(r), mk = new Markov(CORPORA, r);
@@ -916,15 +920,24 @@ function walkHeightAt(x,z,feet,step=.38){const base=surfaceAt(x,z),a=WALK.suppor
 function groundHere() { return mode === 'glitch' ? (pl.under ? -22 : walkHeightAt(pl.x,pl.z,pl.y,pl.grounded?.38:.02)) : 0; }
 function wading() { if (mode !== 'glitch' || pl.under || districtAt(pl.x, pl.z).kind !== 'blocks') return false; const o = tileInfo(tileOf(pl.x), tileOf(pl.z), TI); return (o.flags & F_WATER) && !(o.flags & F_WALK); }
 
-let built=false;
-function prepare(){
- if(built)return;
+let built=false,building=null,made=0,parts=1;
+// v121: how many pieces the town is built in (the yields below and in buildAtlas), for the LADEN bar
+function partCount(){
+ const nova=NOVA_MATERIALS.filter(e=>IMG[e.key]).length,fresh=Object.keys((window.NovaSunnyFresh&&NovaSunnyFresh.FRESH)||{}).filter(k=>IMG['fresh/'+k]&&!/putz|flechten|lichen|ivy/.test(k)).length;
+ return 9+6+1+NT+28+nova+fresh+6+4;
+}
+function* prepareParts(){
  for(const [copy,original]of textureCopies){copy.image=original.image;copy.needsUpdate=true;}
- buildAtlas();novaScenery=NovaScenery.create(THREE,window.NOVA_CATALOGUE,CELLS,cellRect,M.page,MODEL_GEOS);
- npcStatues=NovaStatues.create(THREE,window.NOVA_NPC_CATALOGUE,otex,MODEL_GEOS,M.statue);buildModels();
+ yield* buildAtlas();yield;
+ novaScenery=NovaScenery.create(THREE,window.NOVA_CATALOGUE,CELLS,cellRect,M.page,MODEL_GEOS);yield;
+ npcStatues=NovaStatues.create(THREE,window.NOVA_NPC_CATALOGUE,otex,MODEL_GEOS,M.statue);yield;
+ buildModels();yield;
  forest.visible=hutRoom.visible=false;glitch.visible=true;scene.background=VOID_SKY;scene.fog.density=0;
  hemi.intensity=1.65;hemi.groundColor.setHex(0xadb9a0);sun.intensity=1.15;sun.position.copy(sunDirection).multiplyScalar(120);sunDisc.visible=true;built=true;
 }
+// v121: step(ms) builds on for about ms and says whether the town is complete; prepare() does all that is left.
+function step(ms=30){if(built)return true;if(!building){building=prepareParts();parts=partCount();}const t=performance.now();do{if(building.next().done)break;made++;}while(performance.now()-t<ms);return built;}
+function prepare(){if(built)return;building=building||prepareParts();while(!building.next().done);}
 function enter(source){
  prepare();GW.src=enc(JSON.stringify(source));GW.seed=(GW.src.length*131+GW.src[0]*7+GW.src[GW.src.length-1])|0;GW.area='Päikeselinn';GW.shift=[...GW.area].reduce((a,c)=>a+c.charCodeAt(0),0)%GT.length;
  DIST.clear();clearingCache.clear();setByteTextures(GW.src);mode='glitch';
@@ -954,7 +967,7 @@ function move(dt,input,limit){
  }
  const distance=Math.hypot(pl.x-before.x,pl.z-before.z);pl.bob+=distance*2.1;streamChunks(1);return distance;
 }
-return{scene,prepare,enter,move,pl,P,GW,chunks,materials:M,statuePlan,surfaceAt,walkHeightAt,blocked:blockedGlitch,get layout(){return LAYOUT;},get fresh(){return FRESHR;},
+return{scene,prepare,step,get progress(){return built?1:Math.min(.99,made/parts);},enter,move,pl,P,GW,chunks,materials:M,statuePlan,surfaceAt,walkHeightAt,blocked:blockedGlitch,get layout(){return LAYOUT;},get fresh(){return FRESHR;},
  update(dt,camera,cull=true){windTime.value+=dt;if(FRESHR)FRESHR.update(pl.x,pl.z,dt);sunDisc.position.copy(camera.position).addScaledVector(sunDirection,900);
   // Mask views drift and fold the camera, so they keep every chunk drawn.
   if(cull){camera.updateMatrixWorld();cullFrustum.setFromProjectionMatrix(cullMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}

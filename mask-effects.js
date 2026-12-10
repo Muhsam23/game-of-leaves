@@ -474,7 +474,8 @@ window.NovaMaskEffect=(()=>{
     current=1-current;
    }finally{quadScene.children[0].material=material;U.uMaskPull.value=s.pull*.55*(1-calm);U.uMaskSplit.value=s.flat*.3;renderer.setRenderTarget(previous);}
   }
-  return{prepare,hook,hookShader,render,uniforms,warpUniforms:U,material,reset(){composing=false;fresh=2;U.uMaskPull.value=U.uMaskSplit.value=U.uMaskStretch.value=U.uMaskCurl.value=U.uMaskFlow.value=0;},dispose(){A.dispose();B.dispose();C.dispose();F.dispose();fracMaterial.dispose();composites.forEach(c=>c.dispose());aaMaterial.dispose();material.dispose();quadScene.children[0].geometry.dispose();}};
+  // v121: unhook(mat) forgets that a material was hooked (mask-game.js trialHooks takes the hook itself off again)
+  return{prepare,hook,unhook(mat){hooked.delete(mat);},hookShader,render,uniforms,warpUniforms:U,material,reset(){composing=false;fresh=2;U.uMaskPull.value=U.uMaskSplit.value=U.uMaskStretch.value=U.uMaskCurl.value=U.uMaskFlow.value=0;},dispose(){A.dispose();B.dispose();C.dispose();F.dispose();fracMaterial.dispose();composites.forEach(c=>c.dispose());aaMaterial.dispose();material.dispose();quadScene.children[0].geometry.dispose();}};
  }
  return{create,vertexShader:VERT,fragmentShader:FRAG,antialiasFragmentShader:ANTIALIAS};
 })();

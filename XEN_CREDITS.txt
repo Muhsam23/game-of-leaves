@@ -1,0 +1,13 @@
+Xen (v122) - Quellen
+====================
+
+assets/xen/xen.html ist die vom Autor mitgelieferte "Xen_Testumgebung" (Xen_Testumgebung.html aus
+Xen_Testumgebung.zip), unverändert bis auf die Anbindung an das Spiel: Startwert und Musik kommen vom
+Spiel, das Spiel gibt Blick und Tasten weiter, und hinter dem Startpunkt steht eine Tür zurück
+(dieselbe Fototür wie am Regenbogenhaus, siehe REGENBOGENHAUS_CREDITS.txt).
+Laut der Datei selbst enthält sie Originalgrafik aus Half-Life: "Original Half-Life artwork: Valve."
+Die Rechte daran liegen bei Valve. Die übrigen Quellen nennt die Seite, auf die das (im Spiel
+ausgeblendete) Menü der Testumgebung unter "Quellen" verweist.
+
+assets/audio/saturn.mp3 ist der Soundtrack der Testumgebung (saturn.mp3 aus derselben ZIP-Datei,
+96 kbit/s). Er läuft in Xen und ist seit v122 auch der zweite Sender der Backroom-Radios.

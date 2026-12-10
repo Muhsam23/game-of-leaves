@@ -7,7 +7,10 @@ const housing={...T.settlements[1],y:T.settlements[1].y+.12,width:112,depth:20,l
 const mill={...T.settlements[0],width:48,depth:20};
 const tower=window.NovaLandmarks.tower;
 const radioFlats=new Set([1,6,12,17,22,26,31,36,40,43,45]);
-const radioStations=['apartment-station','apartment-4625','apartment-catatonia','radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'].map(id=>({id}));
+// v122: the Czech lady instead of the old numbers-station song in all radios out here; the backroom radios
+// (band 'night') get the German numbers station instead and "Saturn" as their second frequency (nightStations).
+const radioStations=['radio-czech-lady','apartment-4625','apartment-catatonia','radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'].map(id=>({id}));
+const saturnStation={id:'radio-saturn'},germanStation={id:'radio-german-numbers'};
 const machineStation={id:'radio-plane'};
 const pieces=[],solids=[],surfaces=[],plants=[],cores=[],apartments=[],radios=[];
 const furnitureCatalog=new Map();
@@ -335,13 +338,15 @@ function megaphoneMix(eye,yaw){
 }
 // v110: the apartment-backroom radios (band 'night') receive the tower's machine station as
 // their first frequency and all music stations after it.
-function stationList(r){return r?.band==='night'?[machineStation,...radioStations]:radioStations;}
+const nightStations=[machineStation,saturnStation,germanStation,...radioStations.slice(1)];
+function stationList(r){return r?.band==='night'?nightStations:radioStations;}
 function stationOf(r){if(!r?.on)return null;if(r.fixedStation===machineStation.id)return machineStation;return stationList(r)[Math.max(0,r.station-1)]||null;}
 function cycleRadio(r){if(r.fixedStation===machineStation.id){r.on=!r.on;r.station=r.on?1:0;return r.on?machineStation:null;}const list=stationList(r);r.station=r.on?(r.station%list.length)+1:1;if(r.on&&r.station===1){r.on=false;r.station=0;}else r.on=true;return r.on?list[r.station-1]:null;}
 function radioLabel(r){return stationOf(r)?.frequency||'Radio aus';}
 function resetRadios(seed=Math.floor(Math.random()*0x100000000)){
  const tune=T.rng(seed);for(const [i,s]of radioStations.entries())s.frequency=(4000+i*2500+Math.floor(tune()*1800))+' kHz';
  machineStation.frequency=(4000+radioStations.length*2500+Math.floor(tune()*1800))+' kHz';
+ saturnStation.frequency=(4000+(radioStations.length+1)*2500+Math.floor(tune()*1800))+' kHz';germanStation.frequency=radioStations[0].frequency;
  for(const r of radios){r.on=false;r.station=0;}
  megaphone.on=false;
 }
@@ -447,5 +452,5 @@ function createVisuals(THREE,scene,textures,models){
  }
  return{groups,materials,dayMaterials:day.materials,prepareDay(){day.prepare(groups.get('housing'));},applyWallpaper(map){materials.plaster.map=map;materials.plaster.color.setHex(0xf4f0d8);materials.plaster.needsUpdate=true;},update(x,z,viewScale=1){for(const [id,g]of groups){const s={housing,mill,tower}[id];g.visible=Math.hypot(x-s.x,z-s.z)<(id==='housing'?240:190)*(.5+.5*viewScale);}for(const entry of powerLamps){const {lamps,records}=entry;let key='';for(const r of records)key+=r.on?'1':'0';if(entry.key===key)continue;entry.key=key;for(const [i,r]of records.entries())lamps.setColorAt(i,lampColor.setHex(r.on?0xf0b65c:0x28271d));lamps.instanceColor.needsUpdate=true;}}};
 }
-window.NovaSettlements={furnitureCatalog,furniturePieces,pieceGeometry,housing,mill,cores,apartments,radios,radioStations,radioLabel,cycleRadio,stationOf,pieces,solids,surfaces,plants,blocked,walkHeight,nearHousing,LEVEL,radioTarget,megaphoneTarget,toggleMegaphone,megaphoneMix,megaphoneOn,radioMix,resetRadios,createVisuals};
+window.NovaSettlements={furnitureCatalog,furniturePieces,pieceGeometry,housing,mill,cores,apartments,radios,radioStations,nightStations,radioLabel,cycleRadio,stationOf,pieces,solids,surfaces,plants,blocked,walkHeight,nearHousing,LEVEL,radioTarget,megaphoneTarget,toggleMegaphone,megaphoneMix,megaphoneOn,radioMix,resetRadios,createVisuals};
 })();

@@ -14,7 +14,9 @@ function beginFrame(limit=6){budget.spent=0;budget.limit=limit;budget.frame=now(
 // at the house door froze the game for about ten seconds) the camera's near plane is laid
 // into the opening (Eric Lengyel's oblique frustum, as in three.js' Reflector). The world is
 // then drawn with the programs it already has.
-function create(THREE,group,from,to,destination,{height=2.5,width=2.7,beforeRender,afterRender,isVisible,haze=0x6f705f,cheap,urgent,smooth=false,oblique=false}={}){
+// v122: far (a far plane of its own for a destination much larger than the house, the sky at 13 km) and
+// range (how far off the opening is still drawn); beforeRender receives the view camera.
+function create(THREE,group,from,to,destination,{height=2.5,width=2.7,beforeRender,afterRender,isVisible,haze=0x6f705f,cheap,urgent,smooth=false,oblique=false,far=0,range=70}={}){
  // A hidden opening must not build its destination or allocate GPU buffers.
  let targetScene=typeof destination==='function'?null:destination;
  const getScene=()=>{if(!targetScene){const t=now();targetScene=destination();budget.spent+=now()-t+.01;}return targetScene;};
@@ -69,7 +71,7 @@ function create(THREE,group,from,to,destination,{height=2.5,width=2.7,beforeRend
   const side=(main.position.x-from.x)*from.nx+(main.position.z-from.z)*from.nz;
   toward.copy(pane.position).sub(main.position);main.getWorldDirection(direction);
   viewProjection.multiplyMatrices(main.projectionMatrix,main.matrixWorldInverse);frustum.setFromProjectionMatrix(viewProjection);bounds.center.copy(pane.position);
-  if(side>.15||toward.length()>70||!frustum.intersectsSphere(bounds))return;
+  if(side>.15||toward.length()>range||!frustum.intersectsSphere(bounds))return;
   if(isVisible&&!isVisible(main))return;
   // Keep a finite projected area even on the exact crossing plane.
   const eyeGap=Math.max(0,side+.0002);pane.position.x=from.x+from.nx*eyeGap;pane.position.z=from.z+from.nz*eyeGap;
@@ -86,7 +88,7 @@ function create(THREE,group,from,to,destination,{height=2.5,width=2.7,beforeRend
   rect.x1=Math.min(parentRect?.x1??1,rect.x1);rect.y1=Math.min(parentRect?.y1??1,rect.y1);
   if(rect.x1<=rect.x0||rect.y1<=rect.y0)return;
   renderer.getDrawingBufferSize(size);const w=Math.min(maxWidth,size.x),h=Math.max(1,Math.round(w*size.y/size.x));if(target.width!==w||target.height!==h)target.setSize(w,h);
-  const pos=map(from,to,{x:main.position.x,y:main.position.y,z:main.position.z});camera.position.set(pos.x,pos.y,pos.z);camera.quaternion.copy(main.quaternion).premultiply(turn);camera.projectionMatrix.copy(main.projectionMatrix);camera.projectionMatrixInverse.copy(main.projectionMatrixInverse);camera.updateMatrixWorld(true);
+  const pos=map(from,to,{x:main.position.x,y:main.position.y,z:main.position.z});camera.position.set(pos.x,pos.y,pos.z);camera.quaternion.copy(main.quaternion).premultiply(turn);if(far){camera.fov=main.fov;camera.aspect=main.aspect;camera.zoom=main.zoom;camera.near=main.near;camera.far=far;camera.updateProjectionMatrix();}else{camera.projectionMatrix.copy(main.projectionMatrix);camera.projectionMatrixInverse.copy(main.projectionMatrixInverse);}camera.updateMatrixWorld(true);
   if(!canBuild()){
    if(!painted&&renderer.getClearColor&&renderer.clear){const saved=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();renderer.getClearColor(savedClear);renderer.setRenderTarget(target);renderer.setClearColor(hazeColor,1);renderer.clear(true,true,false);
     // v102: a multisampled target only reaches its texture through a render: draw an empty scene.
@@ -94,7 +96,7 @@ function create(THREE,group,from,to,destination,{height=2.5,width=2.7,beforeRend
     renderer.setRenderTarget(saved);renderer.setClearColor(savedClear,alpha);painted=true;}
    return;
   }
-  painted=true;const sc=getScene(),savedTarget=renderer.getRenderTarget(),planes=renderer.clippingPlanes;beforeRender?.();
+  painted=true;const sc=getScene(),savedTarget=renderer.getRenderTarget(),planes=renderer.clippingPlanes;beforeRender?.(camera);
   try{
    sc.userData.renderPortalViews?.(renderer,camera,rect);
    // Scissor the full-perspective target, keeping UVs and near-plane crossings

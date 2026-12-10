@@ -1,0 +1,11 @@
+Regenbogenhaus (v122) - Fotoquelle der Tuer
+===========================================
+
+assets/regenbogenhaus-tuer.jpg ist das Tuerblatt aus dem Foto
+"Braune Tür im weißen Rahmen.jpg" (Holztuer in Tromsø, Norwegen),
+Foto: BohunkaNika / Wikimedia Commons, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Braune_T%C3%BCr_im_wei%C3%9Fen_Rahmen.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Bearbeitung: auf das Tuerblatt zugeschnitten (ohne Rahmen und Wand) und auf 512 x 1024 Pixel verkleinert.
+Die Textur steht wie das Foto unter CC BY-SA 4.0.

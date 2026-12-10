@@ -65,16 +65,28 @@ function rng(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=Math.imul(s^s>>
 // ---------- Shader noise ----------
 // Integer-free value noise (no sin()); the cell hash of the algae web is Dave Hoskins' sine-free
 // hash (the station used fract(sin(..)), which gives artefacts on D3D11).
+// v121: the weathering calls algF() (five octaves of algN) seven to twelve times. With a fixed count the
+// driver's compiler writes the loop out five times at every one of those places and then took 8–14 s per
+// material to digest it (nine such materials: most of the bunker's loading time). The count is the same,
+// but written so that the compiler cannot know it (viewMatrix[3][3] is always 1): it keeps the loop a loop,
+// the sum is the same, and a material links in a third of the time. WebGL 1 allows only fixed counts.
 const NOISE=`
+#ifndef NOVA_LOOP
+#if __VERSION__ >= 300
+#define NOVA_LOOP (int(viewMatrix[3][3])-1)
+#else
+#define NOVA_LOOP 0
+#endif
+#endif
 float algH(vec3 p){p=fract(p*.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float algN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(algH(i),algH(i+vec3(1,0,0)),f.x),mix(algH(i+vec3(0,1,0)),algH(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(algH(i+vec3(0,0,1)),algH(i+vec3(1,0,1)),f.x),mix(algH(i+vec3(0,1,1)),algH(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float algF(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*algN(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+float algF(vec3 p){float s=0.,a=.5;for(int i=0;i<5+NOVA_LOOP;i++){s+=a*algN(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
 vec2 algPl(vec3 p,vec3 n){vec3 w=abs(n);return w.y>.6?p.xz:(w.x>w.z?p.zy:p.xy);}
 vec2 algH2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 float algWeb(vec2 x){vec2 i=floor(x),f=fract(x);float d1=8.,d2=8.;
- for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){vec2 g=vec2(float(k),float(j));vec2 o=algH2(i+g);vec2 r=g+o-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}
+ for(int j=-1;j<=1+NOVA_LOOP;j++)for(int k=-1;k<=1+NOVA_LOOP;k++){vec2 g=vec2(float(k),float(j));vec2 o=algH2(i+g);vec2 r=g+o-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}
  return sqrt(d2)-sqrt(d1);}`;
 // The hall lights, evaluated like three.js' own point and hemisphere lights (r128: Phong and
 // Standard define RE_Direct, `geometry`, `material` and `irradiance` at this point).
@@ -279,7 +291,7 @@ function create({THREE,renderer,parent,audio:getAudio=()=>null,volume=()=>1,gen=
  }
  // Every lit material of the hall: the hall lights, and the weathering where asked for.
  function prepare(mat,wea=null){
-  const key='algenraum-v1-'+(wea?'w-'+[wea.key,wea.amount,wea.runs,wea.puddles,wea.ceiling,wea.concrete,wea.lichen,wea.machine,wea.net].join(','):'lit');
+  const key='algenraum-v2-'+(wea?'w-'+[wea.key,wea.amount,wea.runs,wea.puddles,wea.ceiling,wea.concrete,wea.lichen,wea.machine,wea.net].join(','):'lit');
   mat.onBeforeCompile=sh=>{if(wea)weatherShader(sh,wea);lightShader(sh);};
   mat.customProgramCacheKey=()=>key;
   return mat;

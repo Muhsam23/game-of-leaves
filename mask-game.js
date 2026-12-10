@@ -25,7 +25,7 @@ window.NovaMaskGame={create({THREE,scene,waterMaterial,settlements:S,textures,te
  let prepared=false;
  function ensure(){
   if(spaces)return spaces;
-  spaces=NovaMaskWorld.create(THREE,maskTextures);effect=NovaMaskEffect.create(THREE);door(spaces.apartment,exit,-Math.PI/2);
+  spaces=NovaMaskWorld.create(THREE,maskTextures);effect=effect||NovaMaskEffect.create(THREE);door(spaces.apartment,exit,-Math.PI/2);
   if(waterMaterial)effect.hookShader(waterMaterial,'vec4 mv=modelViewMatrix*vec4(p,1.0);','vec4 mv=viewMatrix*vec4(novaMaskWarp((modelMatrix*vec4(p,1.0)).xyz),1.0);');
   // Patterns also inhabit the mask's replacement rooms and memory meadow.
   if(interference){interference.psilo.prepare(spaces.replacement,true);if(spaces.memory)interference.psilo.prepare(spaces.memory.scene,true);if(spaces.bau)interference.psilo.prepare(spaces.bau.scene,true);}
@@ -140,5 +140,24 @@ window.NovaMaskGame={create({THREE,scene,waterMaterial,settlements:S,textures,te
  function reset(){inside=owned=inBag=tableLift=false;returnPose=suspended=null;machineRig.parent?.remove(machineRig);rigWorld=null;if(spaces){spaces.apartment.add(spaces.apparatus.group);spaces.apparatus.group.visible=false;}controller.reset();effect?.reset();audio.update(controller.state,true,0);wasActive=false;style($('maskApproach'),approachStyle,'opacity','0');style($('maskOverlay'),overlayStyle,'opacity','0');}
  // v113: the same two hooks for a scene built later (computer backrooms while loading).
  function hookMaterials(root){if(!root)return;ensure();interference?.psilo.prepare(root,true);effect.prepare(root);}
- return{entry,entryDoor,prepare,hookMaterials,warmup,enter,leave,suspend,resume,abandon,target,take,toggle,move,tick,render,reset,controller,activateAudio(){audio.setEnabled(true);if(controller.state.active)audio.activate();},mute(){audio.update(controller.state,true,0);},restoreOwnership,get inside(){return inside;},get owned(){return owned;},get inBag(){return inBag;},get active(){return controller.state.active;},get on(){return controller.state.maskOn;},get control(){return controller.state.active?controller.state.control:1;},get spaces(){return spaces;},get state(){return{inside,owned,inBag,initialized:!!spaces,...controller.state};}};
+ // v121: both shader hooks on a world for a moment only. The game hands the forest's shaders to the driver
+ // the moment the forest stands; for that they must be as prepare() will make them. But many materials are
+ // only finished later (when their pictures have loaded, or copied from others: a copy would inherit the
+ // mark "already has the pattern" without the pattern). So the returned function takes everything off again,
+ // and prepare() later sets the hooks on the finished materials, in the same order as always.
+ function trialHooks(root){
+  effect=effect||NovaMaskEffect.create(THREE);
+  const saved=new Map(),own=(m,k)=>Object.prototype.hasOwnProperty.call(m,k);
+  root.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!saved.has(m))
+   saved.set(m,{hook:own(m,'onBeforeCompile'),before:m.onBeforeCompile,key:own(m,'customProgramCacheKey'),keyFn:m.customProgramCacheKey,ext:own(m,'extensions'),extensions:m.extensions,had:'novaPattern' in m.userData,pattern:m.userData.novaPattern});});
+  interference?.psilo.prepare(root,true);effect.prepare(root);
+  return()=>{for(const [m,s]of saved){
+   if(s.hook)m.onBeforeCompile=s.before;else delete m.onBeforeCompile;
+   if(s.key)m.customProgramCacheKey=s.keyFn;else delete m.customProgramCacheKey;
+   if(s.ext)m.extensions=s.extensions;else delete m.extensions;
+   if(s.had)m.userData.novaPattern=s.pattern;else delete m.userData.novaPattern;
+   effect.unhook(m);
+  }};
+ }
+ return{entry,entryDoor,prepare,hookMaterials,trialHooks,warmup,enter,leave,suspend,resume,abandon,target,take,toggle,move,tick,render,reset,controller,activateAudio(){audio.setEnabled(true);if(controller.state.active)audio.activate();},mute(){audio.update(controller.state,true,0);},restoreOwnership,get inside(){return inside;},get owned(){return owned;},get inBag(){return inBag;},get active(){return controller.state.active;},get on(){return controller.state.maskOn;},get control(){return controller.state.active?controller.state.control:1;},get spaces(){return spaces;},get state(){return{inside,owned,inBag,initialized:!!spaces,...controller.state};}};
 }};

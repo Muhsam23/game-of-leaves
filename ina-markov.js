@@ -7,7 +7,8 @@ const START='^',END='$',SEP='\u0001';
 const lower=s=>s.toLocaleLowerCase('de');
 const normalize=s=>lower(s).replace(/[^\p{L}\s]/gu,'').replace(/\s+/g,' ').trim();
 function randomSeed(seed){let s=seed>>>0;return ()=>{s+=0x6D2B79F5;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return ((t^t>>>14)>>>0)/4294967296;};}
-function add(map,k,v){if(!map.has(k))map.set(k,[]);map.get(k).push(v);}
+const lowered=new Map(),low=token=>{let value=lowered.get(token);if(value===undefined){value=lower(token);lowered.set(token,value);}return value;};
+function add(map,k,v){const list=map.get(k);if(list)list.push(v);else map.set(k,[v]);}
 const definitions={moss:{label:'Moos und Wald',terms:['moos','pflanz','pilz','blatt','blätt','grün','sammel','korb','wald','baum','erde','wurzel','farn']},prose:{label:'Gedanken und Erinnerungen',terms:['leben','erinner','früher','alt','mutter','vater','mensch','name','angst','denk','traum']},folklore:{label:'Märchen und Geister',terms:['geist','märchen','zauber','hexe','geschichte','see','nacht','teufel','tote','könig']},soviet:{label:'Arbeit und Genossen',terms:['arbeit','genoss','sowjet','kommun','partei','fabrik','revolution','ordnung','konferenz','armee']}};
 class MarkovDialogue{
  constructor(corpus,seed=Date.now()){
@@ -19,10 +20,12 @@ class MarkovDialogue{
    const terminal=/^[.!?]$/.test(tokens.at(-1))?tokens.pop():'.';
    tokens=tokens.filter(w=>!/[.!?]/.test(w));if(tokens.length<5)continue;
    this.originals.add(normalize(line));
-   const seq=[START,START,START,...tokens,terminal,END];
+   // v121: each word was put into lower case some fourteen times with the locale-aware call (ten
+   // seconds of the start); now once per different word, the keys and the model are the same.
+   const seq=[START,START,START,...tokens,terminal,END],keys=seq.map(low);
    for(const k of [group,'all']){
     const model=this.models[k];model.starts.push(tokens.slice(0,2));
-    for(let i=3;i<seq.length;i++){add(model.one,lower(seq[i-1]),seq[i]);add(model.two,lower(seq[i-2])+SEP+lower(seq[i-1]),seq[i]);add(model.three,[seq[i-3],seq[i-2],seq[i-1]].map(lower).join(SEP),seq[i]);}
+    for(let i=3;i<seq.length;i++){const one=keys[i-1],two=keys[i-2]+SEP+one;add(model.one,one,seq[i]);add(model.two,two,seq[i]);add(model.three,keys[i-3]+SEP+two,seq[i]);}
    }
   }
   if(this.models.all.starts.length<20)throw Error('Der deutsche Korpus ist unvollständig.');

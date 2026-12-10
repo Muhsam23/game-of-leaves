@@ -13,7 +13,7 @@ uniform vec2 res;uniform float time,frame;
 uniform float vhsFull,paused,rew,zoneAmt,hiccup;
 uniform float sOn,sAmp,sAir,sFlat,sComb,sSide,sLow,sDrop,sStut,sBurst,waveT,waveN,waveRows;
 uniform float nan,nanSeed;uniform vec2 nanC;uniform float hom,useDepth;
-uniform float trap,dis,mb,melt,roll,collapse,off,aud;
+uniform float trap,dis,mb,melt,roll,collapse,off,aud,blend;
 varying vec2 vUv;
 ${COMMON}
 float waveAt(float i){i=clamp(i,0.,waveN-1.);vec2 c=vec2(mod(i,256.)+.5,floor(i/256.)+.5)/vec2(256.,waveRows);return texture2D(tWave,c).r*2.-1.;}
@@ -101,7 +101,7 @@ void main(){
   if(u2.y>1.||u2.y<0.)c=texture2D(tPrev,fract(u2)).rgb*.55;
   if(off>0.){vec2 q=vUv-.5;float sy=mix(1.,.004,smoothstep(0.,.45,off)),sx=mix(1.,.002,smoothstep(.45,.85,off));
    if(abs(q.y)>.5*sy||abs(q.x)>.5*sx)c=vec3(0.);else c=mix(c,vec3(1.),smoothstep(0.,.5,off));if(off>.93)c=vec3(0.);}
-  col=c;
+  col=mix(col,c,blend);
  }
  if(nan>0.){vec2 cell=floor(gl_FragCoord.xy/16.),cc=(cell*16.+8.)/res;float d=length((cc-nanC)*vec2(res.x/res.y,1.)),hh=h21(cell+nanSeed);
   if(d<nan*(.2+.95*hh)&&hh>.16)col=vec3(0.);
@@ -138,7 +138,7 @@ function create({THREE,renderer,features}){
   res:{value:new THREE.Vector2(W,H)},time:{value:0},frame:{value:0},vhsFull:{value:0},paused:{value:0},rew:{value:0},zoneAmt:{value:1},hiccup:{value:0},
   sOn:{value:0},sAmp:{value:0},sAir:{value:0},sFlat:{value:0},sComb:{value:0},sSide:{value:0},sLow:{value:0},sDrop:{value:0},sStut:{value:0},sBurst:{value:0},waveT:{value:0},waveN:{value:feat.n||1},waveRows:{value:waveRows},
   nan:{value:0},nanSeed:{value:0},nanC:{value:new THREE.Vector2(.5,.5)},hom:{value:0},useDepth:{value:1},
-  trap:{value:0},dis:{value:0},mb:{value:0},melt:{value:0},roll:{value:0},collapse:{value:0},off:{value:0},aud:{value:0}};
+  trap:{value:0},dis:{value:0},mb:{value:0},melt:{value:0},roll:{value:0},collapse:{value:0},off:{value:0},aud:{value:0},blend:{value:1}};
  const composite=new THREE.ShaderMaterial({uniforms:U,vertexShader:VERT,fragmentShader:COMPOSITE,depthTest:false,depthWrite:false});
  const copy=new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:VERT,fragmentShader:COPY_F,depthTest:false,depthWrite:false});
  const out=new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:VERT,fragmentShader:OUT_F,depthTest:false,depthWrite:false});
@@ -171,8 +171,12 @@ function create({THREE,renderer,features}){
   // NaN.
   if(S.nan){S.nan.t+=dt;const k=S.nan.t/S.nan.dur;U.nan.value=k<1?Math.min(1,k*3)*(k<.7?1:1-(k-.7)/.3)*1.1:0;U.nanC.value.set(S.nan.c[0],S.nan.c[1]);U.nanSeed.value=S.nan.seed;if(k>=1)S.nan=null;}else U.nan.value=0;
   S.hom+=(st.hom-S.hom)*Math.min(1,dt*1.5);U.hom.value=S.hom>.01?S.hom*.965:0;
-  const tr=S.trap;U.trap.value=tr?tr.trap:0;if(tr){U.dis.value=tr.dis;U.mb.value=tr.mb;U.melt.value=tr.melt;U.roll.value=tr.roll;U.collapse.value=tr.collapse;U.off.value=tr.off;U.aud.value=tr.aud;}
-  U.useDepth.value=st.useDepth?1:0;U.vhsFull.value=st.inside||(tr&&tr.trap)?.85:0;U.paused.value=st.paused||(tr&&tr.paused)?1:0;U.rew.value=st.rew?1:0;U.hiccup.value=st.hiccup||0;
+  const tr=S.trap;U.trap.value=tr?tr.trap:0;U.blend.value=1;if(tr){U.dis.value=tr.dis;U.mb.value=tr.mb;U.melt.value=tr.melt;U.roll.value=tr.roll;U.collapse.value=tr.collapse;U.off.value=tr.off;U.aud.value=tr.aud;}
+  // v122: the creep (st.creep 0..1, game.js: from five to ten minutes in the town): the same decomposition as in a
+  // field, laid over the live picture more and more, with the old tape under it, until nothing is left to see.
+  const cr=!tr&&st.creep>0?Math.min(1,st.creep):0;
+  if(cr){S.creepRoll=((S.creepRoll||0)+dt*cr*cr*cr*.35)%1;U.trap.value=1;U.blend.value=Math.min(1,cr*1.1);U.dis.value=Math.pow(cr,1.6)*.95;U.mb.value=Math.min(.95,.04+cr*cr*.85);U.melt.value=Math.max(0,(cr-.45)/.55)*.8;U.roll.value=S.creepRoll;U.collapse.value=Math.max(0,(cr-.82)/.18)*.7;U.off.value=0;U.aud.value=.15+cr*.85;}
+  U.useDepth.value=st.useDepth?1:0;U.vhsFull.value=st.inside||(tr&&tr.trap)?.85:cr?.85*Math.min(1,cr*1.3):0;U.paused.value=st.paused||(tr&&tr.paused)?1:0;U.rew.value=st.rew?1:0;U.hiccup.value=st.hiccup||0;
   const prev=rt.a,next=rt.b;U.tPrev.value=prev.texture;
   quad.material=composite;renderer.setRenderTarget(next);renderer.render(qs,cam);
   blit(next,null,out);rt.a=next;rt.b=prev;

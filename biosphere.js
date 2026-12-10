@@ -7,6 +7,9 @@ window.NovaBiosphere={create({THREE:T,world,texture,terrain}){
  exterior.name='Biosphere · Tokamak hall';exterior.position.set(site.x,terrain.height(site.x,site.z)+.035,site.z);exterior.rotation.y=Math.PI/2;world.add(exterior);
  const hemi=new T.HemisphereLight(0xd9e3cf,0x354531,.86),sun=new T.DirectionalLight(0xffe5b1,1.18);sun.position.set(-30,60,-24);scene.add(hemi,sun);
  let zone,zoneGroup,collision=[],clouds=[],pools=[],species=[],models,windTime={value:0},yaw=Math.PI,pitch=0;
+ // v122: a passage in one wall of a room, a narrow doorway out of the room onto the Taevatee level (game.js
+ // decides per room whether there is one and in which wall; it draws the view through it and handles the crossing).
+ const PASS={w:1,h:2.3,face:.37};let passage=null,passageRule=null,passageBuilt=null,passageCross=null;
  let px=0,pz=0,eye=1.68,cameraFloor=0,roomVersion=0,lastTile='',plantDirty=true,lastPlants=0,activePlants=0,nearPlants=0,effective='normal';
  let terrainCache=new Map(),terrainPending=new Set(),tiles=new Map(),pending=new Set(),worker=null,fallback=[],elapsed=0,transitionUntil=0;
  let prepared=false,active=false,suspended=null,facilityBoxes=[],exteriorPlantCount=0;
@@ -338,18 +341,28 @@ function addTokamakVegetation(){
  exteriorPlantCount+=count;
 }
 
-function skyWallWithOpening(b,axis,pos,length,h){
+function skyWallWithOpening(b,axis,pos,length,h,extra=null){
  const panel=(lo,hi,bottom,top)=>{const point=(u,y)=>axis==='x'?[u,y,pos]:[pos,y,u],A=point(lo,bottom),B=point(hi,bottom),C=point(hi,top),D=point(lo,top);
   const uv=(u,y)=>[(u+length/2)/(h*1.92),y/h],g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([...A,...B,...C,...A,...C,...D],3));g.setAttribute('uv',new T.Float32BufferAttribute([...uv(lo,bottom),...uv(hi,bottom),...uv(hi,top),...uv(lo,bottom),...uv(hi,top),...uv(lo,top)],2));g.computeVertexNormals();b.addGeo(g,materials.skywall);
   if(bottom===0)collision.push(axis==='x'?[(lo+hi)/2,pos,hi-lo,.72]:[pos,(lo+hi)/2,.72,hi-lo]);
  };
- panel(-length/2,-1.7,0,h);panel(1.7,length/2,0,h);panel(-1.7,1.7,3.2,h);
+ // v122: a second, narrow opening (the passage) at extra.u, cut out of the side panel it lies in.
+ const side=(lo,hi)=>{if(extra&&extra.u-extra.w/2>lo&&extra.u+extra.w/2<hi){panel(lo,extra.u-extra.w/2,0,h);panel(extra.u+extra.w/2,hi,0,h);panel(extra.u-extra.w/2,extra.u+extra.w/2,extra.h,h);}else panel(lo,hi,0,h);};
+ side(-length/2,-1.7);side(1.7,length/2);panel(-1.7,1.7,3.2,h);
+ if(extra){const a=extra.u,ew=extra.w,eh=extra.h;
+  if(axis==='x'){for(const u of [a-ew/2,a+ew/2])b.box(u,eh/2,pos,.04,eh,.74,'skywall');b.box(a,eh,pos,ew,.04,.74,'skywall');}
+  else{for(const u of [a-ew/2,a+ew/2])b.box(pos,eh/2,u,.74,eh,.04,'skywall');b.box(pos,eh,a,.74,.04,ew,'skywall');}}
  // Sky-painted reveals close the thickness at both sides and above the opening.
  if(axis==='x'){for(const u of [-1.7,1.7])b.box(u,1.6,pos,.04,3.2,.74,'skywall');b.box(0,3.2,pos,3.4,.04,.74,'skywall');}
  else{for(const u of [-1.7,1.7])b.box(pos,1.6,u,.74,3.2,.04,'skywall');b.box(pos,3.2,0,.74,.04,3.4,'skywall');}
 }
 function buildRoom(cx,cz,entry=null){const arrivalYaw=yaw,arrivalPitch=pitch;clearZone();zone=W.room(cx,cz);const bio=W.biomes[zone.biome],b=new Batch(zoneGroup),w=zone.w,d=zone.d,r=W.rng(zone.seed);scene.fog=new T.Fog(0xa8cbd0,Math.min(160,Math.max(w,d)*.9),Math.max(260,Math.max(w,d)*1.3));hemi.intensity=.86;sun.intensity=1.18;
- ground(w,d,0,0,true);skyWallWithOpening(b,'x',-d/2,w,zone.height);skyWallWithOpening(b,'x',d/2,w,zone.height);skyWallWithOpening(b,'z',-w/2,d,zone.height);skyWallWithOpening(b,'z',w/2,d,zone.height);
+ // v122: the passage, if game.js gives this room one: {wall:0..3 (in the order below), u: offset along it}.
+ passage=null;{const spec=passageRule?.(zone);const walls=[['x',-d/2,w],['x',d/2,w],['z',-w/2,d],['z',w/2,d]],wl=spec&&walls[spec.wall];
+  if(wl&&Math.abs(spec.u)>1.7+PASS.w/2+.4&&Math.abs(spec.u)<wl[2]/2-PASS.w/2-.6){const [axis,pos]=wl,sg=Math.sign(pos),nx=axis==='z'?sg:0,nz=axis==='x'?sg:0,u=spec.u;
+   passage={wall:spec.wall,axis,pos,u,sign:sg,w:PASS.w,h:PASS.h,nx,nz,x:axis==='x'?u:pos+sg*PASS.face,z:axis==='x'?pos+sg*PASS.face:u,crossed:false};passage.y=W.height(passage.x-nx*1.2,passage.z-nz*1.2,zone);}}
+ ground(w,d,0,0,true);const extra=k=>passage&&passage.wall===k?{u:passage.u,w:PASS.w,h:PASS.h}:null;
+ skyWallWithOpening(b,'x',-d/2,w,zone.height,extra(0));skyWallWithOpening(b,'x',d/2,w,zone.height,extra(1));skyWallWithOpening(b,'z',-w/2,d,zone.height,extra(2));skyWallWithOpening(b,'z',w/2,d,zone.height,extra(3));
  // A real uninterrupted ceiling closes every room; it is uniformly unlit blue.
  b.box(0,zone.height+.12,0,w+.8,.24,d+.8,'ceiling');
  // Open grassy corridors share the sky-painted walls and plain blue ceilings.
@@ -360,7 +373,7 @@ function buildRoom(cx,cz,entry=null){const arrivalYaw=yaw,arrivalPitch=pitch;cle
  const cloudWidth=Math.max(5,Math.min(88,Math.min(w,d)*.42));const cloudGeo=new T.PlaneGeometry(cloudWidth,cloudWidth*2/3),cloud=new T.Mesh(cloudGeo,materials.cloud);cloud.position.set(w*.075,cloudWidth*.36,Math.min(10,d*.08));cloud.renderOrder=20;zoneGroup.add(cloud);clouds.push(cloud);tempGeometry.push(cloudGeo);
  px=0;pz=-d/2+3;yaw=Math.PI;pitch=.06;if(entry==='south'){pz=-d/2-7;yaw=Math.PI;}if(entry==='north'){pz=d/2+7;yaw=0;}if(entry==='west'){px=-w/2-7;pz=0;yaw=-Math.PI/2;}if(entry==='east'){px=w/2+7;pz=0;yaw=Math.PI/2;}
  if(entry){yaw=arrivalYaw;pitch=arrivalPitch;}
- updateCamera();queueTiles(true);}
+ updateCamera();queueTiles(true);if(passage)passageBuilt?.(passage,zoneGroup);}
 
 function initWorker(){try{const url=new URL('biosphere-worldgen.js',location.href).href;const code=(window.NOVA_BIOS_WORLDGEN_SOURCE||`importScripts(${JSON.stringify(url)});`)+`onmessage=e=>{const {a,tx,tz,version,key,type}=e.data;if(type==='terrain'){const g=BiosWorld.meshTerrain(a);postMessage({type,key,g},Object.values(g).map(a=>a.buffer));return;}const data=BiosWorld.tile(a,tx,tz);postMessage({data,key,version},[data.buffer]);};`;worker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));worker.onmessage=e=>{if(e.data.type==='terrain'){terrainPending.delete(e.data.key);terrainCache.set(e.data.key,e.data.g);while(terrainCache.size>4)terrainCache.delete(terrainCache.keys().next().value);return;}acceptTile(e.data);};worker.onerror=()=>{worker.terminate();worker=null;terrainPending.clear();pending.clear();lastTile='';if(active)queueTiles(true);};}catch(e){worker=null;}}
 function prefetchTerrain(cx,cz){const key=cx+','+cz;if(!worker||terrainCache.has(key)||terrainPending.has(key))return;terrainPending.add(key);worker.postMessage({type:'terrain',a:W.room(cx,cz),key});}
@@ -402,12 +415,17 @@ function refreshPlants(){let records=[];const backroom=zone.kind==='backroom',li
  }
  function leaveAtStairs(p){const q=toWorld(px+W.stair.exitX,pz+zone.d/2+W.stair.exitZ);p.x=q.x;p.z=q.z;p.walkY=worldHeight(q.x,q.z,terrain.height(q.x,q.z));p.yaw=yaw+Math.PI/2;p.pitch=pitch;active=false;clearRoom();}
  function clearRoom(){if(zoneGroup){zoneGroup.parent?.remove(zoneGroup);zoneGroup.traverse(o=>{if(o.userData.disposeMaterial)o.material.dispose();});}zoneGroup=null;tempGeometry.splice(0).forEach(g=>g.dispose());temporaryTextures.splice(0).forEach(t=>t.dispose());zone=null;collision=[];clouds=[];tiles.clear();pending.clear();fallback=[];roomVersion++;for(const p of pools)for(const m of [...p.near,...p.far])m.count=0;}
- function canWalk(x,z){return !!zone&&W.insideRoom(x,z,zone,.29)&&!W.blocked(x,z,collision,.26);}
+ // v122: inside the passage: within its width (less the body) from just inside the wall to past its outer face.
+ function passageDepth(x,z){if(!passage)return -Infinity;const along=(passage.axis==='x'?x:z)-passage.u,depth=((passage.axis==='x'?z:x)-passage.pos)*passage.sign;return Math.abs(along)<passage.w/2-.25?depth:-Infinity;}
+ function inPassage(x,z){const d=passageDepth(x,z);return d>-1.2&&d<PASS.face+.6;}
+ function canWalk(x,z){return !!zone&&(W.insideRoom(x,z,zone,.29)&&!W.blocked(x,z,collision,.26)||inPassage(x,z));}
  function move(p,dt,{forward=0,right=0,run=false,factor=1}={}){
   if(!active)return 0;elapsed+=dt;px=p.x;pz=p.z;yaw=p.yaw;pitch=p.pitch;const bx=px,bz=pz,n=Math.max(1,Math.hypot(forward,right)),speed=(run?6.5:3.1)*factor;
   const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*right)*speed*dt/n,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*right)*speed*dt/n,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
   for(let i=0;i<steps;i++){if(canWalk(px+dx/steps,pz))px+=dx/steps;if(canWalk(px,pz+dz/steps))pz+=dz/steps;}
   const distance=Math.hypot(px-bx,pz-bz);
+  // v122: through the passage's outer face: game.js takes over (loading bar, then the Taevatee level).
+  if(passage&&!passage.crossed&&passageDepth(px,pz)>PASS.face+.02){passage.crossed=true;syncPlayer(p);passageCross?.(passage);return distance;}
   if(elapsed>transitionUntil){const a=zone;if(W.entranceRoom(a)&&px< -3.4&&pz< -a.d/2-8.5&&pz> -a.d/2-12){leaveAtStairs(p);return distance;}
    let change=null;if(pz>a.d/2+10.7)change=[a.cx,a.cz+1,'south'];else if(!W.entranceRoom(a)&&pz< -a.d/2-10.7)change=[a.cx,a.cz-1,'north'];else if(px>a.w/2+10.7)change=[a.cx+1,a.cz,'west'];else if(px< -a.w/2-10.7)change=[a.cx-1,a.cz,'east'];
    if(change){buildRoom(...change);transitionUntil=elapsed+1;}
@@ -422,8 +440,9 @@ function refreshPlants(){let records=[];const backroom=zone.kind==='backroom',li
  }
  function suspend(p){if(!active)return;suspended={...p};active=false;Object.assign(p,toWorld(0,-24),{walkY:exterior.position.y});}
  function resume(p){if(!suspended)return;Object.assign(p,suspended);suspended=null;active=true;}
- function reset(p){suspended=null;if(active&&p){const q=toWorld(0,-24);Object.assign(p,q,{walkY:exterior.position.y,yaw:Math.PI*1.5,pitch:0});}active=false;clearRoom();transitionUntil=0;}
- return{prepare,enterFromWorld,enterRoom,move,update,reset,suspend,resume,blocked:worldBlocked,walkHeight:worldHeight,local,toWorld,canWalk,scene,exterior,
+ function reset(p){suspended=null;passage=null;if(active&&p){const q=toWorld(0,-24);Object.assign(p,q,{walkY:exterior.position.y,yaw:Math.PI*1.5,pitch:0});}active=false;clearRoom();transitionUntil=0;}
+ return{prepare,enterFromWorld,enterRoom,move,update,reset,suspend,resume,
+  setPassage(rule,built,cross){passageRule=rule;passageBuilt=built;passageCross=cross;},get passage(){return passage;},get tilesPending(){return pending.size+fallback.length;},blocked:worldBlocked,walkHeight:worldHeight,local,toWorld,canWalk,scene,exterior,
   near:(x,z)=>terrain.biosphereReserved(x,z,5),get active(){return active;},get current(){return zone;},get state(){return{active,version:'0.5',x:site.x,z:site.z,room:zone?{cx:zone.cx,cz:zone.cz,w:zone.w,d:zone.d}:null,plants:active?activePlants:exteriorPlantCount,tiles:tiles.size,worker:!!worker,prepared};}};
 }};
 })();

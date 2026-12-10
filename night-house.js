@@ -1257,7 +1257,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
  const radioGain=d=>Math.max(.03,.85/(1+(Math.max(0,d-1.5)/22)**1.2));
  function graphDistance(a,b){if(!a||!b)return 4*ROOM_STEP;let common=0;while(common<a.length&&common<b.length&&a[common]===b[common])common++;return(a.length-common+b.length-common)*ROOM_STEP;}
  function radioMix(eye,yaw){
-  const channels=[...settlements.radioStations,{id:'radio-plane'}].map(s=>({id:s.id,gain:0,pan:0,distance:Infinity}));let gain=0,pan=0,distance=Infinity;
+  const channels=[...new Set([...settlements.radioStations,...(settlements.nightStations||[]),{id:'radio-plane'}].map(s=>s.id))].map(id=>({id})).map(s=>({id:s.id,gain:0,pan:0,distance:Infinity}));let gain=0,pan=0,distance=Infinity;
   const pick=r=>{const st=settlements.stationOf(r);return st?channels.find(c=>c.id===st.id):null;};
   if(!active||mode!=='interior')return{gain,pan,channels,distance:null};
   const entries=current.radios.map(r=>({r:radioRecord(r),x:r.x,y:r.y,z:r.z}));
@@ -1340,7 +1340,10 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
  function farmhouse(){
   const house=new THREE.Group();house.name='Haus im Feld';
   const siding=new THREE.MeshLambertMaterial({map:sidingTexture(),color:0xffffff}),trim=new THREE.MeshLambertMaterial({color:0xf3f3ef}),dark=new THREE.MeshBasicMaterial({color:0x000000});
-  const red=new THREE.MeshLambertMaterial({color:0xae2b25}),roof=new THREE.MeshLambertMaterial({color:0x56595a}),porch=new THREE.MeshLambertMaterial({color:0x6c7072}),door=new THREE.MeshLambertMaterial({color:0x5d4b3b});
+  const red=new THREE.MeshLambertMaterial({color:0xae2b25}),roof=new THREE.MeshLambertMaterial({color:0x56595a}),porch=new THREE.MeshLambertMaterial({color:0x6c7072});
+  // v122: the door leaf is a photograph of a weathered board door (Tromsø, Wikimedia Commons, REGENBOGENHAUS_CREDITS.txt).
+  const doorPath='assets/regenbogenhaus-tuer.jpg',doorMap=new THREE.TextureLoader().load(window.NOVA_ASSET_DATA?.[doorPath]||doorPath);doorMap.encoding=THREE.sRGBEncoding;doorMap.anisotropy=4;
+  const door=new THREE.MeshLambertMaterial({map:doorMap,color:0xffffff});
   function part(geo,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);house.add(m);return m;}
   function walls(w,h,d,x,y,z){const g=new THREE.BoxGeometry(w,h,d),p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;
    for(let i=0;i<p.count;i++){const along=Math.abs(n.getX(i))>.5?p.getZ(i)+z:p.getX(i)+x;uv.setXY(i,along/2,(p.getY(i)+y)/2);}return part(g,siding,x,y,z);}

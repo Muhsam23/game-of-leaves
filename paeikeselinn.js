@@ -14,7 +14,12 @@ window.NovaPaeikeselinn={create({THREE,manager,worldScene,terrain,missingno,fade
   const stake=new THREE.Mesh(box,stakeMat);stake.position.set(ax,ay+.55,az);stake.scale.set(.06,1.1,.06);group.add(stake);
   const strip=new THREE.Mesh(box,tapeMat),v=new THREE.Vector3(bx-ax,by-ay,bz-az);strip.position.set((ax+bx)/2,(ay+by)/2+.95,(az+bz)/2);strip.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),v.clone().normalize());strip.scale.set(v.length(),.035,.008);group.add(strip);
  }
- function prepare(){if(loaded<names.length)return false;if(!world){if(window.NovaSunnyFresh)for(const [o,n]of Object.entries(NovaSunnyFresh.OVERRIDES))if(images[n])images[o]=images[n];world=NovaPaeikeselinnWorld.create({THREE,texture,images});world.prepare();}return true;}
+ // v121: prepareStep(ms) builds the town piece by piece (true when it stands); prepare() builds what is left.
+ // (the town counts as there, for everything else in this file, only once it is complete)
+ let draft=null;
+ function ensureWorld(){if(!draft){if(window.NovaSunnyFresh)for(const [o,n]of Object.entries(NovaSunnyFresh.OVERRIDES))if(images[n])images[o]=images[n];draft=NovaPaeikeselinnWorld.create({THREE,texture,images});}}
+ function prepare(){if(loaded<names.length)return false;if(!world){ensureWorld();draft.prepare();world=draft;}return true;}
+ function prepareStep(ms){if(loaded<names.length)return false;if(world)return true;ensureWorld();if(draft.step(ms))world=draft;return !!world;}
  function clearPopulation(){for(const r of pop.records.values())missingno.disposeRecord(r);pop.records.clear();nearest=null;missingno.visual.reset();}
  function enterTown(player){
   world.enter(source);phase='town';Object.assign(player,{x:world.pl.x,z:world.pl.z,walkY:world.pl.y,yaw:0,pitch:0});
@@ -37,7 +42,7 @@ window.NovaPaeikeselinn={create({THREE,manager,worldScene,terrain,missingno,fade
   Object.assign(player,{x:world.pl.x,z:world.pl.z,walkY:world.pl.y});return distance;
  }
  function reset(){suspended=null;phase='outside';jumpQueued=false;fade.style.opacity=0;clearPopulation();world?.reset();}
- return{images,gate,group,prepare,enter,move,reset,clearInput(){jumpQueued=false;},
+ return{images,gate,group,prepare,prepareStep,get progress(){return world?1:draft?draft.progress:0;},enter,move,reset,clearInput(){jumpQueued=false;},
   suspend(player){if(phase!=='outside'){suspended={phase,player:{...player}};phase='outside';fade.style.opacity=0;}},
   resume(player){if(suspended){phase=suspended.phase;Object.assign(player,suspended.player);suspended=null;}},
   crossed(before,after){return !terrain.paeikeselinnReserved(before.x,before.z,0)&&terrain.paeikeselinnReserved(after.x,after.z,0);},

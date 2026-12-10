@@ -10,7 +10,7 @@
 'use strict';
 const OPTIONS={weights:{glyph:3,neural:3,stat:3,chem:0,xrow:3,glitch:3,error:3,ascii:3},glitch:2.5,age:0,paper:'auto',medium:'auto'};
 const CHANCE=.25,SW=.29,SH=.40,TEX={w:448,h:640},READER={w:1152,h:1536};
-function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,prepare=null,document:doc=globalThis.document}={}){
+function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,onTake=null,takeKey=null,prepare=null,document:doc=globalThis.document}={}){
  const NB=window.NovaBackroomNotes,rooms=new Map(),cache=new Map(),queue=[],stats={rolled:0,rooms:0,sheets:0,opened:0};
  const pinMat=new THREE.MeshBasicMaterial({color:0x2c2b28}),pinGeo=new THREE.SphereGeometry(.007,8,6),blank=new THREE.MeshLambertMaterial({color:0xcdc4a6,side:THREE.DoubleSide});
  const seed=()=>Math.floor(random()*4294967296)>>>0;
@@ -98,24 +98,31 @@ function create(THREE,{random=Math.random,findWall=null,onOpen,onClose,prepare=n
   return best;
  }
  // Reader: the sheet drawn large, on its own layer above the game.
- let reader=null,openSeed=null;
+ let reader=null,openSeed=null,openSheet=null;
  function ensureReader(){
   if(reader)return reader;
   const wrap=doc.createElement('div');wrap.id='paperReader';wrap.hidden=true;
   wrap.style.cssText='position:fixed;inset:0;z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(6,6,5,.82)';
   const c=doc.createElement('canvas');c.width=READER.w;c.height=READER.h;c.style.cssText='height:min(calc(100vh - 80px),calc((100vw - 32px)*4/3));width:auto;aspect-ratio:3/4;filter:drop-shadow(0 14px 34px rgba(0,0,0,.55))';
-  wrap.append(c);doc.body.appendChild(wrap);wrap.addEventListener('click',close);
+  // v122: a sheet lying in the world can be packed straight from the reader with the take key (G):
+  // only its bound letter shows, faint, at the bottom like the game's other key hints.
+  const key=doc.createElement('div');key.style.cssText='position:absolute;left:50%;bottom:20px;transform:translateX(-50%);color:#e8e6da;opacity:.38;font:13px/1 Consolas,"Lucida Console",monospace;letter-spacing:.06em;text-shadow:0 1px 2px #000a;pointer-events:none;user-select:none';key.hidden=true;
+  wrap.append(c,key);doc.body.appendChild(wrap);wrap.addEventListener('click',close);
   // Above the game's own key handling while the sheet is up.
-  globalThis.addEventListener('keydown',ev=>{if(!openSeed&&openSeed!==0)return;ev.stopImmediatePropagation();ev.preventDefault();if(['KeyE','Escape','Space','Enter'].includes(ev.code))close();},true);
-  reader={wrap,canvas:c};return reader;
+  globalThis.addEventListener('keydown',ev=>{if(!openSeed&&openSeed!==0)return;ev.stopImmediatePropagation();ev.preventDefault();
+   if(!ev.repeat&&openSheet&&onTake&&(ev.code==='KeyG'||takeKey?.().includes(ev.code))){const sh=openSheet;if(onTake(sh)){openSheet=null;close();}return;}
+   if(['KeyE','Escape','Space','Enter'].includes(ev.code))close();},true);
+  reader={wrap,canvas:c,key};return reader;
  }
- function open(t){const r=ensureReader(),s=t.sheet||t;openSeed=s.seed;NB.render(r.canvas,s.seed,OPTIONS);r.wrap.hidden=false;r.wrap.style.display='flex';stats.opened++;onOpen?.(s);return true;}
- function close(){if(openSeed===null)return;openSeed=null;if(reader){reader.wrap.hidden=true;reader.wrap.style.display='none';}onClose?.();}
+ function open(t){const r=ensureReader(),s=t.sheet||t;openSeed=s.seed;openSheet=t.kind==='paperNote'&&[...shown.values()].some(v=>v.list.includes(s))?s:null;NB.render(r.canvas,s.seed,OPTIONS);
+  r.key.hidden=!(openSheet&&onTake);if(!r.key.hidden){const c=takeKey?.()?.[0]||'KeyG';r.key.textContent=/^Key[A-Z]$/.test(c)?c.slice(3).toLowerCase():c.replace(/^Digit/,'').toLowerCase();}
+  r.wrap.hidden=false;r.wrap.style.display='flex';stats.opened++;onOpen?.(s);return true;}
+ function close(){if(openSeed===null)return;openSeed=null;openSheet=null;if(reader){reader.wrap.hidden=true;reader.wrap.style.display='none';}onClose?.();}
  function reset(){for(const slot of [...shown.keys()])hide(slot);rooms.clear();queue.length=0;stats.rolled=stats.rooms=stats.sheets=stats.opened=0;close();}
  // v113: materials of the same kinds for loading screens to compile ahead (one sheet material stands for all).
  let sampleMat=null;
  function materials(){if(!sampleMat){const c=doc.createElement('canvas');c.width=c.height=4;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;sampleMat=new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide,alphaTest:.5});}return[pinMat,blank,sampleMat];}
- return{room,fixed,show,hide,take,draw,setVisible,target,open,close,pump,reset,makeSheets,materials,get isOpen(){return openSeed!==null;},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
+ return{room,fixed,show,hide,take,draw,setVisible,target,open,close,pump,reset,makeSheets,materials,get isOpen(){return openSeed!==null;},get shownSheets(){return[...shown.values()].flatMap(v=>v.list);},get state(){return{...stats,shown:[...shown.values()].reduce((n,s)=>n+s.list.length,0),queue:queue.length,cached:cache.size};}};
 }
 window.NovaPaperNotes={create,OPTIONS,CHANCE};
 })();

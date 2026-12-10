@@ -472,6 +472,9 @@ body.nt-nocrt .game-over-screen::after{display:none}
 #novaTerm .nt-card img{display:block;width:100%;height:auto;max-height:52vh;object-fit:contain}
 #novaTerm .nt-card ul{margin:4px 0;padding-left:1.2em}
 #novaTerm .nt-card h3{margin-top:14px}
+/* v122: the gathered things (notes, documents, photos, plant and mushroom cards) lie above the menu's
+   line raster, like the game-over picture: no scanlines over them. */
+#novaTerm #ntItems{position:relative;z-index:21}
 @media(max-width:760px){#novaTerm .nt-card{grid-template-columns:1fr}#novaTerm .nt-card img{order:-1;max-height:30vh}}
 
 /* v119: Sunnytown 2, the VHS field that takes you (paeikeselinn-trap.js): tape OSD and the memory dump of the player. */
