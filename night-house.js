@@ -944,7 +944,11 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
   // draws it, which changes the material's program: do that now, or the programs compiled
   // here are thrown away in the first frame of play.
   patch?.(sample);
-  const was={inside:inside.visible,outside:outside.visible,field:field.visible,fog:scene.fog,ambient:ambient.intensity,sun:sun.intensity};
+  // v122: the steps below run one per frame, in the background or behind the loading bar. The state to
+  // put back is taken when the first of them hides the house, not when warmup() is called (v121): entering
+  // the field (or a room, the roofs) in between had the last step hide it again with the stale state, and
+  // the field stayed grey. If one has entered or left meanwhile, that change set its own state: kept.
+  let was=null;const modeKey=()=>active+'|'+mode+'|'+revision;
   // The lights, fog and clipping of the game itself (rebuild(), scene.onBeforeRender). v91
   // compiled without fog and without the clipping plane of the doorway views, so none of
   // its programs matched and everything was compiled again in play.
@@ -961,7 +965,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
     inside.visible=keep.inside;outside.visible=keep.outside;field.visible=keep.field;scene.fog=keep.fog;ambient.intensity=keep.ambient;sun.intensity=keep.sun;
    }
   },[sample]);
-  queue.draw(()=>{inside.visible=outside.visible=field.visible=false;scene.fog=new THREE.FogExp2(0x858577,.012);ambient.intensity=.95;sun.intensity=.10;});
+  queue.draw(()=>{was={inside:inside.visible,outside:outside.visible,field:field.visible,fog:scene.fog,ambient:ambient.intensity,sun:sun.intensity,key:modeKey()};inside.visible=outside.visible=field.visible=false;scene.fog=new THREE.FogExp2(0x858577,.012);ambient.intensity=.95;sun.intensity=.10;});
   queue.visit(scene,eye,[sample],{compile:false});
   if(torch)queue.draw(()=>{torch.userData.warmParent=torch.parent;torch.userData.warmIntensity=torch.intensity;torch.userData.warmVisible=torch.visible;scene.add(torch);scene.add(torch.target);torch.intensity=3.4;torch.visible=true;});
   if(torch)queue.visit(scene,eye,[sample],{compile:false});
@@ -969,7 +973,7 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
   // Doorway views, the courtyard and the GPU upload use the same programs now: no pass of their
   // own. The forest through the house door or a window needs none either: those views use an
   // oblique near plane instead of a clipping plane (house-portals.js) and the world's programs.
-  queue.draw(()=>{scene.remove(sample);sample.remove(all);clear(sample);tiny.dispose();Object.assign(inside,{visible:was.inside});outside.visible=was.outside;field.visible=was.field;scene.fog=was.fog;ambient.intensity=was.ambient;sun.intensity=was.sun;});
+  queue.draw(()=>{scene.remove(sample);sample.remove(all);clear(sample);tiny.dispose();if(was&&was.key===modeKey()){inside.visible=was.inside;outside.visible=was.outside;field.visible=was.field;scene.fog=was.fog;ambient.intensity=was.ambient;sun.intensity=was.sun;}was=null;});
  }
  let sharedCourtyard=null;
  function courtyard(){
