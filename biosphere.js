@@ -83,6 +83,7 @@ function damagedGlass(b,A,B,C,D,r){
 }
 
 function clearZone(){
+ disposeViews();
  if(zoneGroup){zoneGroup.parent?.remove(zoneGroup);zoneGroup.traverse(o=>{if(o.userData.disposeMaterial)o.material.dispose();});}
  tempGeometry.splice(0).forEach(g=>g.dispose());temporaryTextures.splice(0).forEach(t=>t.dispose());collision=[];clouds=[];zoneGroup=new T.Group();scene.add(zoneGroup);roomVersion++;tiles.clear();pending.clear();fallback=[];lastTile='';plantDirty=true;for(const p of pools)for(const mesh of p.near.concat(p.far))mesh.count=0;
 }
@@ -356,7 +357,83 @@ function skyWallWithOpening(b,axis,pos,length,h,extra=null){
  if(axis==='x'){for(const u of [-1.7,1.7])b.box(u,1.6,pos,.04,3.2,.74,'skywall');b.box(0,3.2,pos,3.4,.04,.74,'skywall');}
  else{for(const u of [-1.7,1.7])b.box(pos,1.6,u,.74,3.2,.04,'skywall');b.box(pos,3.2,0,.74,.04,3.4,'skywall');}
 }
-function buildRoom(cx,cz,entry=null){const arrivalYaw=yaw,arrivalPitch=pitch;clearZone();zone=W.room(cx,cz);const bio=W.biomes[zone.biome],b=new Batch(zoneGroup),w=zone.w,d=zone.d,r=W.rng(zone.seed);scene.fog=new T.Fog(0xa8cbd0,Math.min(160,Math.max(w,d)*.9),Math.max(260,Math.max(w,d)*1.3));hemi.intensity=.86;sun.intensity=1.18;
+// v123: the view down each corridor into the next room. A corridor used to end in the plain blue of the
+// background. Its far end is now an opening (house-portals.js, like the Taevatee passage) onto the neighbouring
+// room as it is built on arrival: its corridor back to this one, its sky walls and ceiling, its ground and the
+// plants near its entrance, from the same tiles. Rooms meet 17.7 m beyond the wall (10.7 m into this corridor
+// is 7 m before the next room's wall). The ground comes from the worker (and is then cached for the walk over),
+// the plants from worker tiles, which are carried into the next room on arrival.
+const VIEW={w:3.8,h:4.3,depth:56,side:30,back:5.6};let views=[];
+const SIDES=[{dx:0,dz:1,entry:'south'},{dx:0,dz:-1,entry:'north'},{dx:1,dz:0,entry:'west'},{dx:-1,dz:0,entry:'east'}];
+function planViews(){
+ if(!zone||zone.kind!=='backroom'||!window.NovaHousePortals)return;
+ for(const s of SIDES){
+  if(W.entranceRoom(zone)&&s.dz===-1)continue;
+  const b=W.room(zone.cx+s.dx,zone.cz+s.dz);if(W.entranceRoom(b))continue;
+  const start=s.dx?zone.w/2:zone.d/2,next=s.dx?b.w/2:b.d/2;
+  const v={side:s,zone:b,key:b.cx+','+b.cz,from:{x:s.dx*(start+12),y:-.1,z:s.dz*(start+12),nx:s.dx,nz:s.dz,id:'biosphere-'+s.entry},to:{x:-s.dx*(next+5.7),y:-.1,z:-s.dz*(next+5.7),nx:-s.dx,nz:-s.dz},tiles:new Map(),want:0,scene:null,group:null,ground:null,coarse:false,plants:[],plantsDirty:false};
+  v.portal=window.NovaHousePortals.create(T,zoneGroup,v.from,v.to,()=>viewScene(v),{width:VIEW.w,height:VIEW.h,haze:0x0261df,smooth:960,oblique:true,range:3000,isVisible:cam=>viewVisible(v,cam)});
+  views.push(v);requestView(v);
+ }
+}
+// The part of the next room whose plants are shown: behind its entrance, a little into its corridor.
+function viewRegion(v){const b=v.zone,D=VIEW.depth,S=VIEW.side,K=VIEW.back;switch(v.side.entry){
+ case 'south':return{x0:-S,x1:S,z0:-b.d/2-K,z1:-b.d/2+D};
+ case 'north':return{x0:-S,x1:S,z0:b.d/2-D,z1:b.d/2+K};
+ case 'west':return{x0:-b.w/2-K,x1:-b.w/2+D,z0:-S,z1:S};
+ default:return{x0:b.w/2-D,x1:b.w/2+K,z0:-S,z1:S};}}
+function requestView(v){prefetchTerrain(v.zone.cx,v.zone.cz);if(!worker)return;const r=viewRegion(v);
+ for(let tx=Math.floor(r.x0/16);tx<=Math.floor(r.x1/16);tx++)for(let tz=Math.floor(r.z0/16);tz<=Math.floor(r.z1/16);tz++){v.want++;worker.postMessage({a:v.zone,tx,tz,version:roomVersion,key:'v|'+v.key+'|'+tx+','+tz});}}
+// Only when the corridor's end can be seen through the opening in this room's wall (or from the corridor).
+function viewVisible(v,cam){if(!zone)return false;const s=v.side,e=cam.position,start=s.dx?zone.w/2:zone.d/2,along=s.dx?e.x*s.dx:e.z*s.dz,lat=s.dx?e.z:e.x;
+ if(along>=start-.05)return true;
+ const t=(start-along)/(start+12-along),a=lat+(-VIEW.w/2-lat)*t,c=lat+(VIEW.w/2-lat)*t;return Math.max(a,c)>-1.7&&Math.min(a,c)<1.7;}
+function groundColors(g,ox=0,oz=0){const pos=g.attributes.position,colors=new Float32Array(pos.count*3),color=new T.Color();
+ for(let i=0;i<pos.count;i++){const xx=pos.getX(i)+ox,zz=pos.getZ(i)+oz;color.setHSL(.225+.013*Math.sin(xx*.13+zz*.07),.50,.50+.075*Math.sin(xx*.08-zz*.045));colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;}
+ g.setAttribute('color',new T.BufferAttribute(colors,3));}
+function flatGround(w,d,x,z){const g=new T.PlaneGeometry(w,d,1,1);g.rotateX(-Math.PI/2);const pos=g.attributes.position,uv=g.attributes.uv;
+ for(let i=0;i<pos.count;i++){pos.setY(i,-.025);uv.setXY(i,(pos.getX(i)+x)/5,(pos.getZ(i)+z)/5);}groundColors(g,x,z);g.computeVertexNormals();g.computeBoundingSphere();tempGeometry.push(g);
+ const m=new T.Mesh(g,materials.ground);m.position.set(x,0,z);return m;}
+// The next room's ground: its exact terrain once the worker has it, until then a coarse one from the same heights.
+function setViewGround(v){const b=v.zone,c=terrainCache.get(v.key);if(v.ground&&(!v.coarse||!c))return;
+ if(v.ground){v.group.remove(v.ground);const old=v.ground.geometry;old.dispose();const k=tempGeometry.indexOf(old);if(k>=0)tempGeometry.splice(k,1);}
+ let g;
+ if(c){g=new T.BufferGeometry();for(const key of ['position','normal','uv','color'])g.setAttribute(key,new T.BufferAttribute(c[key],key==='uv'?2:3));g.setIndex(new T.BufferAttribute(c.index,1));v.coarse=false;}
+ else{const gx=Math.max(4,Math.min(48,Math.ceil(b.w/6))),gz=Math.max(4,Math.min(48,Math.ceil(b.d/6)));g=new T.PlaneGeometry(b.w,b.d,gx,gz);g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,W.rawHeight(x,z,b)-.025);uv.setXY(i,x/5,z/5);}groundColors(g);g.computeVertexNormals();v.coarse=true;}
+ g.computeBoundingSphere();tempGeometry.push(g);v.ground=new T.Mesh(g,materials.ground);v.group.add(v.ground);}
+function viewScene(v){
+ const b=v.zone,sc=new T.Scene(),g=new T.Group();sc.add(g);sc.background=materials.ceiling.color;
+ sc.fog=new T.Fog(0xa8cbd0,Math.min(160,Math.max(b.w,b.d)*.9),Math.max(260,Math.max(b.w,b.d)*1.3));
+ sc.add(hemi.clone(),sun.clone());
+ const saved=collision;collision=[];// nothing of the next room may stop the player here
+ try{const bt=new Batch(g),w=b.w,d=b.d,H=b.height;
+  for(const [axis,pos,len]of [['x',-d/2,w],['x',d/2,w],['z',-w/2,d],['z',w/2,d]])skyWallWithOpening(bt,axis,pos,len,H,null);
+  bt.box(0,H+.12,0,w+.8,.24,d+.8,'ceiling');
+  // Its corridor back to this room; the part beyond the opening is what shows.
+  const dx=-v.side.dx,dz=-v.side.dz,start=dx?w/2:d/2;
+  g.add(flatGround(dx?12:4.2,dz?12:4.2,dx*(start+6),dz*(start+6)));
+  for(const side of [-1,1])bt.box(dx*(start+6.18)+(dz?side*1.9:0),2.1,dz*(start+6.18)+(dx?side*1.9:0),dx?11.64:.35,4.2,dz?11.64:.35,'skywall');
+  bt.box(dx*(start+6.18),4.2,dz*(start+6.18),dx?11.64:4.1,.2,dz?11.64:4.1,'ceiling');
+  if(b.biome===2)bt.box(w*.2,.035,d*.1,Math.min(12,w*.22),.04,Math.min(18,d*.2),'water');
+  bt.finish();
+ }finally{collision=saved;}
+ v.scene=sc;v.group=g;setViewGround(v);v.plantsDirty=v.want>0&&v.tiles.size>=v.want;return sc;}
+// The plants near the next room's entrance, as refreshPlants would place them there (near parts close by).
+function viewPlants(v){v.plantsDirty=false;if(!v.group||!models)return;for(const m of v.plants){v.group.remove(m);m.dispose?.();}v.plants=[];
+ const b=v.zone,r=viewRegion(v),recs=[];
+ for(const data of v.tiles.values())for(let i=0;i<data.length;i+=6){const x=data[i+1],z=data[i+2];if(x<r.x0||x>r.x1||z<r.z0||z>r.z1)continue;recs.push({data,i,dist:(x-v.to.x)**2+(z-v.to.z)**2});}
+ recs.sort((a,c)=>a.dist-c.dist);const near=new Map(),far=new Map();let total=0,trees=0;
+ for(const {data:a,i,dist}of recs){if(total>=520)break;const id=a[i],tree=species[id].modelType.startsWith('tree_');if(tree&&trees>=40)continue;
+  const glitch=a[i+5],x=a[i+1],z=a[i+2],baseY=W.height(x,z,b),sc=Math.min(a[i+3],Math.max(.1,b.height-baseY-.8)/(glitch?1.65:1));
+  dummy.position.set(x,baseY+(glitch?.06:0),z);dummy.rotation.set(glitch?.08:0,a[i+4],glitch?.18:0);dummy.scale.set(sc*(glitch?.65:1),sc*(glitch?1.65:1),sc);dummy.updateMatrix();
+  const into=dist<400&&(near.get(id)?.length||0)<nearPerSpecies?near:far;if(!into.has(id))into.set(id,[]);into.get(id).push(dummy.matrix.clone());total++;if(tree)trees++;}
+ for(const [list,type]of [[near,'parts'],[far,'farParts']])for(const [id,matrices]of list)for(const part of models.models.get(species[id].id)[type]){
+  const mesh=new T.InstancedMesh(part.geometry,part.material,matrices.length);matrices.forEach((m,k)=>mesh.setMatrixAt(k,m));mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.name='Next room plants';v.group.add(mesh);v.plants.push(mesh);}}
+function viewTile(key,data){const [,k,t]=key.split('|'),v=views.find(q=>q.key===k);if(!v)return;v.tiles.set(t,data);if(v.tiles.size>=v.want)v.plantsDirty=true;}
+function disposeViews(){for(const v of views){v.portal.dispose();for(const m of v.plants)m.dispose?.();}views=[];}
+function renderViews(renderer,cam){if(!active||!views.length)return;window.NovaHousePortals.beginFrame(8);for(const v of views)v.portal.render(renderer,cam);}
+function buildRoom(cx,cz,entry=null,carry=null){const arrivalYaw=yaw,arrivalPitch=pitch;clearZone();zone=W.room(cx,cz);const bio=W.biomes[zone.biome],b=new Batch(zoneGroup),w=zone.w,d=zone.d,r=W.rng(zone.seed);scene.fog=new T.Fog(0xa8cbd0,Math.min(160,Math.max(w,d)*.9),Math.max(260,Math.max(w,d)*1.3));hemi.intensity=.86;sun.intensity=1.18;
  // v122: the passage, if game.js gives this room one: {wall:0..3 (in the order below), u: offset along it}.
  passage=null;{const spec=passageRule?.(zone);const walls=[['x',-d/2,w],['x',d/2,w],['z',-w/2,d],['z',w/2,d]],wl=spec&&walls[spec.wall];
   if(wl&&Math.abs(spec.u)>1.7+PASS.w/2+.4&&Math.abs(spec.u)<wl[2]/2-PASS.w/2-.6){const [axis,pos]=wl,sg=Math.sign(pos),nx=axis==='z'?sg:0,nz=axis==='x'?sg:0,u=spec.u;
@@ -373,12 +450,14 @@ function buildRoom(cx,cz,entry=null){const arrivalYaw=yaw,arrivalPitch=pitch;cle
  const cloudWidth=Math.max(5,Math.min(88,Math.min(w,d)*.42));const cloudGeo=new T.PlaneGeometry(cloudWidth,cloudWidth*2/3),cloud=new T.Mesh(cloudGeo,materials.cloud);cloud.position.set(w*.075,cloudWidth*.36,Math.min(10,d*.08));cloud.renderOrder=20;zoneGroup.add(cloud);clouds.push(cloud);tempGeometry.push(cloudGeo);
  px=0;pz=-d/2+3;yaw=Math.PI;pitch=.06;if(entry==='south'){pz=-d/2-7;yaw=Math.PI;}if(entry==='north'){pz=d/2+7;yaw=0;}if(entry==='west'){px=-w/2-7;pz=0;yaw=-Math.PI/2;}if(entry==='east'){px=w/2+7;pz=0;yaw=Math.PI/2;}
  if(entry){yaw=arrivalYaw;pitch=arrivalPitch;}
- updateCamera();queueTiles(true);if(passage)passageBuilt?.(passage,zoneGroup);}
+ // v123: walking over from a corridor view: the same spot (no sideways jump) and the plant tiles already there.
+ if(carry){px=carry.x;pz=carry.z;for(const [k,d]of carry.tiles)tiles.set(k,d);}
+ updateCamera();queueTiles(true);if(passage)passageBuilt?.(passage,zoneGroup);planViews();}
 
-function initWorker(){try{const url=new URL('biosphere-worldgen.js',location.href).href;const code=(window.NOVA_BIOS_WORLDGEN_SOURCE||`importScripts(${JSON.stringify(url)});`)+`onmessage=e=>{const {a,tx,tz,version,key,type}=e.data;if(type==='terrain'){const g=BiosWorld.meshTerrain(a);postMessage({type,key,g},Object.values(g).map(a=>a.buffer));return;}const data=BiosWorld.tile(a,tx,tz);postMessage({data,key,version},[data.buffer]);};`;worker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));worker.onmessage=e=>{if(e.data.type==='terrain'){terrainPending.delete(e.data.key);terrainCache.set(e.data.key,e.data.g);while(terrainCache.size>4)terrainCache.delete(terrainCache.keys().next().value);return;}acceptTile(e.data);};worker.onerror=()=>{worker.terminate();worker=null;terrainPending.clear();pending.clear();lastTile='';if(active)queueTiles(true);};}catch(e){worker=null;}}
+function initWorker(){try{const url=new URL('biosphere-worldgen.js',location.href).href;const code=(window.NOVA_BIOS_WORLDGEN_SOURCE||`importScripts(${JSON.stringify(url)});`)+`onmessage=e=>{const {a,tx,tz,version,key,type}=e.data;if(type==='terrain'){const g=BiosWorld.meshTerrain(a);postMessage({type,key,g},Object.values(g).map(a=>a.buffer));return;}const data=BiosWorld.tile(a,tx,tz);postMessage({data,key,version},[data.buffer]);};`;worker=new Worker(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));worker.onmessage=e=>{if(e.data.type==='terrain'){terrainPending.delete(e.data.key);terrainCache.set(e.data.key,e.data.g);while(terrainCache.size>6)terrainCache.delete(terrainCache.keys().next().value);return;}acceptTile(e.data);};worker.onerror=()=>{worker.terminate();worker=null;terrainPending.clear();pending.clear();lastTile='';if(active)queueTiles(true);};}catch(e){worker=null;}}
 function prefetchTerrain(cx,cz){const key=cx+','+cz;if(!worker||terrainCache.has(key)||terrainPending.has(key))return;terrainPending.add(key);worker.postMessage({type:'terrain',a:W.room(cx,cz),key});}
 function anticipateRoom(){if(zone.kind==='facility'){if(pz>16)prefetchTerrain(0,0);return;}if(Math.abs(px)<3){if(pz>zone.d/2-15)prefetchTerrain(zone.cx,zone.cz+1);if(pz< -zone.d/2+15)prefetchTerrain(zone.cx,zone.cz-1);}if(Math.abs(pz)<3){if(px>zone.w/2-15)prefetchTerrain(zone.cx+1,zone.cz);if(px< -zone.w/2+15)prefetchTerrain(zone.cx-1,zone.cz);}}
-function acceptTile({data,key,version}){if(version!==roomVersion)return;pending.delete(key);const [tx,tz]=key.split(',').map(Number);if(Math.abs(tx-Math.floor(px/16))>TILE_RADIUS||Math.abs(tz-Math.floor(pz/16))>TILE_RADIUS)return;tiles.set(key,data);plantDirty=true;}
+function acceptTile({data,key,version}){if(version!==roomVersion)return;if(key.startsWith('v|')){viewTile(key,data);return;}pending.delete(key);const [tx,tz]=key.split(',').map(Number);if(Math.abs(tx-Math.floor(px/16))>TILE_RADIUS||Math.abs(tz-Math.floor(pz/16))>TILE_RADIUS)return;tiles.set(key,data);plantDirty=true;}
 function queueTiles(force=false){const tx=Math.floor(px/16),tz=Math.floor(pz/16),center=tx+','+tz;if(!force&&center===lastTile)return;lastTile=center;for(const key of tiles.keys()){const [x,z]=key.split(',').map(Number);if(Math.abs(x-tx)>TILE_RADIUS||Math.abs(z-tz)>TILE_RADIUS)tiles.delete(key);}const jobs=[];for(let x=tx-TILE_RADIUS;x<=tx+TILE_RADIUS;x++)for(let z=tz-TILE_RADIUS;z<=tz+TILE_RADIUS;z++){const key=x+','+z;if(tiles.has(key)||pending.has(key))continue;jobs.push({a:zone,tx:x,tz:z,version:roomVersion,key,dist:(x-tx)**2+(z-tz)**2});}jobs.sort((a,b)=>a.dist-b.dist);for(const job of jobs){pending.add(job.key);if(worker)worker.postMessage(job);else fallback.push(job);}plantDirty=true;}
 function initFlora(){species=window.NOVA_BIOS_TAXA;models=PhotoFlora.createModels(T,species,textures,windTime);for(const sp of species){const model=models.models.get(sp.id),p={near:[],far:[],n:0,f:0};for(const [type,parts,cap]of [['near',model.parts,nearPerSpecies],['far',model.farParts,maxPerSpecies]]){for(const part of parts){const mesh=new T.InstancedMesh(part.geometry,part.material,cap);mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;scene.add(mesh);p[type].push(mesh);}}pools.push(p);}}
 function plantHeight(id,x,z){if(zone.kind==='facility'&&Math.abs(Math.abs(x)-8.5)<2.8&&(Math.abs(z+6)<2.4||Math.abs(z-4)<2.4))return .54;return W.height(x,z,zone);}
@@ -413,8 +492,10 @@ function refreshPlants(){let records=[];const backroom=zone.kind==='backroom',li
   px=0;pz=0;yaw={south:Math.PI,north:0,west:-Math.PI/2,east:Math.PI/2}[entry]??Math.PI;pitch=0;
   buildRoom(cx,cz,entry);active=true;transitionUntil=elapsed+1;syncPlayer(p);return true;
  }
+ // v123 (debug): put the player at p.x,p.z in the current room.
+ function place(p){if(!active)return;px=p.x;pz=p.z;yaw=p.yaw;pitch=p.pitch;syncPlayer(p);queueTiles(true);}
  function leaveAtStairs(p){const q=toWorld(px+W.stair.exitX,pz+zone.d/2+W.stair.exitZ);p.x=q.x;p.z=q.z;p.walkY=worldHeight(q.x,q.z,terrain.height(q.x,q.z));p.yaw=yaw+Math.PI/2;p.pitch=pitch;active=false;clearRoom();}
- function clearRoom(){if(zoneGroup){zoneGroup.parent?.remove(zoneGroup);zoneGroup.traverse(o=>{if(o.userData.disposeMaterial)o.material.dispose();});}zoneGroup=null;tempGeometry.splice(0).forEach(g=>g.dispose());temporaryTextures.splice(0).forEach(t=>t.dispose());zone=null;collision=[];clouds=[];tiles.clear();pending.clear();fallback=[];roomVersion++;for(const p of pools)for(const m of [...p.near,...p.far])m.count=0;}
+ function clearRoom(){disposeViews();if(zoneGroup){zoneGroup.parent?.remove(zoneGroup);zoneGroup.traverse(o=>{if(o.userData.disposeMaterial)o.material.dispose();});}zoneGroup=null;tempGeometry.splice(0).forEach(g=>g.dispose());temporaryTextures.splice(0).forEach(t=>t.dispose());zone=null;collision=[];clouds=[];tiles.clear();pending.clear();fallback=[];roomVersion++;for(const p of pools)for(const m of [...p.near,...p.far])m.count=0;}
  // v122: inside the passage: within its width (less the body) from just inside the wall to past its outer face.
  function passageDepth(x,z){if(!passage)return -Infinity;const along=(passage.axis==='x'?x:z)-passage.u,depth=((passage.axis==='x'?z:x)-passage.pos)*passage.sign;return Math.abs(along)<passage.w/2-.25?depth:-Infinity;}
  function inPassage(x,z){const d=passageDepth(x,z);return d>-1.2&&d<PASS.face+.6;}
@@ -428,7 +509,9 @@ function refreshPlants(){let records=[];const backroom=zone.kind==='backroom',li
   if(passage&&!passage.crossed&&passageDepth(px,pz)>PASS.face+.02){passage.crossed=true;syncPlayer(p);passageCross?.(passage);return distance;}
   if(elapsed>transitionUntil){const a=zone;if(W.entranceRoom(a)&&px< -3.4&&pz< -a.d/2-8.5&&pz> -a.d/2-12){leaveAtStairs(p);return distance;}
    let change=null;if(pz>a.d/2+10.7)change=[a.cx,a.cz+1,'south'];else if(!W.entranceRoom(a)&&pz< -a.d/2-10.7)change=[a.cx,a.cz-1,'north'];else if(px>a.w/2+10.7)change=[a.cx+1,a.cz,'west'];else if(px< -a.w/2-10.7)change=[a.cx-1,a.cz,'east'];
-   if(change){buildRoom(...change);transitionUntil=elapsed+1;}
+   if(change){const v=views.find(q=>q.zone.cx===change[0]&&q.zone.cz===change[1]);let carry=null;
+    if(v){const m=window.NovaHousePortals.map(v.from,v.to,{x:px,z:pz,y:0});carry={x:m.x,z:m.z,tiles:v.tiles};}
+    buildRoom(...change,carry);transitionUntil=elapsed+1;}
   }
   syncPlayer(p);queueTiles();anticipateRoom();return distance;
  }
@@ -437,11 +520,13 @@ function refreshPlants(){let records=[];const backroom=zone.kind==='backroom',li
   for(const c of clouds)c.rotation.y=Math.atan2(eyeCamera.position.x-c.position.x,eyeCamera.position.z-c.position.z);
   const start=performance.now();while(fallback.length&&performance.now()-start<1.2){const j=fallback.shift();acceptTile({...j,data:W.tile(j.a,j.tx,j.tz)});}
   lastPlants+=dt;if(plantDirty&&lastPlants>.18){refreshPlants();lastPlants=0;}
+  for(const v of views)if(v.scene){if(v.coarse&&terrainCache.has(v.key))setViewGround(v);if(v.plantsDirty)viewPlants(v);}
  }
  function suspend(p){if(!active)return;suspended={...p};active=false;Object.assign(p,toWorld(0,-24),{walkY:exterior.position.y});}
  function resume(p){if(!suspended)return;Object.assign(p,suspended);suspended=null;active=true;}
  function reset(p){suspended=null;passage=null;if(active&&p){const q=toWorld(0,-24);Object.assign(p,q,{walkY:exterior.position.y,yaw:Math.PI*1.5,pitch:0});}active=false;clearRoom();transitionUntil=0;}
- return{prepare,enterFromWorld,enterRoom,move,update,reset,suspend,resume,
+ return{prepare,enterFromWorld,enterRoom,move,update,reset,suspend,resume,renderViews,place,
+  get views(){return views.map(v=>({entry:v.side.entry,room:v.key,size:[v.zone.w,v.zone.d],built:!!v.scene,ground:v.ground?(v.coarse?'coarse':'exact'):null,tiles:v.tiles.size+'/'+v.want,plants:v.plants.reduce((n,m)=>n+m.count,0)}));},
   setPassage(rule,built,cross){passageRule=rule;passageBuilt=built;passageCross=cross;},get passage(){return passage;},get tilesPending(){return pending.size+fallback.length;},blocked:worldBlocked,walkHeight:worldHeight,local,toWorld,canWalk,scene,exterior,
   near:(x,z)=>terrain.biosphereReserved(x,z,5),get active(){return active;},get current(){return zone;},get state(){return{active,version:'0.5',x:site.x,z:site.z,room:zone?{cx:zone.cx,cz:zone.cz,w:zone.w,d:zone.d}:null,plants:active?activePlants:exteriorPlantCount,tiles:tiles.size,worker:!!worker,prepared};}};
 }};

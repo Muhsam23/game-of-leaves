@@ -9,14 +9,22 @@ const allBackroomTracks=['backroom-ocean','backroom-marmolata','backroom-black-h
 const nightTracks=['night-taiga','night-catatonia','night-shore'];
 const houseTracks={interior:'night-plattenbau',roof:'night-roof-interlude',paeikeselinn:'paikeselinn_theme'};
 const slowTracks=new Set([...nightTracks,...Object.values(houseTracks)]);
-const forestMeltingId='forest-melting-point',forestMeltingGain=.195,forestMeltingFade=12;
+const forestMeltingId='forest-melting-point',forestMeltingFade=12;
+// v123: "Noosphere" (the author's song, assets/audio/noosphere.mp3, 6:11) takes the title theme's place in the
+// forest: after the same wait it fades in slowly (forestMeltingFade) and then runs to its end, alternating with
+// Melting Point as the title did. The menu keeps the title theme. It is also the biosphere's soundtrack: inside
+// it fades in and loops for as long as one stays; the forest songs and the night music wait meanwhile.
+// Its level: 4 dB quieter than the title (RMS -20.8 / -17.0 dB), raised to the title's old level in the forest.
+const noosphereId='noosphere',forestSongs={[forestMeltingId]:.195,[noosphereId]:.41};
+const isForestSong=id=>Object.hasOwn(forestSongs,id);
 // v122: the numbers-station song is replaced: the German numbers station in the backroom radios, the
 // Czech lady in all other radios, and "Saturn" as the backroom radios' second frequency. The three are the
 // author's MP3 files (stationFiles); the levels are matched to the old station in the mix (stationTrim).
 const recordedRadioIds=['radio-german-numbers','radio-czech-lady','radio-saturn','radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'];
 const stationFiles={'radio-german-numbers':'radio-german-numbers.mp3','radio-czech-lady':'radio-czech-lady.mp3','radio-saturn':'saturn.mp3'};
 const stationTrim={'radio-german-numbers':.78,'radio-czech-lady':.95};
-const streamedTracks=new Set([...slowTracks,'backroom-black-hole',forestMeltingId,...recordedRadioIds]);
+const audioFiles={...stationFiles,[noosphereId]:'noosphere.mp3'};
+const streamedTracks=new Set([...slowTracks,'backroom-black-hole',forestMeltingId,noosphereId,...recordedRadioIds]);
 const natureTracks=new Set(['night-taiga','night-shore']);
 // v94: the recorded Vermesser scream (made by the player's author); since v104 the only one.
 // v105: a new recording (13.6 s, "vermesser screaming3.mp3"); the Zitterer uses it too.
@@ -55,12 +63,13 @@ let ready=false,enabled=false,mode='menu',hidden=false,title=null,titleTimer=nul
 let machineReceiver=null;
 let titlePreload=null,titleLoaded=false,titleBlocked=false;
 let worldTitleActive=false,worldTitleEligible=false,worldTitleWait=120,worldTitleTime=0,menuTitleTime=0;
-let forestTrack='main-theme',meltingActive=false,forestCycleStarted=false,meltingTimer=null;
+// meltingActive: one of the two forest songs (forestTrack) is on. bioActive: the player is in the biosphere.
+let forestTrack=noosphereId,meltingActive=false,forestCycleStarted=false,bioActive=false;
 let worldVolume=1,musicVolume=.35,clock=0,lastMix=null,farmRoofs=null;
 let missingNo=null,missingNoState=null,missingNoStrength=0;
 const layers=new Map(),failures=new Set();
 function signal(){document.dispatchEvent(new CustomEvent('nova-audio-state'));}
-function url(id){const path='assets/audio/'+(stationFiles[id]||id+'.ogg');return window.NOVA_ASSET_DATA?.[path]||(path+(id==='backroom-shortwave'?'?v=20':id===forestMeltingId?'?v=59':''));}
+function url(id){const path='assets/audio/'+(audioFiles[id]||id+'.ogg');return window.NOVA_ASSET_DATA?.[path]||(path+(id==='backroom-shortwave'?'?v=20':id===forestMeltingId?'?v=59':''));}
 function prepareTitle(){
  if(title)return;
  title=new Audio();title.loop=true;title.preload='auto';
@@ -93,9 +102,9 @@ function discardLayer(l){
 function failLayer(l){
  if(layers.get(l.id)!==l)return;
  l.pending=false;l.failed=true;l.retryAt=clock+3;stopLayer(l);failures.add(l.id);
- if(l.id===forestMeltingId&&meltingActive)finishForestTrack(l.id);signal();
+ if(isForestSong(l.id)&&meltingActive)finishForestTrack(l.id);signal();
 }
-function streamAudible(l){if(l.id===forestMeltingId)return forestAudible();return enabled&&!hidden&&mode==='world'&&(natureTracks.has(l.id)||radioIds.includes(l.id)?worldVolume:musicVolume)>0;}
+function streamAudible(l){if(isForestSong(l.id))return songAudible(l.id);return enabled&&!hidden&&mode==='world'&&(natureTracks.has(l.id)||radioIds.includes(l.id)?worldVolume:musicVolume)>0;}
 function playLayer(l){
  if(l.failed||l.source||clock<(l.playRetryAt||0))return;
  const sequence=allBackroomTracks.includes(l.id);
@@ -106,13 +115,13 @@ function playLayer(l){
   l.media.play().then(()=>{
    if(layers.get(l.id)!==l){l.media.pause();return;}if(l.playAttempt!==attempt)return;
    if(l.source!==l.media){l.media.pause();return;}l.playRetryAt=0;failures.delete(l.id);
-   if(l.id===forestMeltingId){l.gain.gain.cancelScheduledValues(ac.currentTime);l.gain.gain.setValueAtTime(0,ac.currentTime);target(l.gain.gain,l.wanted,forestMeltingFade);}
+   if(isForestSong(l.id)){l.gain.gain.cancelScheduledValues(ac.currentTime);l.gain.gain.setValueAtTime(0,ac.currentTime);target(l.gain.gain,l.wanted,forestMeltingFade);}
   }).catch(e=>{
    if(layers.get(l.id)!==l||l.playAttempt!==attempt)return;
    l.source=null;l.playRetryAt=clock+1;
-   if(e.name!=='NotAllowedError'&&e.name!=='AbortError'){failures.add(l.id);if(l.id===forestMeltingId)finishForestTrack(l.id);}signal();
+   if(e.name!=='NotAllowedError'&&e.name!=='AbortError'){failures.add(l.id);if(isForestSong(l.id))finishForestTrack(l.id);}signal();
   });
-  target(l.gain.gain,l.wanted,l.id===forestMeltingId?forestMeltingFade:slowTracks.has(l.id)?2.8:l.fade);return;
+  target(l.gain.gain,l.wanted,isForestSong(l.id)?forestMeltingFade:slowTracks.has(l.id)?2.8:l.fade);return;
  }
  if(!l.buffer)return;
  if(sequence&&(l.id!==backroomTracks[backroomTrack]||!backroomAudible()))return;
@@ -130,7 +139,7 @@ function playLayer(l){
 function advanceBackroom(){backroomTrack=(backroomTrack+1)%backroomTracks.length;mixBackroomScore(backroomWanted,backroomZone);signal();}
 function syncStreamedLayers(){
  for(const l of layers.values())if(l.media){
-  if(l.id===forestMeltingId){syncForestScore(l);continue;}
+  if(isForestSong(l.id)){syncForestScore(l);continue;}
   if(streamAudible(l)){if(l.wanted>0)playLayer(l);}
   else stopLayer(l);
  }
@@ -138,20 +147,28 @@ function syncStreamedLayers(){
 // Playback position survives region changes, menus and muted/hidden tabs.
 // Only time spent in the eligible daytime world advances the between-song gaps.
 function forestAudible(){return enabled&&!hidden&&mode==='world'&&musicVolume>0&&worldTitleEligible&&meltingActive;}
+function bioAudible(){return enabled&&!hidden&&mode==='world'&&musicVolume>0&&bioActive;}
+// v123: the forest song now playing, or Noosphere in the biosphere.
+function songAudible(id){return id===noosphereId&&bioAudible()||id===forestTrack&&forestAudible();}
 function syncForestScore(l){
- if(forestAudible()){
-  clearTimeout(meltingTimer);meltingTimer=null;l.wanted=forestMeltingGain;playLayer(l);target(l.gain.gain,l.wanted,forestMeltingFade);
+ const bio=l.id===noosphereId&&bioAudible();
+ // In the biosphere the song loops; in the forest it runs to its end and the other one follows.
+ if(l.media&&l.media.loop!==bio)l.media.loop=bio;
+ if(songAudible(l.id)){
+  clearTimeout(l.stopTimer);l.stopTimer=null;l.wanted=forestSongs[l.id];playLayer(l);target(l.gain.gain,l.wanted,forestMeltingFade);
  }else{
   l.wanted=0;target(l.gain.gain,0,.45);
-  if(!enabled||hidden||mode!=='world'||musicVolume===0){clearTimeout(meltingTimer);meltingTimer=null;stopLayer(l);}
-  else if(l.source&&meltingTimer===null)meltingTimer=setTimeout(()=>{meltingTimer=null;if(!forestAudible())stopLayer(l);},2000);
+  if(!enabled||hidden||mode!=='world'||musicVolume===0){clearTimeout(l.stopTimer);l.stopTimer=null;stopLayer(l);}
+  else if(l.source&&!l.stopTimer)l.stopTimer=setTimeout(()=>{l.stopTimer=null;if(!songAudible(l.id))stopLayer(l);},2000);
  }
 }
 function finishForestTrack(id){
- if(id!==forestTrack||!(worldTitleActive||meltingActive))return;
- if(id==='main-theme'){worldTitleActive=false;worldTitleTime=0;title.currentTime=0;forestTrack=forestMeltingId;worldTitleWait=180;}
- else{const l=layers.get(id);meltingActive=false;if(l){stopLayer(l);l.wanted=0;l.media.currentTime=0;}forestTrack='main-theme';worldTitleWait=300;}
- clearTimeout(meltingTimer);meltingTimer=null;updateBuses();signal();
+ if(id!==forestTrack||!meltingActive)return;
+ const l=layers.get(id);meltingActive=false;
+ // Noosphere goes on in the biosphere (the forest turn ends there only when the file fails).
+ if(l&&!(id===noosphereId&&bioActive)){stopLayer(l);l.wanted=0;l.media.currentTime=0;}
+ if(id===noosphereId){forestTrack=forestMeltingId;worldTitleWait=180;}else{forestTrack=noosphereId;worldTitleWait=300;}
+ updateBuses();signal();
 }
 function loadLayer(id,bus){
  if(layers.has(id))return layers.get(id);
@@ -165,7 +182,7 @@ function loadLayer(id,bus){
   l.mediaNode=ac.createMediaElementSource(media);l.mediaNode.connect(gain);
   media.addEventListener('canplay',()=>{if(layers.get(id)!==l)return;l.pending=false;l.failed=false;l.playRetryAt=0;failures.delete(id);if(l.wanted>0)playLayer(l);signal();});
   media.addEventListener('error',()=>failLayer(l));
-  media.addEventListener('ended',()=>{if(id===forestMeltingId){if(l.source===media&&layers.get(id)===l)finishForestTrack(id);return;}if(l.source!==media||layers.get(id)!==l||id!==backroomTracks[backroomTrack]||!backroomAudible())return;l.source=null;media.currentTime=0;advanceBackroom();});
+  media.addEventListener('ended',()=>{if(isForestSong(id)){if(l.source===media&&layers.get(id)===l){finishForestTrack(id);if(!songAudible(id)){stopLayer(l);l.media.currentTime=0;}}return;}if(l.source!==media||layers.get(id)!==l||id!==backroomTracks[backroomTrack]||!backroomAudible())return;l.source=null;media.currentTime=0;advanceBackroom();});
   media.src=url(id);media.load();return l;
  }
  fetch(url(id)).then(r=>{if(!r.ok)throw new Error('Audio unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{if(layers.get(id)!==l)return;l.buffer=b;l.pending=false;failures.delete(id);if(l.wanted>.00001)playLayer(l);signal();}).catch(()=>failLayer(l));
@@ -497,16 +514,19 @@ function update(state,dt){
   mixLayer(id,gain,radioBus);
   const receiver=layers.get(id);if(receiver?.pan)target(receiver.pan.pan,clamp(channel?.pan||0,-1,1),.1);
  }
- const eligible=!houseZone&&!nightActive&&radioGain<.001&&m.backroomRadio===0&&mode==='world'&&state.walking!==false&&m.height<6&&window.NovaTerrain.height(state.x,state.z)>.12&&Object.values(m.zones).every(v=>v<.001);
+ // v123: the biosphere has its own soundtrack (Noosphere, looped); the forest cycle waits meanwhile.
+ const bio=!!state.biosphere&&mode==='world';
+ if(bio!==bioActive){bioActive=bio;if(bio)loadLayer(noosphereId,scoreBus);updateBuses();}
+ const eligible=!houseZone&&!bioActive&&!nightActive&&radioGain<.001&&m.backroomRadio===0&&mode==='world'&&state.walking!==false&&m.height<6&&window.NovaTerrain.height(state.x,state.z)>.12&&Object.values(m.zones).every(v=>v<.001);
  if(eligible!==worldTitleEligible){worldTitleEligible=eligible;updateBuses();}
- if(mode==='world'&&eligible&&musicVolume>0&&!worldTitleActive&&!meltingActive){
+ if(mode==='world'&&eligible&&musicVolume>0&&!meltingActive){
   worldTitleWait=Math.max(0,worldTitleWait-dt);
   // Preload only near the end of the gap, keeping initial nature-only loading light.
-  if(forestTrack===forestMeltingId&&worldTitleWait<=15)loadLayer(forestMeltingId,scoreBus);
+  if(worldTitleWait<=15)loadLayer(forestTrack,scoreBus);
   if(worldTitleWait===0&&(forestCycleStarted||state.moving)){
-   forestCycleStarted=true;
-   if(forestTrack==='main-theme'){worldTitleActive=true;worldTitleTime=0;title.currentTime=0;title.loop=false;}
-   else{meltingActive=true;const l=loadLayer(forestMeltingId,scoreBus);l.media.currentTime=0;}
+   // v123: Noosphere where the title theme was; both songs start at their beginning and fade in slowly.
+   forestCycleStarted=true;meltingActive=true;const l=loadLayer(forestTrack,scoreBus);
+   if(!l.source){l.media.currentTime=0;}
    updateBuses();signal();
   }
  }
@@ -524,16 +544,16 @@ function update(state,dt){
  nightCoast=nightWorld?Math.max(1-smooth(18,95,state.z-window.NovaTerrain.shore(state.x)),m.zones['shore-memory']):0;
  const inland=Math.cos(nightCoast*Math.PI/2),coastal=Math.sin(nightCoast*Math.PI/2),nightGain=nightWorld&&mode==='world'?1:0;
  mixLayer('night-taiga',houseZone?0:nightGain*inland*.15*natureLevel,worldBus);
- mixLayer('night-catatonia',houseZone?0:nightGain*inland*.17*smooth(60,78,nightElapsed),scoreBus);
+ mixLayer('night-catatonia',houseZone||bioActive?0:nightGain*inland*.17*smooth(60,78,nightElapsed),scoreBus);
  mixLayer('night-shore',houseZone?0:nightGain*coastal*.23*natureLevel,worldBus);
  // House and Sunny Town recordings start at their beginning on the MUSIC bus.
  // Zone changes fade the old layer down while the next one fades up.
  // v105: in the apartment backrooms the track waits a minute, then fades in over three.
  for(const [zone,id]of Object.entries(houseTracks))mixLayer(id,houseZone===zone&&mode==='world'?.20*(zone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):1):0,scoreBus,2.8);
  syncStreamedLayers();
- mixLayer('radio-air',(nightWorld?0:m.radio)*(.62+.38*smooth(-.5,.8,Math.sin(clock*.13)+.35*Math.sin(clock*.41))),scoreBus);
+ mixLayer('radio-air',(nightWorld||bioActive?0:m.radio)*(.62+.38*smooth(-.5,.8,Math.sin(clock*.13)+.35*Math.sin(clock*.41))),scoreBus);
  let fracture=0;
- for(const id of scoreIds){const weight=(houseZone?(houseZone==='cellar'&&id==='factory-residue'?1:0):nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);if(id==='factory-residue')fracture=weight*budget*depth*.44;}
+ for(const id of scoreIds){const weight=bioActive?0:(houseZone?(houseZone==='cellar'&&id==='factory-residue'?1:0):nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);if(id==='factory-residue')fracture=weight*budget*depth*.44;}
  mixLayer('factory-fracture',fracture,scoreBus);
 }
   // v102: 'carpet' and 'indoor' are the steps inside the night house. The house silences the
@@ -677,9 +697,11 @@ function tuneReception(channels,level){
  target(r.whistleGain.gain,level*((p.wl||0)+sweep*.05),sweep?.04:.4);
  target(r.humGain.gain,level*p.hum,.4);
 }
-function getState(){return{titleBlocked,machineRadio:machineReceiver?.getState()||null,missingNo:{intensity:missingNoStrength,initialized:!!missingNo},forestMusic:{track:forestTrack,active:worldTitleActive||meltingActive,wait:worldTitleWait,eligible:worldTitleEligible,time:forestTrack===forestMeltingId?(layers.get(forestMeltingId)?.media.currentTime||0):(mode==='menu'?worldTitleTime:title?.currentTime||0)},nightHouse:{zone:houseZone,track:houseTracks[houseZone]||null,interiorTime,scoreFade:houseZone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):null,tube:tube?tube.out.gain.value:0},figureSound:{...figureWanted,noiseGain:figureNoise?figureNoise.noise.gain.value:0},night:{active:nightActive,elapsed:nightElapsed,coast:nightCoast},backroomZone,backroomPlaylist:[...backroomTracks],backroomTrack:backroomTracks[backroomTrack],ready,enabled,mode,hidden,context:ac?.state||'uninitialized',titleLoaded,titlePlaying:!!title&&!title.paused&&ac?.state==='running',titleTime:title?.currentTime||0,worldVolume,musicVolume,clock,worldTitle:{active:worldTitleActive,eligible:worldTitleEligible,wait:worldTitleWait,time:mode==='menu'?worldTitleTime:title?.currentTime||0},spatial:lastMix,failures:[...failures],layers:[...layers.values()].map(l=>({id:l.id,loaded:l.media?!l.pending:!!l.buffer,playing:!!l.source,target:l.wanted,streamed:!!l.media,category:natureTracks.has(l.id)||radioIds.includes(l.id)?'world':'music'}))};}
-function resetWorld(){machineReceiver?.update(null,false);resetMissingNo();clearTimeout(meltingTimer);meltingTimer=null;forestTrack='main-theme';meltingActive=false;forestCycleStarted=false;backroomTracks=backroomPlaylists.main;backroomZone=null;houseZone=null;interiorTime=0;figureWanted={noise:0,crackle:0,at:-1};nightElapsed=0;nightActive=false;nightCoast=0;backroomTrack=0;backroomWanted=0;worldTitleActive=false;worldTitleEligible=false;worldTitleWait=120;worldTitleTime=0;for(const l of layers.values()){l.wanted=0;stopLayer(l);if(l.media){l.media.src='';l.mediaNode.disconnect();}l.gain.disconnect();l.pan?.disconnect();}layers.clear();clock=0;lastMix=null;updateBuses();}
-return{init,resetWorld,startRadio,scream,prepareScream,figures,speak,stopSpeech,setMissingNo,preloadTitle,setEnabled,setMode,setHidden,setVolumes,endingAudio,audioContext,trackTime,volumes,update,spatialMix,step,chirp,gull,getState,birdPresence:()=>lastMix?.birdPresence??1};
+function getState(){return{titleBlocked,machineRadio:machineReceiver?.getState()||null,missingNo:{intensity:missingNoStrength,initialized:!!missingNo},forestMusic:{track:forestTrack,active:meltingActive,wait:worldTitleWait,eligible:worldTitleEligible,time:layers.get(forestTrack)?.media.currentTime||0},noosphere:{biosphere:bioActive,playing:!!layers.get(noosphereId)?.source,loop:!!layers.get(noosphereId)?.media.loop,time:layers.get(noosphereId)?.media.currentTime||0,duration:layers.get(noosphereId)?.media.duration||0,gain:layers.get(noosphereId)?.gain.gain.value||0},nightHouse:{zone:houseZone,track:houseTracks[houseZone]||null,interiorTime,scoreFade:houseZone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):null,tube:tube?tube.out.gain.value:0},figureSound:{...figureWanted,noiseGain:figureNoise?figureNoise.noise.gain.value:0},night:{active:nightActive,elapsed:nightElapsed,coast:nightCoast},backroomZone,backroomPlaylist:[...backroomTracks],backroomTrack:backroomTracks[backroomTrack],ready,enabled,mode,hidden,context:ac?.state||'uninitialized',titleLoaded,titlePlaying:!!title&&!title.paused&&ac?.state==='running',titleTime:title?.currentTime||0,worldVolume,musicVolume,clock,worldTitle:{active:worldTitleActive,eligible:worldTitleEligible,wait:worldTitleWait,time:mode==='menu'?worldTitleTime:title?.currentTime||0},spatial:lastMix,failures:[...failures],layers:[...layers.values()].map(l=>({id:l.id,loaded:l.media?!l.pending:!!l.buffer,playing:!!l.source,target:l.wanted,streamed:!!l.media,category:natureTracks.has(l.id)||radioIds.includes(l.id)?'world':'music'}))};}
+// v123: debug: start the forest's next song now (Noosphere, or Melting Point).
+function forestNow(id=noosphereId){if(!isForestSong(id))return;if(meltingActive){const l=layers.get(forestTrack);if(l&&!(forestTrack===noosphereId&&bioActive)){stopLayer(l);l.wanted=0;}meltingActive=false;}forestTrack=id;worldTitleWait=0;forestCycleStarted=true;updateBuses();signal();}
+function resetWorld(){machineReceiver?.update(null,false);resetMissingNo();forestTrack=noosphereId;meltingActive=false;bioActive=false;forestCycleStarted=false;backroomTracks=backroomPlaylists.main;backroomZone=null;houseZone=null;interiorTime=0;figureWanted={noise:0,crackle:0,at:-1};nightElapsed=0;nightActive=false;nightCoast=0;backroomTrack=0;backroomWanted=0;worldTitleActive=false;worldTitleEligible=false;worldTitleWait=120;worldTitleTime=0;for(const l of layers.values()){l.wanted=0;stopLayer(l);if(l.media){l.media.src='';l.mediaNode.disconnect();}l.gain.disconnect();l.pan?.disconnect();}layers.clear();clock=0;lastMix=null;updateBuses();}
+return{init,resetWorld,forestNow,startRadio,scream,prepareScream,figures,speak,stopSpeech,setMissingNo,preloadTitle,setEnabled,setMode,setHidden,setVolumes,endingAudio,audioContext,trackTime,volumes,update,spatialMix,step,chirp,gull,getState,birdPresence:()=>lastMix?.birdPresence??1};
 })();
 // This file is the first script in the page, before any world asset requests.
 window.CoastalSound.preloadTitle();

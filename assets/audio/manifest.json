@@ -391,6 +391,17 @@
       "playback": "Alternating backroom playlist: Ocean, Marmolata, repeat; existing independent static continues.",
       "source_sha256": "f9fd5b3e8b346629df405fa71d311832365fa1266570df89a9f50f1630afc124"
     },
+    "noosphere": {
+      "file": "noosphere.mp3",
+      "duration": 371.1,
+      "sample_rate": 44100,
+      "channels": 2,
+      "source": "Noosphere.mp3 (supplied by the author)",
+      "source_sha256": "be14864ac9353ec535e651e5cd4a8efb2b8c1e1c95f3d34d40245b525e5c0758",
+      "sha256": "be14864ac9353ec535e651e5cd4a8efb2b8c1e1c95f3d34d40245b525e5c0758",
+      "rms_db": -20.8,
+      "processing": "Complete supplied recording, unaltered (no cut, no re-encoding, same length). v123: replaces the title theme in the forest cycle: Noosphere -> 180 seconds -> Melting Point -> 300 seconds -> Noosphere; fades in with a time constant of 12 seconds and then plays to its end, no looping in the forest. Runtime MUSIC gain 0.41 (its RMS is about 4 dB below the title theme). Also the biosphere's soundtrack: inside the biosphere it fades in the same way and loops; forest songs, night music and zone scores wait there. The menu keeps the title theme."
+    },
     "forest-melting-point": {
       "file": "forest-melting-point.ogg",
       "duration": 180.0,
