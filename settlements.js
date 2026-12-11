@@ -87,14 +87,10 @@ function furnish(cx,y,side,end,number){
  rememberFurniture('radio',furnitureStart,rx,y,rz);
  radios.push({id:'radio-'+number,kind:'radio',zone:'housing',number,x:housing.x+rx,y:housing.y+y+1.095,z:housing.z+rz,end,floor:housing.y+y,on:false,station:0});
 }
-function radioBody(rx,y,rz,end){
- box(rx,y+1.095,rz,.88,.45,.29,'radio');box(rx,y+1.095,rz+end*.153,.8,.37,.025,'dark',false);
- for(let j=0;j<11;j++)box(rx-.32+j*.037,y+1.1,rz+end*.17,.013,.3,.013,'cloth',false);
- box(rx+.22,y+1.18,rz+end*.174,.25,.095,.012,'dial',false);
- for(let j=0;j<7;j++)box(rx+.12+j*.033,y+1.18,rz+end*.183,.008,.045,.008,'paper',false);
- for(const dx of [.13,.31])round(rx+dx,y+1.015,rz+end*.19,.079,.032,.079,'metal','cylinder',Math.PI/2);
- box(rx-.3,y+1.57,rz-.05,.014,.62,.014,'metal',false);
-}
+// v124: the radio is a Punane RET valve set from a photograph (soviet-cabinets.js type 'radio') on the
+// sideboard, in place of the plain box with slats, dial strip, two knobs and the rod aerial.
+const RADIO_SET={w:.58,h:.865+.314,d:.27,lift:.865};
+function radioBody(rx,y,rz,end){cabinet('radio',rx,y,rz,end>0?0:Math.PI,RADIO_SET);}
 function worldRadio(id,zone,rx,rz,end,fixedStation=null){
  cabinet('sideboard',rx,0,rz,end>0?0:Math.PI,WORLD_RADIO_CABINET);
  radioBody(rx,0,rz,end);

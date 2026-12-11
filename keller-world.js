@@ -52,6 +52,19 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
  function addCircle(x,z,r){addObstacle({c:1,x,z,r},x-r-1,z-r-1,x+r+1,z+r+1);}
  function addSegment(ax,az,bx,bz,r){addObstacle({c:0,ax,az,bx,bz,r},Math.min(ax,bx)-r-1,Math.min(az,bz)-r-1,Math.max(ax,bx)+r+1,Math.max(az,bz)+r+1);}
  function segDist(px,pz,o){const dx=o.bx-o.ax,dz=o.bz-o.az,t=Math.max(0,Math.min(1,((px-o.ax)*dx+(pz-o.az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(px-o.ax-dx*t,pz-o.az-dz*t);}
+ // v124: loose rubble is solid but low: it stops the walker and can be jumped onto (as the stones
+ // and logs outside, game.js groundObstacles). Each piece: oriented footprint (ca/sa, hu/hv) and top.
+ const rubble=[],rubbleCorner=new THREE.Vector3();
+ function addRubble(geo,cx,cy,cz,sx,sy,sz,ry,rx,rz){
+  const m=mat4(cx,cy,cz,ry,rx,rz);let top=-Infinity;
+  for(const a of [-.5,.5])for(const b of [-.5,.5])for(const c of [-.5,.5]){rubbleCorner.set(sx*a,sy*b,sz*c).applyMatrix4(m);top=Math.max(top,rubbleCorner.y);}
+  if(top<FLOOR+.06)return;const o={w:1,x:cx,z:cz,ca:Math.cos(ry),sa:Math.sin(ry),hu:sx/2,hv:sz/2,top};rubble.push(o);
+  const r=Math.hypot(sx,sz)/2;addObstacle(o,cx-r-1,cz-r-1,cx+r+1,cz+r+1);
+ }
+ // Highest rubble top under a disc of radius r at a local point, or null.
+ function rubbleTop(x,z,r=R*.8){const list=grid.get(gkey(Math.floor(x/GRID),Math.floor(z/GRID)));if(!list)return null;let top=null;
+  for(const o of list){if(!o.w)continue;const dx=x-o.x,dz=z-o.z,u=dx*o.ca-dz*o.sa,v=dx*o.sa+dz*o.ca;
+   if(Math.abs(u)<o.hu+r&&Math.abs(v)<o.hv+r&&(top===null||o.top>top))top=o.top;}return top;}
  function hitsObstacle(x,z){const list=grid.get(gkey(Math.floor(x/GRID),Math.floor(z/GRID)));if(!list)return false;
   for(const o of list)if(o.w?false:o.c?Math.hypot(x-o.x,z-o.z)<o.r+R:segDist(x,z,o)<o.r+R)return true;return false;}
 
@@ -114,7 +127,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
    else if(kind<.9){const stub=range(.8,6),hang=range(3,11);
     put('hall',new THREE.CylinderGeometry(r*range(.7,1),r,stub,sides),mat4(p.x,FLOOR+stub/2,p.z,ry,range(-.08,.08)));addCircle(p.x,p.z,r*1.1);
     put('hall',new THREE.CylinderGeometry(r,r*range(.5,.9),hang,sides),mat4(p.x+range(-.3,.3),CEIL-hang/2,p.z+range(-.3,.3),ry));
-    for(let i=0;i<5;i++)H.boxRot('hall',p.x+range(-3,3),FLOOR+.15,p.z+range(-3,3),range(.3,1),range(.15,.4),range(.3,.9),range(0,6),range(-.3,.3),range(-.3,.3));}
+    for(let i=0;i<5;i++){const a=[p.x+range(-3,3),FLOOR+.15,p.z+range(-3,3),range(.3,1),range(.15,.4),range(.3,.9),range(0,6),range(-.3,.3),range(-.3,.3)];H.boxRot('hall',...a);addRubble(null,...a);}}
    else{const hang=range(2,9);put('hall',new THREE.CylinderGeometry(r*1.1,r*range(.2,.6),hang,sides),mat4(p.x,CEIL-hang/2,p.z,ry));}
   }
   // Downstand beams under the ceiling.
@@ -123,7 +136,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
     H.boxRot('hall',(x+nx)/2,CEIL-d/2,(z+nz)/2,4.1,d,range(.6,1),-a);x=nx;z=nz;}}
   // Loose rubble.
   for(let i=0;i<420;i++){const x=range(minX,maxX),z=range(minZ,NORTH-2);if(!inHall(x,z,1)||clearZone(x,z,-3))continue;
-   const s=range(.15,.9);H.boxRot('hall',x,FLOOR+s*.2,z,s*range(.7,1.6),s*range(.3,.7),s,range(0,6.3),range(-.25,.25),range(-.25,.25));}
+   const s=range(.15,.9),a=[x,FLOOR+s*.2,z,s*range(.7,1.6),s*range(.3,.7),s,range(0,6.3),range(-.25,.25),range(-.25,.25)];H.boxRot('hall',...a);addRubble(null,...a);}
   put('hall',new THREE.CylinderGeometry(PLINTH,PLINTH+.06,PLINTH_H,40),mat4(CENTER.x,FLOOR+PLINTH_H/2,CENTER.z));}
 
  // ---------- Materials ----------
@@ -350,11 +363,20 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
   return Math.hypot(x-CENTER.x,z-CENTER.z)<PLINTH?FLOOR+PLINTH_H:FLOOR;
  }
  let exited=false;
- function tryMove(p,nx,nz){const l=toLocal(nx,nz),y=p.walkY-OY,h=floorAt(l.x,l.z,y);
+ // v124: feet = walkY plus the jump height. Rubble lower than 3 cm is floor; a piece the feet are
+ // at most 20 cm under is stood on; a higher one blocks, unless the walker already stands in it.
+ let feetNow=0,airborne=false,onRubble=false;
+ function tryMove(p,nx,nz){const l=toLocal(nx,nz),y=p.walkY-OY;let h=floorAt(l.x,l.z,y);
   if(h==='exit'){p.x=nx;p.z=nz;p.walkY=OY;exited=true;return true;}
-  if(h===null||Math.abs(h-y)>.55)return false;p.x=nx;p.z=nz;p.walkY=h+OY;return true;}
- function move(p,dt,{forward=0,right=0,run=false,factor=1}={}){
-  if(!active||seated)return 0;
+  if(h===null)return false;
+  const floor=h;
+  if(y<-1.5){const t=rubbleTop(l.x,l.z);if(t!==null&&t>h+.03){
+   if(feetNow-OY>=t-.2)h=t;else{const c=toLocal(p.x,p.z),here=rubbleTop(c.x,c.z);if(!(here!==null&&here>y+.2))return false;}}}
+  if(Math.abs(h-y)>(h!==floor||onRubble?.8:.55))return false;
+  if(airborne&&camY!==null)camY+=h+OY-p.walkY;
+  onRubble=h!==floor;p.x=nx;p.z=nz;p.walkY=h+OY;return true;}
+ function move(p,dt,{forward=0,right=0,run=false,factor=1,feet=p.walkY,jumping=false}={}){
+  if(!active||seated)return 0;feetNow=feet;airborne=jumping;
   const n=Math.max(1,Math.hypot(forward,right));if(!forward&&!right)return 0;
   const speed=(run?7.5:3.7)*factor*dt,dx=(-Math.sin(p.yaw)*forward+Math.cos(p.yaw)*right)*speed/n,dz=(-Math.cos(p.yaw)*forward-Math.sin(p.yaw)*right)*speed/n;
   const bx=p.x,bz=p.z,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));exited=false;
@@ -374,7 +396,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
   active=true;seated=false;p.walkY=OY+stairY(l.z);return true;
  }
  function place(p,x,z,y,yaw=p.yaw,pitch=0){
-  Object.assign(p,{x,z,walkY:y,yaw,pitch});active=true;seated=false;blend=0;camY=y+EYE;nearComputer=false;setHint('');
+  Object.assign(p,{x,z,walkY:y,yaw,pitch});active=true;onRubble=false;seated=false;blend=0;camY=y+EYE;nearComputer=false;setHint('');
  }
  const PLACES={
   computer:{x:CENTER.x,z:CENTER.z+2.4,yaw:0,label:'Vor dem Computer'},
@@ -422,9 +444,13 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
  // ---------- Frame ----------
  const walkPos=new THREE.Vector3(),walkQuat=new THREE.Quaternion(),viewQuat=new THREE.Quaternion(),tmpCam=new THREE.PerspectiveCamera(),euler=new THREE.Euler(0,0,0,'YXZ');
  tmpCam.position.copy(computer.view);tmpCam.lookAt(computer.look);viewQuat.copy(tmpCam.quaternion);
- function positionCamera(cam,p,dt,fov){
+ // v124: lift = jump height; the 2.4 cm step bob of the forest on level floor (stride = metres
+ // walked this frame), fading in and out as in the night house.
+ let bobGain=0;
+ function positionCamera(cam,p,dt,fov,{lift=0,stride=0}={}){
   const eye=p.walkY+EYE;if(camY===null||!(dt>0)||Math.abs(eye-camY)>1.5)camY=eye;else camY+=(eye-camY)*Math.min(1,dt*12);
-  walkPos.set(p.x,camY,p.z);walkQuat.setFromEuler(euler.set(p.pitch,p.yaw,0,'YXZ'));
+  const stepping=stride>.0005&&!seated&&Math.abs(eye-camY)<.02;bobGain=dt>0?bobGain+((stepping?1:0)-bobGain)*(1-Math.exp(-dt*12)):stepping?1:0;
+  walkPos.set(p.x,camY+lift+Math.sin(p.bob||0)*.024*bobGain,p.z);walkQuat.setFromEuler(euler.set(p.pitch,p.yaw,0,'YXZ'));
   blend+=((seated?1:0)-blend)*Math.min(1,(dt||0)*5);if(!seated&&blend<.001)blend=0;
   if(blend>0){cam.position.lerpVectors(walkPos,computer.view,blend);cam.quaternion.copy(walkQuat).slerp(viewQuat,blend);}
   else{cam.position.copy(walkPos);cam.quaternion.copy(walkQuat);}
@@ -476,7 +502,10 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
   queue.draw(()=>{termDraw(true);renderer.initTexture?.(computer.tex);});
  }
  return{look,world,scene,rootGroup,stairGroup,hallGroup,computer,term,floorAt,stairY,move,enterFromWorld,enterAt,place,positionCamera,update,area,mainScene,key,sit,stand,submit,finishText,abandon,reset,save,load,location,warmup,
-  PLACES,TOP,OUTLINE,SEGS,FOOT_Z,FLOOR,toLocal,
+  PLACES,TOP,OUTLINE,SEGS,FOOT_Z,FLOOR,toLocal,rubble,rubbleTop,origin:{x:OX,y:OY,z:OZ},
+  // v124 (debug): free hall floor at a game point (its height) or null; place the walker there.
+  standAt(x,z){const l=toLocal(x,z),h=floorAt(l.x,l.z,FLOOR);if(typeof h!=='number'||rubbleTop(l.x,l.z,R+.2)!==null)return null;return h+OY;},
+  placeAt(p,x,z,y,yaw,pitch){place(p,x,z,y,yaw,pitch);},
   get active(){return active;},get seated(){return seated;},get nearComputer(){return nearComputer;},
   get state(){return{active,seated,nearComputer,composites,remaining:term.sys?.remaining??0,total:term.sys?.total??0,shown:term.sys?term.sys.shown.length:0,terminal:term.state,lines:term.lines.length};}};
 }

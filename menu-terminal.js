@@ -169,7 +169,6 @@ const MENU=[
  '-',
  {id:'controls',de:()=>'STEUERUNG'},
  {id:'settings',de:()=>'EINSTELLUNGEN'},
- {id:'credits',de:()=>'QUELLEN'},
  '-',
  {id:'quit',de:()=>'BEENDEN'},
  {id:'debug',de:()=>'DEBUG',debug:true},
@@ -202,7 +201,7 @@ function open(id){
  capture=null;view=id;
  document.body.classList.toggle('nt-debug',id==='debug');
  pane.innerHTML='';pane.scrollTop=0;pane.hidden=id==='home';pic.hidden=id!=='home';
- ({home:()=>{},new:paneNew,items:paneItems,save:()=>paneSlots('save'),load:()=>paneSlots('load'),controls:paneControls,settings:paneSettings,credits:paneCredits,quit:paneQuit,debug:paneDebug})[id](pane);
+ ({home:()=>{},new:paneNew,items:paneItems,save:()=>paneSlots('save'),load:()=>paneSlots('load'),controls:paneControls,settings:paneSettings,quit:paneQuit,debug:paneDebug})[id](pane);
  renderMenu();
 }
 function closeTerminalPane(){if(view!=='home')open('home');}
@@ -260,8 +259,8 @@ function itemView(box,x,p){
  if(itemTab==='notes')html+=`<div class="nt-note"><canvas id="ntNoteCanvas" width="576" height="768"></canvas><p class="note">${esc(x.place||'Zettel')}${x.at?' · '+esc(dateOf(x.at)):''}</p></div>`;
  else if(itemTab==='documents')html+=`<div class="nt-doc"><p class="hi">${esc(x.title)}</p><p class="note">${esc(docDate(x.date))}${x.medium==='printout'?' · Ausdruck':''}</p><div class="body">${esc(x.body)}</div></div>`;
  else if(itemTab==='photos')html+=`<div class="nt-photo"><img alt="" src="${esc(x.url)}"><p class="note">${esc(x.place||'')} · ${x.bearing}° · ${esc(dateOf(x.created))}</p></div>`;
- else if(itemTab==='plants')html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.family?' · '+esc(x.family):''}</p>`+facts([['MERKMALE',x.traits],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['NUTZUNG',x.use],['VERWECHSLUNG',x.confusion]])+`${x.credit?`<p class="note">Foto: ${esc(x.credit)}</p>`:''}</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
- else html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.count?' · '+x.count+' eingepackt':''}</p>`+facts([['AUSSEHEN',x.appearance],['GERUCH',x.smell],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['VERWENDUNG',x.use]])+`${x.credit?`<p class="note">Foto: ${esc(x.credit)}</p>`:''}</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
+ else if(itemTab==='plants')html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.family?' · '+esc(x.family):''}</p>`+facts([['MERKMALE',x.traits],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['NUTZUNG',x.use],['VERWECHSLUNG',x.confusion]])+`</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
+ else html+=`<div class="nt-card"><div class="txt"><p class="hi">${nn(x.number)} · ${esc(x.name)}</p><p class="dim">${esc(x.latin)}${x.count?' · '+x.count+' eingepackt':''}</p>`+facts([['AUSSEHEN',x.appearance],['GERUCH',x.smell],['STANDORT',x.ecology],['INHALTSSTOFFE',x.constituents],['GIFTIGKEIT',x.toxicity],['VERWENDUNG',x.use]])+`</div>${x.photo?`<img alt="" src="${esc(x.photo)}">`:''}</div>`;
  box.innerHTML=html;
  box.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>b.dataset.nav==='back'?itemsBack():itemsStep(+b.dataset.nav));
  if(itemTab==='notes'){const c=byId('ntNoteCanvas');try{api().drawNote(c,x.seed);}catch(e){c.replaceWith(Object.assign(document.createElement('p'),{textContent:'Der Zettel lässt sich nicht anzeigen.'}));}}
@@ -465,17 +464,6 @@ function paneSettings(p){
  const st=()=>{const el=byId('ntPerfStats');if(!el)return;el.textContent=byId('perfStats')?.textContent||'';setTimeout(st,800);};st();
 }
 function applySets(){document.body.classList.toggle('nt-nocrt',!sets.crt);}
-
-/* ===================== Credits ===================== */
-function paneCredits(p){
- p.innerHTML=head('QUELLEN','Fotos, Modelle, Lizenzen')+'<table class="nt-slots nt-credits"><tbody id="ntCred"></tbody></table><div id="ntCredText" class="nt-credtext"></div>';
- const body=byId('ntCred'),text=byId('ntCredText'),src=byId('controlsMenu');
- const row=(a,b,fn)=>{const tr=document.createElement('tr');tr.className='s';tr.innerHTML=`<td>${esc(a)}</td><td class="dim">${esc(b)}</td>`;tr.onclick=()=>{blip(660,.03);fn(tr);};body.appendChild(tr);};
- for(const a of src.querySelectorAll('p.instructions > a[href]')){const [t,...rest]=a.textContent.split('·');row(t.trim(),rest.join('·').trim()||'Datei öffnen',()=>window.open(a.href,'_blank','noreferrer'));}
- for(const d of src.querySelectorAll('details')){const sum=d.querySelector('summary')?.textContent||'';const [t,...rest]=sum.split('·');
-  row((rest.join('·')||t).trim(),(rest.length?t:'Bildquellen').trim(),tr=>{body.querySelectorAll('tr.sel').forEach(r=>r.classList.remove('sel'));tr.classList.add('sel');
-   text.innerHTML='';for(const n of d.children){if(n.tagName==='SUMMARY')continue;const c=n.cloneNode(true);c.querySelectorAll('a').forEach(x=>{x.target='_blank';x.rel='noreferrer';});text.appendChild(c);}text.scrollIntoView({block:'nearest'});});}
-}
 
 /* ===================== Quit ===================== */
 function paneQuit(p){

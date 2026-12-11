@@ -284,9 +284,12 @@ function create({THREE,renderer,world,texture,textures,room,ground,audio=()=>nul
 
  // ---------- Frame ----------
  const walkPos=new THREE.Vector3(),walkQuat=new THREE.Quaternion(),euler=new THREE.Euler(0,0,0,'YXZ'),dir=new THREE.Vector3(),to=new THREE.Vector3();
- function positionCamera(cam,p,dt,fov){
+ // v124: lift = jump height, plus the forest's 2.4 cm step bob on level floor (as in the cellar).
+ let bobGain=0;
+ function positionCamera(cam,p,dt,fov,{lift=0,stride=0}={}){
   const eye=p.walkY+EYE;if(camY===null||!(dt>0)||Math.abs(eye-camY)>1.5)camY=eye;else camY+=(eye-camY)*Math.min(1,dt*12);
-  cam.position.set(p.x,camY,p.z);cam.quaternion.setFromEuler(euler.set(p.pitch,p.yaw,0,'YXZ'));
+  const stepping=stride>.0005&&Math.abs(eye-camY)<.02;bobGain=dt>0?bobGain+((stepping?1:0)-bobGain)*(1-Math.exp(-dt*12)):stepping?1:0;
+  cam.position.set(p.x,camY+lift+Math.sin(p.bob||0)*.024*bobGain,p.z);cam.quaternion.setFromEuler(euler.set(p.pitch,p.yaw,0,'YXZ'));
   // The algae room's own zoom onto the tube (as in the station: lerp, slerp, field of view to 58°).
   if(algae&&algae.zoomBlend>.001)algae.applyZoom(cam,fov);
   else if(Math.abs(cam.fov-fov)>.001){cam.fov=fov;cam.updateProjectionMatrix();}

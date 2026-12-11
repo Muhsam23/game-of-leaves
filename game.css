@@ -215,7 +215,6 @@ body:not(.title-screen) #novaTerm #ntTerm{padding:28px 30px 16px}
 #novaTerm .nt-slots{width:100%;border-collapse:collapse}
 #novaTerm .nt-slots th{font-weight:normal;color:var(--ph-dim);text-align:left;padding:2px 8px;white-space:nowrap;font-size:13px}
 #novaTerm .nt-slots td{padding:3px 8px;white-space:nowrap}
-#novaTerm .nt-credits td{white-space:normal}
 #novaTerm .nt-slots tr.s{cursor:pointer}
 #novaTerm .nt-slots tr.s:hover td,#novaTerm .nt-slots tr.s.sel td{background:var(--ph);color:var(--inv);text-shadow:none}
 #novaTerm .nt-slots tr.ro td{color:var(--ph-dim);cursor:default}
@@ -223,8 +222,6 @@ body:not(.title-screen) #novaTerm #ntTerm{padding:28px 30px 16px}
 #menu #novaTerm .nt-slots .x{padding:0 4px;color:var(--ph-dim)}
 #menu #novaTerm .nt-slots tr.s:hover .x{color:var(--inv)}
 #novaTerm .nt-prog{margin-top:14px;min-height:2.4em}
-#novaTerm .nt-credtext{margin-top:12px;font-size:13px;color:var(--ph-dim)}
-#novaTerm .nt-credtext a{color:var(--ph)}
 #novaTerm .nt-set{display:grid;grid-template-columns:minmax(180px,auto) 1fr;align-items:center;gap:4px 16px;max-width:700px}
 #novaTerm .nt-set>.l{white-space:nowrap}
 #menu #novaTerm .opt{padding:1px 4px;margin-right:8px;white-space:nowrap}
@@ -503,3 +500,4 @@ body.nt-nocrt .game-over-screen::after{display:none}
 #torchHint{position:fixed;z-index:8;left:50%;bottom:46px;transform:translateX(-50%);color:#e8e6da;opacity:0;font:12px/1 Consolas,"Lucida Console",monospace;letter-spacing:.14em;white-space:pre;text-shadow:0 1px 2px #000a;pointer-events:none;user-select:none;transition:opacity 2.4s ease}
 #torchHint.on{opacity:.36;transition:opacity .8s ease}
 .menu-open #torchHint,.inventory-open #torchHint,.document-open #torchHint,.game-over #torchHint,.escape-ending #torchHint{display:none!important}
+#observation figcaption[hidden],#mushroomObservation figcaption[hidden],.plant-photo figcaption[hidden]{display:none!important}

@@ -22,7 +22,13 @@ const TYPES={
  // v116: a veneered table in place of the plain board on four rust posts: 3 cm top on an apron, four
  // tapered, splayed legs. Left for decades in the flats: the top has warped, one corner has swollen and its
  // veneer has peeled up and curled over, showing the chipboard core (assets/mh/chipboard.jpg).
- table:{w:1.3,h:.76,d:.85,top:.03,apron:.08,inset:.06}
+ table:{w:1.3,h:.76,d:.85,top:.03,apron:.08,inset:.06},
+ // v124: the radio on the sideboards: a Punane RET valve set (Tallinn, Estonian SSR, about 1949), from a
+ // straight-on museum photograph (assets/radio/): the rectified front (speaker cloth, dial glass, four
+ // knobs, veneered rails and rounded corner posts) bends round the front corners; top and sides are the
+ // veneer of its lower rail, book-matched. Knobs stand out in front of their photographs; a black plinth.
+ // size.lift: height of the surface it stands on (parts in the cabinet's floor space, as the others).
+ radio:{w:.58,h:.3,d:.27,base:.014,r:.032,veneer:[.17,.3],knobs:[.459,.58,.704,.831],knobV:.875,knobR:.0175}
 };
 const KEYS={
  sideboard:{front:'cabinet_sideboard_front',side:'cabinet_sideboard_side',top:'cabinet_sideboard_top'},
@@ -47,6 +53,10 @@ function materials(THREE,texture){
  m.cabinet_dark=new THREE.MeshLambertMaterial({color:0x2c1d14});
  m.cabinet_knob=new THREE.MeshLambertMaterial({color:0x6b3b22});
  m.cabinet_brass=new THREE.MeshLambertMaterial({color:0xb59a6a});
+ // v124: the radio (photo front, veneer, dark hardboard back, phenolic knobs, black plinth)
+ m.radio_front=new THREE.MeshLambertMaterial({map:texture('radio/punane-ret-front.jpg',true)});
+ {const t=texture('radio/punane-ret-veneer.jpg',false);t.wrapS=THREE.MirroredRepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;m.radio_veneer=new THREE.MeshLambertMaterial({map:t,color:0xf0e6dc});}
+ m.radio_back=new THREE.MeshLambertMaterial({color:0x3b2a1d});m.radio_knob=new THREE.MeshLambertMaterial({color:0x1d1611});m.radio_base=new THREE.MeshLambertMaterial({color:0x141210});
  return m;
 }
 // One face of a cabinet box with its own UVs: (u0,v0)-(u1,v1) is a region of the photo, v counted from the
@@ -167,14 +177,47 @@ function table(THREE,out,T,sx,sy,sz,intact=false){
  box(THREE,out,'table_edge',.022,ap,D-2*ins-.044,W/2-ins,y0-ap/2,0);box(THREE,out,'table_edge',.022,ap,D-2*ins-.044,-(W/2-ins),y0-ap/2,0);
  for(const x of [-1,1])for(const z of [-1,1]){const g=new THREE.CylinderGeometry(.03,.018,y0,10);g.translate(0,-y0/2,0);g.rotateZ(x*.07);g.rotateX(-z*.07);g.translate(x*(W/2-ins-.025),y0,z*(D/2-ins-.025));out.push({key:'table_leg',geometry:g});}
 }
+// v124: the Punane RET radio, standing at height lift. Front faces +z.
+function radio(THREE,out,T,lift){
+ const {w:W,h:H,d:D,base:B,r:R}=T,y0=lift+B,y1=y0+H,zf=D/2-R;
+ // Front: one strip of columns; the photo's u follows the projected x, so the corner posts of the photo
+ // wrap round the quarter rounds at both ends.
+ const cols=[],N=7;
+ for(let i=0;i<=N;i++){const a=Math.PI/2*(1-i/N);cols.push([-(W/2-R)-R*Math.sin(a),zf+R*Math.cos(a),-Math.sin(a),Math.cos(a)]);}
+ for(let i=0;i<=N;i++){const a=Math.PI/2*i/N;cols.push([(W/2-R)+R*Math.sin(a),zf+R*Math.cos(a),Math.sin(a),Math.cos(a)]);}
+ const pos=[],nor=[],uv=[];
+ for(let i=0;i<cols.length-1;i++){const a=cols[i],b=cols[i+1],ua=(a[0]+W/2)/W,ub=(b[0]+W/2)/W;
+  const q=[[a,ua,y0,0],[b,ub,y0,0],[b,ub,y1,1],[a,ua,y0,0],[b,ub,y1,1],[a,ua,y1,1]];
+  for(const [c,u,y,v]of q){pos.push(c[0],y,c[1]);nor.push(c[2],0,c[3]);uv.push(u,v);}}
+ const f=new THREE.BufferGeometry();f.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));f.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));f.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ out.push({key:'radio_front',geometry:f});
+ const [VU,VV]=T.veneer;
+ // Sides: from the back to where the front's corner round begins; the grain runs front to back.
+ for(const s of [-1,1]){const g=new THREE.PlaneGeometry(zf+D/2,H),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*(zf+D/2)/VU,u.getY(i)*H/VV);
+  g.rotateY(s*Math.PI/2);g.translate(s*W/2,y0+H/2,(zf-D/2)/2);out.push({key:'radio_veneer',geometry:g});}
+ // Top: rounded at the front corners like the case.
+ const sh=new THREE.Shape();sh.moveTo(-W/2,D/2);sh.lineTo(W/2,D/2);sh.lineTo(W/2,-zf);sh.absarc(W/2-R,-zf,R,0,-Math.PI/2,true);sh.lineTo(-(W/2-R),-D/2);sh.absarc(-(W/2-R),-zf,R,-Math.PI/2,-Math.PI,true);sh.closePath();
+ const t=new THREE.ShapeGeometry(sh,6);t.rotateX(-Math.PI/2);{const p=t.attributes.position,u=t.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)+W/2)/VU,(p.getZ(i)+D/2)/D);}
+ t.translate(0,y1,0);out.push({key:'radio_veneer',geometry:t});
+ // Back (hardboard) and bottom
+ const b=new THREE.PlaneGeometry(W,H);b.rotateY(Math.PI);b.translate(0,y0+H/2,-D/2);out.push({key:'radio_back',geometry:b});
+ const u=new THREE.PlaneGeometry(W,D);u.rotateX(Math.PI/2);u.translate(0,y0,0);out.push({key:'radio_base',geometry:u});
+ // Plinth, a little inset
+ box(THREE,out,'radio_base',W-.05,B,D-.04,0,lift+B/2,-.005);
+ // Knobs: short phenolic cylinders standing on their photographs, a fluted rim and a flat cap.
+ for(const k of T.knobs){const x=(k-.5)*W,y=y0+(1-T.knobV)*H,r=T.knobR;
+  const g=new THREE.CylinderGeometry(r*.86,r,.016,18);g.rotateX(Math.PI/2);g.translate(x,y,D/2+.008);out.push({key:'radio_knob',geometry:g});
+  const c=new THREE.CylinderGeometry(r*.55,r*.7,.006,14);c.rotateX(Math.PI/2);c.translate(x,y,D/2+.019);out.push({key:'radio_knob',geometry:c});}
+}
 const cache=new Map();
 // size: optional {w,h,d} to fit an existing place (the radio stands); proportions of the photo kept in x/y.
 // v116: size.variant picks one of the sofa's decayed states.
 function parts(THREE,type,size=null){
  const T=TYPES[type];if(!T)return[];
- const key=type+':'+(size?[size.w,size.h,size.d].map(v=>(+v||0).toFixed(3)).join(','):'')+':'+(size?.variant||0)+(size?.intact?':intact':'');if(cache.has(key))return cache.get(key);
+ const key=type+':'+(size?[size.w,size.h,size.d,size.lift].map(v=>(+v||0).toFixed(3)).join(','):'')+':'+(size?.variant||0)+(size?.intact?':intact':'');if(cache.has(key))return cache.get(key);
  const sx=size?.w?size.w/T.w:1,sy=size?.h?size.h/T.h:1,sz=size?.d?size.d/T.d:1,out=[];
- if(type==='sofa'){sofa(THREE,out,T,sx,size?.variant||0,!!size?.intact);}
+ if(type==='radio'){radio(THREE,out,T,size?.lift||0);}
+ else if(type==='sofa'){sofa(THREE,out,T,sx,size?.variant||0,!!size?.intact);}
  else if(type==='table'){table(THREE,out,T,sx,sy,sz,!!size?.intact);}
  else if(type==='sideboard'||type==='wardrobe'){
   const W=T.w*sx,H=T.h*sy,D=T.d*sz,P=T.plinth*sy,K=KEYS[type];

@@ -470,7 +470,12 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
   ivyMats.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(-Math.PI/2+m.tilt,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();groundIvy.setMatrixAt(i,dummy.matrix);});
   groundIvy.frustumCulled=false;groundIvy.receiveShadow=true;group.add(groundIvy);
   let count=0;for(const l of items.values())count+=l.length;
-  return{trunks,group,stats:{plants:count,vines:vines.length,climbers:stacks.length,twigs:twigs.length,groundIvy:ivyMats.length,groundStems:paths.length},update(dt){wind.value+=dt;}};
+  // v124: the plants drawn here can be looked at with E like the game's own (game.js findTarget):
+  // id, foot point and height of every placed plant, in a 4 m grid.
+  const targets=new Map(),cell=(x,z)=>Math.floor(x/4)+','+Math.floor(z/4);
+  for(const [id,list]of items){const tall=TYPE[id]==='tree'?1:.9;for(const p of list){const k=cell(p.x,p.z);if(!targets.has(k))targets.set(k,[]);targets.get(k).push({id,x:p.x,y:p.y,z:p.z,h:p.scale*tall,factoryPlant:true});}}
+  function nearbyTargets(x,z,r){const out=[];for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)for(const t of targets.get(i+','+j)||[])if(Math.hypot(t.x-x,t.z-z)<=r)out.push(t);return out;}
+  return{trunks,group,nearbyTargets,stats:{plants:count,vines:vines.length,climbers:stacks.length,twigs:twigs.length,groundIvy:ivyMats.length,groundStems:paths.length},update(dt){wind.value+=dt;}};
  }
  // Glow of the plant photos by day: the station's emissive daylight, weaker in the game (the
  // game's sun and sky light the plants as well) and dark at night.
