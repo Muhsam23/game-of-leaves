@@ -468,7 +468,7 @@ function create({THREE,renderer,world,look,factory:C,canvas,volume=()=>0}){
  function update(dt,{player:p,camera:cam,playing=true,day=1}){
   look.setDay(day);syncFog(cam);
   if(active&&!seated){const l=toLocal(p.x,p.z),dx=computer.look.x-p.x,dz=computer.look.z-p.z,dist=Math.hypot(dx,dz),facing=(-Math.sin(p.yaw)*dx-Math.cos(p.yaw)*dz)/(dist||1);
-   const near=p.walkY-OY<-20&&dist<3.4&&facing>.55&&l.z<-100;if(near!==nearComputer){nearComputer=near;setHint(near?'Computer':'');}}
+   const near=p.walkY-OY<-20&&dist<3.4&&facing>.55&&l.z<-100;if(near!==nearComputer){nearComputer=near;setHint('');}/* v125: no "Computer" label */}
   if(playing)termTick(dt);if(active||blend>0)termDraw();
   if(audio){const d=cam.position.distanceTo(computer.look),v=active&&playing?volume():0;audio.out.gain.value=v*Math.min(1,1.6/Math.max(1,d*d*.08));}
  }

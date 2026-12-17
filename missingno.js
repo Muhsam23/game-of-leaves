@@ -3,6 +3,9 @@ window.NovaMissingNo=(()=>{
 const hash=(text,seed)=>{let h=seed>>>0;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;};
 const factoryKey=t=>`${t.level}:${t.snapshot().upperSeed}:${t.preview().join('/')}`;
 const roll=(key,seed,chance)=>NovaEncounter.seeded(hash(key,seed))()<chance;
+// v125: the apartment roof ("Über den Dächern") had only 8 % per 80 m cell; among hills and houses
+// the nearest one stood ~135 m away and was hardly ever seen. Now 20 %, plus one in sight of the first arrival.
+const ROOF_CHANCE=.2;
 function create({THREE,images,onCatch,onCapture,seed=(Math.random()*4294967296)>>>0}){
  const visual=NovaMissingNoVisual.create({THREE,images,corpora:window.NOVA_SB_CORPORA}),factory=new Map(),roofs=new Map();
  let selected=null,visible=[],runSeed=seed,currentZone='';
@@ -39,6 +42,19 @@ function create({THREE,images,onCatch,onCapture,seed=(Math.random()*4294967296)>
   if(safe.length){const v=safe[hash(key,runSeed^91377)%safe.length];entry.record=record(v.x,v.z,key);}
   return entry;
  }
+ // v125: a stable MissingNo 32–56 m ahead of the player on the first roof arrival of a game, on open,
+ // level ground at about the player's height and with a free line of sight, so it can be seen from there.
+ function arrivalRecord(house,p){
+  const random=NovaEncounter.seeded(hash('roof:arrival',runSeed^52361));let fallback=null;
+  for(let i=0;i<60;i++){
+   const a=p.yaw+(random()-.5)*1.7,d=32+random()*24,px=p.x-Math.sin(a)*d,pz=p.z-Math.cos(a)*d,y=house.roofHeight(px,pz);
+   if(house.roofBlocked(px,pz,2)||Math.max(...[[1,0],[-1,0],[0,1],[0,-1]].map(([u,v])=>Math.abs(house.roofHeight(px+u,pz+v)-y)))>.4)continue;
+   fallback??={px,pz};if(Math.abs(y-p.walkY)>1.6)continue;
+   const n=Math.ceil(d/.45);let clear=true;for(let k=1;k<n&&clear;k++)if(house.roofBlocked(px+(p.x-px)*k/n,pz+(p.z-pz)*k/n,.1))clear=false;
+   if(clear)return record(px,pz,'roof:arrival');
+  }
+  return fallback?record(fallback.px,fallback.pz,'roof:arrival'):null;
+ }
  function sync(dt,{travel,mazeScene,house,player:p,enabled,eligible=true}){
   for(const r of visible)if(r.visual)r.visual.ent.visible=false;visible=[];selected=null;
   // v88: the first factory level (the computer-factory backrooms themselves) stays free of MissingNo;
@@ -51,10 +67,12 @@ function create({THREE,images,onCatch,onCapture,seed=(Math.random()*4294967296)>
    for(const other of factory.values())if(other!==entry)disposeRecord(other.record);
   }else if(zone==='roof'){
    const cx=Math.floor(p.x/80),cz=Math.floor(p.z/80);
+   if(!roofs.has('arrival')){const r=arrivalRecord(house,p);roofs.set('arrival',{cx:r?Math.floor(r.sim.entity.x/80):cx,cz:r?Math.floor(r.sim.entity.z/80):cz,record:r});}
+   {const a=roofs.get('arrival');if(a.record&&Math.abs(a.cx-cx)<=2&&Math.abs(a.cz-cz)<=2)visible.push(updateRecord(a.record,dt,p,{scene:house.scene,blocked:house.roofBlocked,ground:house.roofHeight,enabled}));}
    for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
     const x=cx+dx,z=cz+dz,key=x+','+z;
     if(!roofs.has(key)){
-     let r=null;if(roll('roof:'+key,runSeed,.08)){
+     let r=null;if(roll('roof:'+key,runSeed,ROOF_CHANCE)){
       const random=NovaEncounter.seeded(hash(key,runSeed^91737));
       for(let i=0;i<24;i++){const px=x*80+8+random()*64,pz=z*80+8+random()*64,y=house.roofHeight(px,pz);
        if(Math.hypot(px-p.x,pz-p.z)<14||house.roofBlocked(px,pz,2)||Math.max(...[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>Math.abs(house.roofHeight(px+a,pz+b)-y)))>.4)continue;

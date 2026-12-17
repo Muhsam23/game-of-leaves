@@ -501,3 +501,12 @@ body.nt-nocrt .game-over-screen::after{display:none}
 #torchHint.on{opacity:.36;transition:opacity .8s ease}
 .menu-open #torchHint,.inventory-open #torchHint,.document-open #torchHint,.game-over #torchHint,.escape-ending #torchHint{display:none!important}
 #observation figcaption[hidden],#mushroomObservation figcaption[hidden],.plant-photo figcaption[hidden]{display:none!important}
+/* v125: no name fields in front of things (Stechapfel, Computer, Leiter, Tür, Schalter, toys). */
+#documentHint,#maskHint,#towerHint{display:none!important}
+/* v125: the info text of a collected mushroom or plant in the field bag, laid out like the card's facts. */
+#inventory.nc .bag-facts{margin:18px 0 0}
+#inventory.nc #inventoryFeedback:empty{display:none}
+#inventory.nc .bag-facts:empty{display:none}
+#inventory.nc .bag-facts section{margin:0 0 16px}
+#inventory.nc .bag-facts h4{margin:0 0 5px;font:inherit;font-size:13px;line-height:1.35;letter-spacing:.14em;text-transform:uppercase;font-weight:normal;color:var(--ph-dim)}
+#inventory.nc .bag-facts p{color:var(--ph);white-space:pre-line}
