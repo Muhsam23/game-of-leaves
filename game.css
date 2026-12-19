@@ -510,3 +510,6 @@ body.nt-nocrt .game-over-screen::after{display:none}
 #inventory.nc .bag-facts section{margin:0 0 16px}
 #inventory.nc .bag-facts h4{margin:0 0 5px;font:inherit;font-size:13px;line-height:1.35;letter-spacing:.14em;text-transform:uppercase;font-weight:normal;color:var(--ph-dim)}
 #inventory.nc .bag-facts p{color:var(--ph);white-space:pre-line}
+
+/* v127: while mushrooms work in Xen, the game's canvas (Xen's picture through the game's effects) lies over Xen's frame (z-index 1). */
+body.xen-fx #world{position:fixed;inset:0;z-index:2}

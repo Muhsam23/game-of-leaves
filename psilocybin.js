@@ -41,6 +41,15 @@ function createFocus(){
  const st={stage4:0,stage6:0,stage12:0,stage16:0,stage20:0};
  return{
   reset(){last=lastDir=null;turnRate=speedRate=hold=seconds=value=echo=pattern=extraDose=0;moving=justMoved=false;for(const k in st)st[k]=0;},
+  // v127 (user: "verliert man die Pilzwirkung auch beim Laden, das sollte nicht sein"): a change of place,
+  // a loading screen, a menu or a loaded game no longer starts the trip's course (kaleidoscope, patterns,
+  // stages, high dose) from nothing. jump() forgets only where the eye was, so a teleport is no movement;
+  // hold() keeps everything while the game does not run; snapshot()/restore() carry it through a save.
+  jump(){last=lastDir=null;turnRate=speedRate=hold=0;moving=justMoved=false;},
+  hold(){this.jump();return value;},
+  snapshot(){return{seconds,value,echo,pattern,dose,extraDose,...st};},
+  restore(s){this.reset();if(!s||typeof s!=='object')return;const n=(v,a,b)=>Number.isFinite(+v)?clamp(+v,a,b):0;
+   seconds=n(s.seconds,0,1e6);value=n(s.value,0,1);echo=n(s.echo,0,1);pattern=n(s.pattern,0,2);dose=normalizeDose(s.dose);extraDose=n(s.extraDose,0,100);for(const k in st)st[k]=n(s[k],0,1);},
   get state(){return{seconds,value,echo,pattern,moving,justMoved,dose,extraDose,...st};},
   update(dt,active,position,direction,d=1){
    if(!active){this.reset();return 0;}

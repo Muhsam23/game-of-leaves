@@ -2,9 +2,10 @@
 // Je höher die Nummer eines Blattes (Anweisung Nr. 1 ... Nr. 1 979, danach die Fortschreibungen),
 // desto größer der Anteil an Glyphen- und ASCII-Systemen (Lochstreifen, Regelkreise, Matrizen,
 // Formeln, Treppentext, Spiegelschrift, verschachtelte Kästen, Neuralese) und desto mehr Fußnoten.
-// Die Fußnoten mischen erfundene Arbeiten zu Verwaltung und Kybernetik mit echten Arbeiten aus den
-// 1970er und 1980er Jahren, überwiegend aus dem Ostblock (bibliografisch geprüft, siehe
-// DOKUMENTE_QUELLEN.md). Echte Werke werden nur allgemein zitiert, ohne Seitenangaben zu Inhalten.
+// Die Fußnoten mischen erfundene Arbeiten zu Verwaltung und Kybernetik mit echten Arbeiten, überwiegend
+// aus dem Ostblock. Bis v126 stammten fast alle aus den 1970er Jahren; seit v127 reichen sie von 1867 bis
+// 2021 (die erfundenen von 1882 bis 2061), ein Blatt zitiert reihum aus verschiedenen Zeiten, und
+// Archivvermerke tragen eigene Jahre. Echte Werke werden nur allgemein zitiert, ohne Seitenangaben zu Inhalten.
 // Alles ist deterministisch: dasselbe Blatt sieht bei jedem Öffnen gleich aus.
 (() => {
 'use strict';
@@ -37,7 +38,106 @@ const REAL=[
  ['Verwaltungsrecht 1979',1979,'Verwaltungsrecht. Lehrbuch. Berlin: Staatsverlag der DDR 1979.'],
  ['EGSD 1974',1974,'Edinaja gosudarstvennaja sistema deloproizvodstva. Osnovnye položenija [Einheitliches staatliches System der Schriftgutverwaltung. Grundbestimmungen]. Moskva: Glavarchiv SSSR 1974.'],
  ['Chlumský u. a. 1976',1976,'V. Chlumský, J. Havlík, Z. Neštráková: Informační systém o lidském činiteli v podniku [Ein Informationssystem über den menschlichen Faktor im Betrieb]. In: Sociologický časopis 12 (1976), Nr. 3, S. 264–281.'],
- ['Beer 1973',1973,'S. Beer: Kybernetische Führungslehre. Frankfurt am Main, New York: Herder & Herder 1973 (engl. Brain of the Firm, London 1972).']
+ ['Beer 1973',1973,'S. Beer: Kybernetische Führungslehre. Frankfurt am Main, New York: Herder & Herder 1973 (engl. Brain of the Firm, London 1972).'],
+ // v127: Jahreszahlen weit gestreut (Nutzer: „mehr Abwechslung in den Jahreszahlen, insbesondere bei den Referenzen“).
+ // Weiterhin überwiegend Ostblock, dazu Grundlagen der Kybernetik, Verwaltung, Archiv, Pilze und Labyrinthe von 1867 bis 2021.
+ ['Marx 1867',1867,'K. Marx: Das Kapital. Kritik der politischen Oekonomie. Bd. 1. Hamburg: Otto Meissner 1867.'],
+ ['Pavlov 1897',1897,'I. P. Pavlov: Lekcii o rabote glavnych piščevaritel’nych želez [Vorlesungen über die Arbeit der Hauptverdauungsdrüsen]. Sankt-Peterburg 1897.'],
+ ['Bogdanov 1908',1908,'A. A. Bogdanov: Krasnaja zvezda [Der rote Stern]. Sankt-Peterburg 1908.'],
+ ['Taylor 1911',1911,'F. W. Taylor: The Principles of Scientific Management. New York, London: Harper & Brothers 1911.'],
+ ['Bogdanov 1913',1913,'A. A. Bogdanov: Vseobščaja organizacionnaja nauka (Tektologija) [Allgemeine Organisationswissenschaft]. Teil 1. Sankt-Peterburg 1913.'],
+ ['Markov 1913',1913,'A. A. Markov: Primer statističeskogo issledovanija nad tekstom „Evgenija Onegina“, illjustrirujuščij svjaz’ ispytanij v cep’ [Ein Beispiel statistischer Untersuchung am Text des „Eugen Onegin“]. In: Izvestija Imperatorskoj Akademii nauk, VI. Serie, 7 (1913), Nr. 3, S. 153–162.'],
+ ['Saussure 1916',1916,'F. de Saussure: Cours de linguistique générale. Lausanne, Paris: Payot 1916.'],
+ ['Lenin 1918',1918,'V. I. Lenin: Gosudarstvo i revoljucija [Staat und Revolution]. Petrograd: Žizn’ i znanie 1918.'],
+ ['Wittgenstein 1921',1921,'L. Wittgenstein: Logisch-philosophische Abhandlung. In: Annalen der Naturphilosophie 14 (1921), S. 185–262.'],
+ ['Weber 1922',1922,'M. Weber: Wirtschaft und Gesellschaft. Tübingen: Mohr 1922 (Grundriss der Sozialökonomik III).'],
+ ['Zamjatin 1924',1924,'E. Zamjatin: We. Übers. von G. Zilboorg. New York: Dutton 1924 (russ. My, entstanden 1920).'],
+ ['Kafka 1925',1925,'F. Kafka: Der Proceß. Berlin: Die Schmiede 1925.'],
+ ['Kafka 1926',1926,'F. Kafka: Das Schloß. München: Kurt Wolff 1926.'],
+ ['Vernadskij 1926',1926,'V. I. Vernadskij: Biosfera [Die Biosphäre]. Leningrad: Naučnoe chimiko-techničeskoe izdatel’stvo 1926.'],
+ ['Propp 1928',1928,'V. Ja. Propp: Morfologija skazki [Morphologie des Märchens]. Leningrad: Academia 1928.'],
+ ['Hilbert/Ackermann 1928',1928,'D. Hilbert, W. Ackermann: Grundzüge der theoretischen Logik. Berlin: Springer 1928.'],
+ ['Bachtin 1929',1929,'M. M. Bachtin: Problemy tvorčestva Dostoevskogo [Probleme des Werks Dostoevskijs]. Leningrad: Priboj 1929.'],
+ ['Gödel 1931',1931,'K. Gödel: Über formal unentscheidbare Sätze der Principia Mathematica und verwandter Systeme I. In: Monatshefte für Mathematik und Physik 38 (1931), S. 173–198.'],
+ ['Kolmogorov 1933',1933,'A. N. Kolmogorov: Grundbegriffe der Wahrscheinlichkeitsrechnung. Berlin: Springer 1933.'],
+ ['Otlet 1934',1934,'P. Otlet: Traité de documentation. Le livre sur le livre. Bruxelles: Editiones Mundaneum 1934.'],
+ ['Turing 1936',1936,'A. M. Turing: On Computable Numbers, with an Application to the Entscheidungsproblem. In: Proceedings of the London Mathematical Society (2) 42 (1936/37), S. 230–265.'],
+ ['Wells 1938',1938,'H. G. Wells: World Brain. London: Methuen 1938.'],
+ ['Kantorovič 1939',1939,'L. V. Kantorovič: Matematičeskie metody organizacii i planirovanija proizvodstva [Mathematische Methoden der Organisation und Planung der Produktion]. Leningrad: Izdatel’stvo LGU 1939.'],
+ ['Borges 1941',1941,'J. L. Borges: La biblioteca de Babel. In: Ders.: El jardín de senderos que se bifurcan. Buenos Aires: Sur 1941.'],
+ ['McCulloch/Pitts 1943',1943,'W. S. McCulloch, W. Pitts: A Logical Calculus of the Ideas Immanent in Nervous Activity. In: Bulletin of Mathematical Biophysics 5 (1943), S. 115–133.'],
+ ['Vernadskij 1944',1944,'V. I. Vernadskij: Neskol’ko slov o noosfere [Einige Worte über die Noosphäre]. In: Uspechi sovremennoj biologii 18 (1944), Nr. 2.'],
+ ['Schrödinger 1944',1944,'E. Schrödinger: What Is Life? The Physical Aspect of the Living Cell. Cambridge: Cambridge University Press 1944.'],
+ ['Bush 1945',1945,'V. Bush: As We May Think. In: The Atlantic Monthly 176 (1945), Nr. 1, S. 101–108.'],
+ ['Simon 1947',1947,'H. A. Simon: Administrative Behavior. New York: Macmillan 1947.'],
+ ['Wiener 1948',1948,'N. Wiener: Cybernetics, or Control and Communication in the Animal and the Machine. Paris: Hermann; New York: Wiley 1948.'],
+ ['Shannon 1948',1948,'C. E. Shannon: A Mathematical Theory of Communication. In: Bell System Technical Journal 27 (1948), S. 379–423, 623–656.'],
+ ['Turing 1950',1950,'A. M. Turing: Computing Machinery and Intelligence. In: Mind 59 (1950), Nr. 236, S. 433–460.'],
+ ['Wiener 1950',1950,'N. Wiener: The Human Use of Human Beings. Boston: Houghton Mifflin 1950.'],
+ ['Markov 1954',1954,'A. A. Markov: Teorija algorifmov [Theorie der Algorithmen]. Moskva, Leningrad: Izdatel’stvo AN SSSR 1954 (Trudy Matematičeskogo instituta im. V. A. Steklova 42).'],
+ ['Sobolev/Kitov/Ljapunov 1955',1955,'S. L. Sobolev, A. I. Kitov, A. A. Ljapunov: Osnovnye čerty kibernetiki [Grundzüge der Kybernetik]. In: Voprosy filosofii 1955, Nr. 4.'],
+ ['Ashby 1956',1956,'W. R. Ashby: An Introduction to Cybernetics. London: Chapman & Hall 1956.'],
+ ['Wasson 1957',1957,'R. G. Wasson: Seeking the Magic Mushroom. In: Life, 13. Mai 1957.'],
+ ['Hofmann u. a. 1958',1958,'A. Hofmann, R. Heim, A. Brack, H. Kobel: Psilocybin, ein psychotroper Wirkstoff aus dem mexikanischen Rauschpilz Psilocybe mexicana Heim. In: Experientia 14 (1958), S. 107–109.'],
+ ['Viner 1958',1958,'N. Viner [N. Wiener]: Kibernetika, ili upravlenie i svjaz’ v životnom i mašine. Moskva: Sovetskoe radio 1958.'],
+ ['Poletaev 1958',1958,'I. A. Poletaev: Signal. O nekotorych ponjatijach kibernetiki [Signal. Über einige Begriffe der Kybernetik]. Moskva: Sovetskoe radio 1958.'],
+ ['Rosenblatt 1958',1958,'F. Rosenblatt: The Perceptron. A Probabilistic Model for Information Storage and Organization in the Brain. In: Psychological Review 65 (1958), Nr. 6, S. 386–408.'],
+ ['Berg 1961',1961,'A. I. Berg (Hrsg.): Kibernetiku – na službu kommunizmu [Die Kybernetik in den Dienst des Kommunismus]. Bd. 1. Moskva, Leningrad: Gosėnergoizdat 1961.'],
+ ['Klaus 1961',1961,'G. Klaus: Kybernetik in philosophischer Sicht. Berlin: Dietz 1961.'],
+ ['Steinbuch 1961',1961,'K. Steinbuch: Automat und Mensch. Berlin, Göttingen, Heidelberg: Springer 1961.'],
+ ['Forrester 1961',1961,'J. W. Forrester: Industrial Dynamics. Cambridge, Mass.: MIT Press 1961.'],
+ ['Lem 1961',1961,'S. Lem: Pamiętnik znaleziony w wannie [Memoiren, gefunden in der Badewanne]. Kraków: Wydawnictwo Literackie 1961.'],
+ ['Lem 1961a',1961,'S. Lem: Solaris. Warszawa: Wydawnictwo Ministerstwa Obrony Narodowej 1961.'],
+ ['Gluškov 1962',1962,'V. M. Gluškov: Sintez cifrovych avtomatov [Synthese digitaler Automaten]. Moskva: Fizmatgiz 1962.'],
+ ['Lem 1964',1964,'S. Lem: Summa technologiae. Kraków: Wydawnictwo Literackie 1964.'],
+ ['Kolmogorov 1965',1965,'A. N. Kolmogorov: Tri podchoda k opredeleniju ponjatija „količestvo informacii“ [Drei Zugänge zur Bestimmung des Begriffs „Informationsmenge“]. In: Problemy peredači informacii 1 (1965), Nr. 1, S. 3–11.'],
+ ['Bernštejn 1966',1966,'N. A. Bernštejn: Očerki po fiziologii dviženij i fiziologii aktivnosti [Studien zur Physiologie der Bewegungen und der Aktivität]. Moskva: Medicina 1966.'],
+ ['Steinbuch 1966',1966,'K. Steinbuch: Die informierte Gesellschaft. Stuttgart: Deutsche Verlags-Anstalt 1966.'],
+ ['von Neumann 1966',1966,'J. von Neumann: Theory of Self-Reproducing Automata. Hrsg. von A. W. Burks. Urbana: University of Illinois Press 1966.'],
+ ['Klaus 1967',1967,'G. Klaus (Hrsg.): Wörterbuch der Kybernetik. Berlin: Dietz 1967.'],
+ ['ENE 1968',1968,'Eesti Nõukogude Entsüklopeedia [Estnische Sowjetenzyklopädie]. Bd. 1. Tallinn: Valgus 1968.'],
+ ['Lurija 1968',1968,'A. R. Lurija: Malen’kaja knižka o bol’šoj pamjati [Ein kleines Buch über ein großes Gedächtnis]. Moskva: Izdatel’stvo MGU 1968.'],
+ ['Anochin 1968',1968,'P. K. Anochin: Biologija i nejrofiziologija uslovnogo refleksa [Biologie und Neurophysiologie des bedingten Reflexes]. Moskva: Medicina 1968.'],
+ ['Bertalanffy 1968',1968,'L. von Bertalanffy: General System Theory. New York: Braziller 1968.'],
+ ['Luhmann 1968',1968,'N. Luhmann: Zweckbegriff und Systemrationalität. Tübingen: Mohr 1968.'],
+ ['Lotman 1970',1970,'Ju. M. Lotman: Struktura chudožestvennogo teksta [Die Struktur des künstlerischen Textes]. Moskva: Iskusstvo 1970.'],
+ ['Codd 1970',1970,'E. F. Codd: A Relational Model of Data for Large Shared Data Banks. In: Communications of the ACM 13 (1970), Nr. 6, S. 377–387.'],
+ ['Calvino 1972',1972,'I. Calvino: Le città invisibili. Torino: Einaudi 1972.'],
+ ['Strugackie 1972',1972,'A. Strugackij, B. Strugackij: Piknik na obočine [Picknick am Wegesrand]. In: Avrora 1972, Nr. 7–10.'],
+ ['Meadows u. a. 1972',1972,'D. H. Meadows, D. L. Meadows, J. Randers, W. W. Behrens III: The Limits to Growth. New York: Universe Books 1972.'],
+ ['Bateson 1972',1972,'G. Bateson: Steps to an Ecology of Mind. San Francisco: Chandler 1972.'],
+ ['Lotman 1973',1973,'Ju. M. Lotman: Semiotika kino i problemy kinoėstetiki [Semiotik des Films und Probleme der Filmästhetik]. Tallinn: Ėėsti raamat 1973.'],
+ ['Maturana/Varela 1973',1973,'H. Maturana, F. Varela: De máquinas y seres vivos. Santiago de Chile: Editorial Universitaria 1973.'],
+ ['Perec 1978',1978,'G. Perec: La Vie mode d’emploi. Paris: Hachette 1978.'],
+ ['Schultes/Hofmann 1979',1979,'R. E. Schultes, A. Hofmann: Plants of the Gods. New York: McGraw-Hill 1979.'],
+ ['Prigogine/Stengers 1979',1979,'I. Prigogine, I. Stengers: La nouvelle alliance. Métamorphose de la science. Paris: Gallimard 1979.'],
+ ['Eco 1980',1980,'U. Eco: Il nome della rosa. Milano: Bompiani 1980.'],
+ ['Baudrillard 1981',1981,'J. Baudrillard: Simulacres et simulation. Paris: Galilée 1981.'],
+ ['Hopfield 1982',1982,'J. J. Hopfield: Neural networks and physical systems with emergent collective computational abilities. In: Proceedings of the National Academy of Sciences 79 (1982), Nr. 8, S. 2554–2558.'],
+ ['Guzmán 1983',1983,'G. Guzmán: The Genus Psilocybe. Vaduz: J. Cramer 1983 (Beihefte zur Nova Hedwigia 74).'],
+ ['Lotman 1984',1984,'Ju. M. Lotman: O semiosfere [Über die Semiosphäre]. In: Trudy po znakovym sistemam 17. Tartu 1984 (Učenye zapiski Tartuskogo gosudarstvennogo universiteta 641), S. 5–23.'],
+ ['Luhmann 1984',1984,'N. Luhmann: Soziale Systeme. Grundriß einer allgemeinen Theorie. Frankfurt am Main: Suhrkamp 1984.'],
+ ['Rumelhart u. a. 1986',1986,'D. E. Rumelhart, G. E. Hinton, R. J. Williams: Learning representations by back-propagating errors. In: Nature 323 (1986), S. 533–536.'],
+ ['Latour 1991',1991,'B. Latour: Nous n’avons jamais été modernes. Paris: La Découverte 1991.'],
+ ['Verdery 1996',1996,'K. Verdery: What Was Socialism, and What Comes Next? Princeton: Princeton University Press 1996.'],
+ ['Stamets 1996',1996,'P. Stamets: Psilocybin Mushrooms of the World. Berkeley: Ten Speed Press 1996.'],
+ ['Castells 1996',1996,'M. Castells: The Rise of the Network Society. Malden, Mass., Oxford: Blackwell 1996.'],
+ ['Scott 1998',1998,'J. C. Scott: Seeing Like a State. New Haven: Yale University Press 1998.'],
+ ['Bowker/Star 1999',1999,'G. C. Bowker, S. L. Star: Sorting Things Out. Classification and Its Consequences. Cambridge, Mass.: MIT Press 1999.'],
+ ['Vismann 2000',2000,'C. Vismann: Akten. Medientechnik und Recht. Frankfurt am Main: Fischer 2000.'],
+ ['Gerovitch 2002',2002,'S. Gerovitch: From Newspeak to Cyberspeak. A History of Soviet Cybernetics. Cambridge, Mass.: MIT Press 2002.'],
+ ['Yurchak 2006',2006,'A. Yurchak: Everything Was Forever, Until It Was No More. The Last Soviet Generation. Princeton: Princeton University Press 2006.'],
+ ['Spufford 2010',2010,'F. Spufford: Red Plenty. London: Faber and Faber 2010.'],
+ ['Medina 2011',2011,'E. Medina: Cybernetic Revolutionaries. Technology and Politics in Allende’s Chile. Cambridge, Mass.: MIT Press 2011.'],
+ ['Carhart-Harris u. a. 2012',2012,'R. L. Carhart-Harris u. a.: Neural correlates of the psychedelic state as determined by fMRI studies with psilocybin. In: Proceedings of the National Academy of Sciences 109 (2012), Nr. 6, S. 2138–2143.'],
+ ['Tsing 2015',2015,'A. L. Tsing: The Mushroom at the End of the World. On the Possibility of Life in Capitalist Ruins. Princeton: Princeton University Press 2015.'],
+ ['Graeber 2015',2015,'D. Graeber: The Utopia of Rules. On Technology, Stupidity, and the Secret Joys of Bureaucracy. Brooklyn, London: Melville House 2015.'],
+ ['Peters 2016',2016,'B. Peters: How Not to Network a Nation. The Uneasy History of the Soviet Internet. Cambridge, Mass.: MIT Press 2016.'],
+ ['Bratton 2016',2016,'B. H. Bratton: The Stack. On Software and Sovereignty. Cambridge, Mass.: MIT Press 2016.'],
+ ['Fisher 2016',2016,'M. Fisher: The Weird and the Eerie. London: Repeater 2016.'],
+ ['Vaswani u. a. 2017',2017,'A. Vaswani u. a.: Attention Is All You Need. In: Advances in Neural Information Processing Systems 30 (2017).'],
+ ['Sheldrake 2020',2020,'M. Sheldrake: Entangled Life. How Fungi Make Our Worlds, Change Our Minds and Shape Our Futures. London: The Bodley Head 2020.'],
+ ['Crawford 2021',2021,'K. Crawford: Atlas of AI. New Haven: Yale University Press 2021.']
 ];
 // Erfundene Arbeiten. Verfasser, Reihen und Titel gibt es nicht.
 const FAKE=[
@@ -68,7 +168,33 @@ const FAKE=[
  ['Rebane 1976',1976,'M. Rebane: Die Zählung der Münder. Bevölkerungsstatistik als Verteilungsgrundlage. Schriftenreihe Leitung und Information 11. Tallinn 1976.'],
  ['Valgma 1978',1978,'E. Valgma: Die zweite Anlage. Redundanz und doppelte Buchführung im Rechenbetrieb. Tallinn 1978.'],
  ['Lepikson 1979',1979,'V. Lepikson: Licht als Meldung. Das Leuchtfeuer im Informationssystem der Küste. In: Arbeitsblätter zur Meldedisziplin 7 (1979).'],
- ['o. V. 19__',1979,'Ohne Verfasser: Was die Rechenstelle weiß. Tallinn 19[unleserlich].']
+ ['o. V. 19__',1979,'Ohne Verfasser: Was die Rechenstelle weiß. Tallinn 19[unleserlich].'],
+ // v127: erfundene Arbeiten aus allen Zeiten, auch aus Jahren nach dem Blatt und aus der Zukunft.
+ ['Kurvits 1891',1891,'H. Kurvits: Über die Zählung der Herdstellen im Kirchspiel. Dorpat 1891 (Sonderdruck).'],
+ ['Wahl 1907',1907,'E. Wahl: Die Kartei als Gedächtnis der Verwaltung. Reval 1907.'],
+ ['Saarik 1912',1912,'J. Saarik: Das Feuerbuch der Küste. Verzeichnis der Leuchtfeuer, ihrer Wärter und der Nächte ohne Feuer. Reval 1912.'],
+ ['Lunin 1924',1924,'P. Lunin: O normirovanii sna v kommune [Über die Normierung des Schlafes in der Kommune]. Moskva 1924.'],
+ ['Vahter 1931',1931,'A. Vahter: Kartoteegi teooria [Theorie der Kartei]. Tallinn 1931.'],
+ ['Matvejev 1947',1947,'S. K. Matvejev: Učet bez ostatka [Abrechnung ohne Rest]. Leningrad 1947 (Rotaprint).'],
+ ['Instrukcija 1953',1953,'Instrukcija po vedeniju kartočki žil’ca [Anweisung zur Führung der Bewohnerkarte]. Tallinn 1953 (dlja služebnogo pol’zovanija).'],
+ ['Nõmmik 1959',1959,'E. Nõmmik: Die Wärmebilanz der Siedlung. Ein Versuch über vier Stränge. Tallinn 1959.'],
+ ['Vetrov 1962',1962,'I. S. Vetrov: Kibernetika i deloproizvodstvo [Kybernetik und Schriftgutverwaltung]. In: Sbornik trudov Kustovogo vyčislitel’nogo centra 1 (1962), S. 1–19.'],
+ ['Kask 1968',1968,'A. Kask: Vorstudie zur Meldedisziplin. Tallinn 1968 (Typoskript, drei Durchschläge).'],
+ ['Riisalu 1986',1986,'K. Riisalu: Die Räume nach der Vermessung. Schriftenreihe Leitung und Information 31. Tallinn 1986.'],
+ ['Laidvee 1991',1991,'O. Laidvee: Liquidationsprotokoll der Rechenstelle. Tallinn 1991 (nicht ausgeführt).'],
+ ['Sepp 1994',1994,'T. Sepp: Der zustehende Schlaf, neu berechnet. Tartu 1994.'],
+ ['Mäeots 2003',2003,'R. Mäeots: Die Ferkel nach der Planung. Eine Nachuntersuchung. Tartu 2003.'],
+ ['Pukk 2011',2011,'M. Pukk: Das Feuer brennt weiter. Bericht über einen Leuchtturm ohne Wärter. Tallinn 2011.'],
+ ['Findbuch 2019',2019,'Findbuch zum Bestand der Rechenstelle (Bestand R-1979). Tallinn 2019, Bl. 1–[fehlt].'],
+ ['Õunap 2024',2024,'J. Õunap: Jääksoojus. Die Nachnutzung verlassener Rechenzentren. Tallinn 2024.'],
+ ['Valgma 2031',2031,'E. Valgma: Über die Berichtigung dieses Blattes. In: Mitteilungen der Rechenstelle 1979 (2031), S. 1–1.'],
+ ['Kollektiv 2047',2047,'Kollektiv der Rechenstelle: Anweisung Nr. 1 980. Entwurf. Bezirk 2047 (noch nicht erlassen).'],
+ ['N. N. 2061',2061,'N. N.: Abschlussbericht der Vermessung. Bezirk 2061 (Vorabdruck, liegt der Rechenstelle seit 1974 vor).'],
+ ['Rebane 1938',1938,'M. Rebane [d. Ä.]: Die Münder des Kreises. Eine Zählung. Tallinn 1938.'],
+ ['Kolosova 1957',1957,'N. G. Kolosova: Pis’ma bez otveta [Briefe ohne Antwort]. Riga 1957.'],
+ ['Hennig 1963',1963,'G. Hennig: Das Formular als Maschine. Leipzig 1963.'],
+ ['Suchov 1999',1999,'A. P. Suchov: O rekursivnych instrukcijach. Vtoroe izdanie, ne ispravlennoe [Über rekursive Anweisungen. Zweite, nicht verbesserte Auflage]. Moskva 1999.'],
+ ['Kuusik 1882',1882,'L. Kuusik [d. Ä.]: Vom Rauschen in den Telegraphendrähten. Dorpat 1882.']
 ];
 // v112: meist "Siehe dazu", nur selten "Dazu grundlegend" (vorher jede achte Anmerkung).
 // Gewichte in Promille.
@@ -87,8 +213,20 @@ const REMARKS=[
  'So auch {c}, allerdings ohne die Rechenstelle zu nennen, die es damals noch nicht gab.',
  'Vgl. Anm. {n}.',
  'Diese Anmerkung ist leer.',
- 'Die Rechenstelle bestreitet, diese Arbeit je gemeldet zu haben.'
+ 'Die Rechenstelle bestreitet, diese Arbeit je gemeldet zu haben.',
+ // v127: Anmerkungen mit eigenen Jahren ({y}, {z} um das Jahr des Blattes, später weit gestreut)
+ 'Die Anmerkung stammt aus einer Bearbeitung von {y}.',
+ 'Diese Anmerkung wurde {y} gestrichen und {z} wieder eingesetzt.',
+ 'Das Blatt wurde {y} zum ersten und {z} zum zweiten Mal abgelegt.',
+ 'Bis {y} stand hier ein Verweis auf {c}. Er wurde {z} entfernt.'
 ];
+// v127: Archivvermerk hinter einer Quelle, mit eigenem Jahr: wann die Rechenstelle das Werk erhielt, verlieh,
+// abschrieb. Auf späten Blättern liegt das Jahr auch vor dem Erscheinen oder weit nach dem Blatt.
+function stamp(r,work,sheet,L){
+ const odd=r()<L*.5,after=work+1+Math.floor(r()*Math.max(1,sheet-work));
+ const y=odd?(r()<.5?work-1-Math.floor(r()*60):sheet+1+Math.floor(r()*70)):Math.min(Math.max(sheet,work),after),y2=y+1+Math.floor(r()*30);
+ return pick(r,[`[Eingang Rechenstelle ${y}.]`,`[Zitiert nach einer Abschrift von ${y}.]`,`[Ausgeliehen ${y}, nicht zurückgegeben.]`,`[Angefordert ${y}, geliefert ${y2}.]`,`[Im Verzeichnis von ${y} noch nicht geführt.]`,`[Stempel: ${y}. Darunter: ${y2}.]`,`[Wiedervorlage ${y2}.]`]);
+}
 // ---------------------------------------------------------------- Zufall und Rangfolge
 function hash(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 function rng(seed){let s=seed>>>0;return()=>{s+=0x6D2B79F5;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296;};}
@@ -183,14 +321,22 @@ function build(d){
  if(L>.7)paras=paras.flatMap(p=>{const s=sentencesOf(p);if(s.length<3||r()>.6)return[p];const k=1+Math.floor(r()*(s.length-1));return[s.slice(0,k).join('').trim(),s.slice(k).join('').trim()];});
  // Footnotes
  const noteCount=Math.round(L*9),notes=[];
- const pool=shuffled(r,[...REAL.map(c=>({c,real:true})),...FAKE.map(c=>({c,real:false}))]).filter(x=>L>=.7||x.c[1]<=year);
- const realShare=.4;let realPool=pool.filter(x=>x.real),fakePool=pool.filter(x=>!x.real),remarks=shuffled(r,REMARKS);
+ // v127: early sheets cite only what had appeared by their date (now back to 1867), later ones more and more
+ // works from after it, from L .7 on anything, the invented future included.
+ const ahead=L<.25?0:L<.7?Math.round((L-.25)/.45*45):Infinity;
+ const pool=shuffled(r,[...REAL.map(c=>({c,real:true})),...FAKE.map(c=>({c,real:false}))]).filter(x=>x.c[1]<=year+ahead);
+ // one work per era in turn (eras of 15 years, in random order): a sheet's notes do not all come from one decade
+ const spread=list=>{const eras=new Map();for(const x of list){const e=Math.floor(x.c[1]/15);if(!eras.has(e))eras.set(e,[]);eras.get(e).push(x);}
+  const order=shuffled(r,[...eras.values()]),out=[];while(order.some(a=>a.length))for(const a of order)if(a.length)out.push(a.shift());return out;};
+ const realShare=.4;let realPool=spread(pool.filter(x=>x.real)),fakePool=spread(pool.filter(x=>!x.real)),remarks=shuffled(r,REMARKS);
+ const noteYear=()=>year+Math.round((r()-.35)*(16+L*110));
  const plainRemark=()=>{const i=remarks.findIndex(s=>!s.includes('{'));return i<0?'':remarks.splice(i,1)[0];};
  for(let i=0;i<noteCount;i++){
   const n=i+1;let text;
-  if(i>0&&remarks.length&&r()<.12+L*.18){text=remarks.shift().replace('{n}',String(n)).replace('{m}',String(n+2+Math.floor(r()*9)));const src=(r()<.5?realPool:fakePool)[0]||pool[0];text=text.replace('{c}',src?src.c[0]:'Kask 1974');}
+  if(i>0&&remarks.length&&r()<.12+L*.18){const y=noteYear();text=remarks.shift().replace('{n}',String(n)).replace('{m}',String(n+2+Math.floor(r()*9))).replace('{y}',String(y)).replace('{z}',String(y+1+Math.floor(r()*(4+L*30))));const src=(r()<.5?realPool:fakePool)[0]||pool[0];text=text.replace('{c}',src?src.c[0]:'Kask 1974');}
   else{const from=r()<realShare&&realPool.length?realPool:fakePool.length?fakePool:realPool;const x=from.shift();if(!x)break;text=lead(r)+x.c[2];
-   if(!x.real&&r()<.25){const extra=plainRemark();if(extra)text+=' '+extra;}}
+   if(!x.real&&r()<.25){const extra=plainRemark();if(extra)text+=' '+extra;}
+   if(r()<.1+L*.3)text+=' '+stamp(r,x.c[1],year,L);}
   if(L>.75)text=corruptText(r,text,(L-.75)*.5);
   notes.push({n:String(n),text});
  }

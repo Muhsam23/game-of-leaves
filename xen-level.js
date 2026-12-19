@@ -37,7 +37,7 @@ function level(){
  function show(){api=game();if(!api)return false;if(!exit)exit=api.placeExitDoor(asset(DOOR));frame.style.opacity=1;return true;}
  function close(){
   active=false;running=false;api=null;exit=null;volumes='';
-  if(frame){try{frame.contentWindow?.XenGame?.stop();}catch(e){}frame.remove();frame=null;}
+  if(frame){try{const g=frame.contentWindow?.XenGame;if(g){g.afterRender=null;g.stop();}}catch(e){}frame.remove();frame=null;}
  }
  // One frame of the game: look, held keys, run, volumes, and whether the level runs at all.
  function update({yaw,pitch,keys,run,live,volume,music}){
@@ -52,6 +52,9 @@ function level(){
  function nearExit(){const f=api?.feet;return !!(f&&exit&&Math.hypot(f.x-exit.x,f.z-exit.z)<1.9&&Math.abs(f.y-exit.y)<2.5);}
  return{open,close,show,update,progress,ready,nearExit,touchExit,
   use(){api?.use();},jump(){api?.jump();},lamp(){api?.lamp();},
+  // v127: fn(canvas) is called right after each Xen picture (game.js runs the mushroom effects over it); null stops it.
+  capture(fn){if(api&&api.afterRender!==(fn||null))api.afterRender=fn||null;},
+  get feet(){return api?.feet||null;},
   get interaction(){return !!api?.interaction;},get active(){return active;},get shown(){return !!api;},get failed(){return failed;},
   get state(){const g=game();return{active,shown:!!api,running,ready:!!g&&g.progress().ready,progress:g?g.progress():null,feet:g?.feet||null,exit,near:nearExit()};}};
 }

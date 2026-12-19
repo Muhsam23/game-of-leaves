@@ -26,6 +26,11 @@ const MIN_DEPTH=3;         // v113: never one of the first rooms (v108: 2)
 const PICK_RANGE=[2,5];    // v114: after this many rooms walked in the first visit (2 to 5) the Bliss room is placed ahead
 const KEEP_APART=5;        // rooms between two Bliss rooms (graph distance), so one instance suffices
 const KEEP_ROLLS=400;      // decided room keys kept in a save
+// v127 (user: "der Bliss-Attractor-Raum sollte auf jeden Fall kommen, wenn man im Fabrik-Backroom einfach geradeaus
+// läuft, nicht sofort, aber in einem der ersten Räume"): the way straight on from the factory passage is east,
+// port 1 of the entrance room and of every room after it. Its rooms always keep that door open (hook below),
+// and the Bliss room is the STRAIGHT_RANGE-th room on it (3rd or 4th after the entrance room, drawn once per game).
+const STRAIGHT=1,STRAIGHT_RANGE=[3,4];
 // ---------- Dimensions (metres), as in the test station ----------
 const R=13,A=R*Math.cos(Math.PI/6),H=9,PR=1.75;           // corner radius (= wall length), wall distance, height, pillar corner radius
 const DOOR_W=4;                                            // the backroom passage: 4 m wide, its height is NovaFactory.passage.height (6 m)
@@ -80,7 +85,7 @@ function blocked(s,lx,lz,r=.29){const p=toHex(s.bliss.port,lx,lz);return hexBloc
 function along(s,lx,lz){const p=toHex(s.bliss.port,lx,lz);return p.x*ENT.nx+p.z*ENT.nz;}
 
 // ---------- Which rooms become Bliss rooms ----------
-const state={discovered:false,rooms:new Map(),made:0,rolled:0,forced:0,discoveredAt:null,visits:0,pick:0,inside:false,entered:0,target:null,locked:false,lastPath:null};
+const state={discovered:false,rooms:new Map(),made:0,rolled:0,forced:0,discoveredAt:null,visits:0,pick:0,inside:false,entered:0,target:null,locked:false,lastPath:null,straight:0};
 let travel=null,roll=trueRandom;
 function eligible(s){return s&&s.depth>=MIN_DEPTH&&s.kind<9&&!s.eyeRoom&&!(s.stairs&&s.stairs.length);}
 function toSpec(s){
@@ -96,8 +101,24 @@ function currentKey(){if(!travel?.active)return null;const q=travel.snapshot();r
 // v113 decided while rooms were generated; with two rings of rooms built ahead, the one Bliss room was
 // mostly made somewhere the player never went (user: it appeared only through the debug menu).
 function hook(key,s){
- if(state.rooms.has(key))return state.rooms.get(key)?toSpec(s):null;
- return null;
+ if(state.rooms.has(key)&&state.rooms.get(key))return toSpec(s);
+ return opened(key,s);
+}
+// v127: the straight way. LINE_BASE: level 0 (upperSeed and levelRise are 0 there, backrooms.js).
+const LINE_BASE='0:0:0';
+function straightPath(){return state.straight>0?Array(state.straight).fill(STRAIGHT):null;}
+function onLine(path){return state.straight>0&&path.length<state.straight&&path.every(p=>p===STRAIGHT);}
+// A room on the way before the Bliss room keeps its door straight on; a window on that wall gives way.
+function opened(key,s){
+ const k=parseKey(key);if(k.base!==LINE_BASE||!k.path.length||!onLine(k.path)||s.ports.includes(STRAIGHT))return null;
+ const w=s.windowPort===STRAIGHT;return{...s,ports:[...s.ports,STRAIGHT].sort(),windowPort:w?-1:s.windowPort,windows:w?[]:s.windows};
+}
+function aim(path,key){state.rooms.set(key,true);state.target={path:path.slice(),key};state.made=1;state.rolled++;const B=window.NovaBackrooms;B?.forget?.(path);B?.visuals?.forgetRoom?.(path);}
+function drop(target){if(!target)return;state.rooms.set(target.key,false);const B=window.NovaBackrooms;B?.forget?.(target.path);B?.visuals?.forgetRoom?.(target.path);if(state.target===target)state.target=null;}
+// Drawn once per game (new game, or a save from before v127 that never entered the backrooms).
+function planStraight(){
+ state.straight=STRAIGHT_RANGE[0]+Math.floor(roll()*(STRAIGHT_RANGE[1]-STRAIGHT_RANGE[0]+1));
+ if(!state.discovered&&!state.target){const p=straightPath();aim(p,LINE_BASE+':'+p.join('/'));state.rolled--;}
 }
 // v114: exactly one Bliss room, in the first visit, never one of the first rooms, and always where the
 // player is heading: after PICK rooms walked, a grandchild of the current room (two doorways ahead, not
@@ -105,20 +126,30 @@ function hook(key,s){
 // the room returns to normal and a grandchild of the new room is chosen. Once it has been in view (placed
 // as a neighbour) it stays.
 function steer(t){
- if(!t?.active||state.visits!==1||state.locked||state.discovered||t.level!==0)return;
+ if(!t?.active||state.visits!==1||state.discovered||t.level!==0)return;
  const q=t.snapshot(),here=q.path.join('/');if(here===state.lastPath)return;state.lastPath=here;
  state.entered++;if(!state.pick)state.pick=PICK_RANGE[0]+Math.floor(roll()*(PICK_RANGE[1]-PICK_RANGE[0]+1));
- if(state.entered<state.pick||q.path.length<1)return;
  const B=window.NovaBackrooms;if(!B)return;
- const target=state.target,base=q.level+':'+q.upperSeed+':'+q.levelRise+':';
+ // v127: standing in the Bliss room itself never moves it (it is placed and locked by then; this is the guard)
+ if(state.target&&here===state.target.path.join('/'))return;
+ const base=q.level+':'+q.upperSeed+':'+q.levelRise+':';
+ // v127: whoever is on the straight way gets the Bliss room at its end, also after wandering elsewhere first,
+ // as long as neither that room nor the one it would replace is in view (then nothing visible changes).
+ const line=straightPath();
+ if(line&&onLine(q.path)){const key=base+line.join('/');
+  if(state.target?.key===key||B.visuals?.isPlaced?.(line))return;
+  if(state.target){if(B.visuals?.isPlaced?.(state.target.path))return;drop(state.target);}
+  aim(line,key);state.locked=false;return;}
+ if(state.locked)return;
+ if(state.entered<state.pick||q.path.length<1)return;
+ const target=state.target;
  if(target){const parent=target.path.slice(0,-1);if(q.path.length<=parent.length&&q.path.every((p,i)=>p===parent[i]))return;   // still on the way
-  state.rooms.set(target.key,false);B.forget?.(target.path);B.visuals?.forgetRoom?.(target.path);state.target=null;}
+  drop(target);}
  const options=[],cur=B.spec(q.path);
  for(const p of cur.ports){if(p===cur.parent)continue;const c=B.neighbour(q.path,p);if(!c)continue;const cs=B.spec(c);if(cs.bliss||cs.eyeRoom||cs.stairs?.length)continue;
-  for(const p2 of cs.ports){if(p2===cs.parent)continue;const g=B.neighbour(c,p2);if(!g||g.length<MIN_DEPTH)continue;const gs=B.spec(g);if(!eligible(gs)||B.visuals?.isPlaced?.(g))continue;options.push(g);}}
+  for(const p2 of cs.ports){if(p2===cs.parent)continue;const g=B.neighbour(c,p2);if(!g||g.length<MIN_DEPTH||onLine(g))continue;const gs=B.spec(g);if(!eligible(gs)||B.visuals?.isPlaced?.(g))continue;options.push(g);}}
  if(!options.length)return;
- const g=options[Math.floor(roll()*options.length)],key=base+g.join('/');
- state.rooms.set(key,true);state.target={path:g,key};state.made=1;state.rolled++;B.forget?.(g);B.visuals?.forgetRoom?.(g);
+ const g=options[Math.floor(roll()*options.length)];aim(g,base+g.join('/'));
 }
 function invalidate(){window.NovaBackrooms?.invalidate?.();}
 
@@ -129,6 +160,7 @@ const IMAGES={facade:['bliss/concrete-facade.jpg',true],spalled:['bliss/concrete
  side:['bliss/besm6-side.jpg',false],console:['bliss/besm6-console.jpg',false],lamps:['bliss/besm6-lamps.jpg',false],wood:['bliss/besm6-wood.jpg',false]};
 function init(T,{texture,textures={},travel:t,random}={}){
  THREE=T;travel=t||null;roll=typeof random==='function'?random:trueRandom;
+ if(!state.straight)planStraight();
  // The station's rust.jpg is the game's rust.webp, the moss photograph is the game's moss.webp
  // and the portrait the wall intelligence's own photograph.
  const tex={};for(const [k,[path,repeat]]of Object.entries(IMAGES))tex[k]=texture(path,!repeat);
@@ -732,10 +764,10 @@ function toggleZoom(camera){
 function zoom(on){zoomed=!!on&&!!placed?.current;}
 
 // ---------- New game, save, debug ----------
-function reset(){state.discovered=false;state.rooms.clear();state.made=state.rolled=state.forced=0;state.discoveredAt=null;state.visits=0;state.pick=0;state.inside=!!travel?.active;state.entered=0;state.target=null;state.locked=false;state.lastPath=null;zoomed=false;blend=0;invalidate();}
+function reset(){state.discovered=false;state.rooms.clear();state.made=state.rolled=state.forced=0;state.discoveredAt=null;state.visits=0;state.pick=0;state.inside=!!travel?.active;state.entered=0;state.target=null;state.locked=false;state.lastPath=null;state.straight=0;planStraight();zoomed=false;blend=0;invalidate();}
 function save(){
  const rooms=[],rolled=[];for(const [k,v]of state.rooms)(v?rooms:rolled).push(k);
- return{discovered:state.discovered,rooms,rolled:rolled.slice(-KEEP_ROLLS),discoveredAt:state.discoveredAt,visits:state.visits,pick:state.pick,count:state.rolled,entered:state.entered,target:state.target,locked:state.locked};
+ return{discovered:state.discovered,rooms,rolled:rolled.slice(-KEEP_ROLLS),discoveredAt:state.discoveredAt,visits:state.visits,pick:state.pick,count:state.rolled,entered:state.entered,target:state.target,locked:state.locked,straight:state.straight};
 }
 function load(data){
  state.rooms.clear();state.discovered=!!data?.discovered;state.discoveredAt=data?.discoveredAt||null;
@@ -745,6 +777,9 @@ function load(data){
  state.entered=+data?.entered||0;state.target=data?.target&&Array.isArray(data.target.path)?{path:data.target.path.map(Number),key:String(data.target.key)}:null;state.locked=!!data?.locked;state.lastPath=null;
  // Saves from before v113: a game that already went through the backrooms gets no new Bliss room.
  if(data&&data.visits===undefined&&(data.rolled?.length||data.rooms?.length))state.visits=2;
+ // v127: the straight way. A save from before v127 that has been in the backrooms keeps the rooms it saw
+ // (no way is forced open there); one that never went in gets its way now.
+ state.straight=Math.max(0,Math.floor(+data?.straight||0));if(!state.straight&&!(state.visits>0))planStraight();
  state.inside=!!travel?.active;zoomed=false;blend=0;invalidate();
 }
 // Debug: make a neighbour of the current room (in the maze) a Bliss room now.
@@ -762,17 +797,18 @@ function debugRoute(){
  for(const first of [1,0,2]){const s1=B.spec([first]);
   for(const port of s1.ports){if(port===s1.parent)continue;const path=[first,port],key='0:0:0:'+path.join('/'),n=B.spec(path);
    if(!n.bliss&&!(n.kind<9&&!n.eyeRoom&&!n.stairs.length))continue;
+   if(!n.bliss&&onLine(path))continue;   // v127: never block the straight way
    if(!n.bliss){state.rooms.set(key,true);state.forced++;invalidate();}
    const p=(port+2)%4,[dx,dz]=DIRS[p],at=A+3.2;
    return{path,key,x:B.origin.x+dx*at,z:B.origin.z+dz*at,yaw:Math.atan2(dx,dz)};}}
  return null;
 }
 function info(){
- return{entered:state.entered,target:state.target?.key||null,locked:state.locked,visits:state.visits,pick:state.pick,pickRange:PICK_RANGE,chance:CHANCE,minDepth:MIN_DEPTH,keepApart:KEEP_APART,discovered:state.discovered,discoveredAt:state.discoveredAt,rooms:[...state.rooms].filter(([,v])=>v).map(([k])=>k),
+ return{entered:state.entered,target:state.target?.key||null,locked:state.locked,straight:state.straight,straightPath:straightPath(),visits:state.visits,pick:state.pick,pickRange:PICK_RANGE,chance:CHANCE,minDepth:MIN_DEPTH,keepApart:KEEP_APART,discovered:state.discovered,discoveredAt:state.discoveredAt,rooms:[...state.rooms].filter(([,v])=>v).map(([k])=>k),
   decided:state.rooms.size,rolled:state.rolled,made:state.made,forced:state.forced,prepared:!!inst,prepareMs:state.prepareMs||0,placed:placed?{key:placed.key,current:!!placed.current}:null,zoomed,
   dialogue:{turns:dlg.turns,speaker:dlg.speaker,state:dlg.state,words:dlg.model?.stats?.words||0}};
 }
-const api={CHANCE,MIN_DEPTH,PICK_RANGE,KEEP_APART,R,A,H,PASSAGE,DOOR_W,init,prepare,place,update,blocked,along,toSpec,eligible,hook,toHex,fromHex,yawFor,toggleZoom,zoom,reset,save,load,force,debugRoute,state:info,trueRandom,
+const api={CHANCE,MIN_DEPTH,PICK_RANGE,KEEP_APART,STRAIGHT,STRAIGHT_RANGE,R,A,H,PASSAGE,DOOR_W,init,prepare,place,update,blocked,along,toSpec,eligible,hook,toHex,fromHex,yawFor,toggleZoom,zoom,reset,save,load,force,debugRoute,state:info,trueRandom,
  get zoomed(){return zoomed||blend>.02;},get prepared(){return!!inst;},get discovered(){return state.discovered;}};
 window.NovaBlissRoom=api;
 })();

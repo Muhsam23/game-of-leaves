@@ -60,9 +60,12 @@ function createInventory(){
    if(poison>=0){poison=Math.max(0,poison-dt);if(poison<1e-8){poison=0;dead=true;}}
   },
   // v108: save games.
-  snapshot(){return{items:[...items],harvested:[...harvested],poison,poisonId,fly,flyDoses,psilo,psiloDoses,daturaTime,daturaDoses,daturaPhantoms};},
+  // v127: also the effects' current strength (psychedelic, tunnel, nightVision), so a loaded game goes on
+  // where it was instead of fading the mushrooms in again from nothing.
+  snapshot(){return{items:[...items],harvested:[...harvested],poison,poisonId,fly,flyDoses,psilo,psiloDoses,daturaTime,daturaDoses,daturaPhantoms,psychedelic,tunnel,nightVision};},
   restore(s){this.reset();if(!s)return;for(const [id,n]of s.items||[])if(byId.has(id)&&n>0)items.set(id,n);for(const u of s.harvested||[])harvested.add(u);
-   const num=(v,d)=>Number.isFinite(v)?v:d;poison=num(s.poison,-1);poisonId=s.poisonId||null;fly=num(s.fly,0);flyDoses=num(s.flyDoses,0);psilo=num(s.psilo,0);psiloDoses=num(s.psiloDoses,0);daturaTime=num(s.daturaTime,0);daturaDoses=num(s.daturaDoses,0);daturaPhantoms=num(s.daturaPhantoms,0);},
+   const num=(v,d)=>Number.isFinite(v)?v:d;poison=num(s.poison,-1);poisonId=s.poisonId||null;fly=num(s.fly,0);flyDoses=num(s.flyDoses,0);psilo=num(s.psilo,0);psiloDoses=num(s.psiloDoses,0);daturaTime=num(s.daturaTime,0);daturaDoses=num(s.daturaDoses,0);daturaPhantoms=num(s.daturaPhantoms,0);
+   psychedelic=psilo>0?Math.max(0,Math.min(2,num(s.psychedelic,0))):0;tunnel=fly>0?Math.max(0,Math.min(1,num(s.tunnel,0))):0;nightVision=daturaTime>0?Math.max(0,Math.min(1,num(s.nightVision,0))):0;},
   reset(){items.clear();harvested.clear();poison=-1;poisonId=null;fly=0;flyDoses=0;psilo=0;psiloDoses=0;daturaTime=0;daturaDoses=0;daturaPhantoms=0;nightVision=0;dead=false;tunnel=0;psychedelic=0;},
   get state(){return{items:[...items].map(([id,quantity])=>({id,quantity})),health:dead?0:100,poison,poisonId,fly,flyDoses,psilo,psiloDoses,daturaTime,daturaDoses,daturaPhantoms,nightVision,dead,tunnel,psychedelic,harvested:harvested.size};},
   get death(){const s=byId.get(poisonId);return s?{reason:'Tödliche Pilzvergiftung durch '+s.de+' ('+s.latin+'). Todesursache: akutes Leberversagen.',mechanism:s.poisonMessage}:null;},

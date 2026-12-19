@@ -61,7 +61,9 @@ window.NovaInterference={create(THREE){
    target.dispose();target=msaa;multisample=true;
   }
  }
- function reset(){lastWorld=null;focus.reset();psilo.release();}
+ // v127: the trip's course stays (psilocybin.js createFocus jump()); only the eye's last position and the
+ // afterimages of the old picture go. Without mushrooms the focus empties itself in the next frame.
+ function reset(){lastWorld=null;focus.jump();psilo.release();}
  // drawSource may compose another effect into the current target before the
  // shared mushroom grade, kaleidoscope, afterimages and contrast are applied.
  return{material,focus,psilo,reset,broadcast,get target(){return target;},render(renderer,world,eye,amount,dt,playing,effects={},drawSource=null){
@@ -69,7 +71,9 @@ window.NovaInterference={create(THREE){
   const psychedelic=playing?(effects.psychedelic||0):0,daturaContrast=playing?(effects.daturaContrast||0):0,tunnel=playing?(effects.tunnel||0):0,dose=P.normalizeDose(effects.psiloDose||1);
   if(world!==lastWorld){reset();lastWorld=world;}
   psilo.prepare(world);
-  const tripping=playing&&psychedelic>.001,fold=focus.update(dt,tripping,eye.position,eye.getWorldDirection(look),dose),fade=P.fade(psychedelic,dose),s=focus.state;
+  // v127: paused (menu, card, loading) with the mushrooms still working: hold the course, do not reset it.
+  const held=!playing&&(effects.psychedelic||0)>.001;
+  const tripping=playing&&psychedelic>.001,fold=held?focus.hold():focus.update(dt,tripping,eye.position,eye.getWorldDirection(look),dose),fade=P.fade(psychedelic,dose),s=focus.state;
   psilo.uniforms.uNovaTime.value=time;eye.getWorldPosition(psilo.uniforms.uNovaEye.value);psilo.uniforms.uNovaPattern.value=tripping?s.pattern*fade:0;
   uniforms.gaze.value=fold;uniforms.psychedelic.value=psychedelic;uniforms.daturaContrast.value=daturaContrast;uniforms.tunnel.value=tunnel;uniforms.time.value=time;uniforms.amount.value=Math.min(.97,amount);
   uniforms.vhs.value=playing?Math.min(1,Math.max(0,effects.vhs||0)):0;

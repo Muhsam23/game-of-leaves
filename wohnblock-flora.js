@@ -80,6 +80,7 @@ function create(THREE,{texture,S,plan}){
 
  // ---------- Schlingpflanzen wie in der Fabrik ----------
  const twigs=[],wallStem={P:[],N:[],U:[],C:[],I:[]},sprigs=[],groundPaths=[],runnerPaths=[];
+ const leafPose=new THREE.Object3D(),leafStem=new THREE.Vector3();let leafFlip=false;
  function vines(f,rnd){
   const rc=rnd,rg=rnd,feet=[];
   // Wände der Wohnung: Trennwand zur Nachbarwohnung (z = Blockmitte) und Giebel-/Querwand (x = ±13,87 vom Treppenhaus)
@@ -93,9 +94,18 @@ function create(THREE,{texture,S,plan}){
   // Bodenranken von den Füssen aus, Verbindung als Spannbaum (keller-look.js v112)
   const seeds=[],paths=[];
   const ok=(x,z)=>free(f,x,z,.05);
-  function sprig(x,z,h,w,side=.7){const dx=Math.cos(h),dz=-Math.sin(h),fy=f.floor;
-   sprigs.push({x:x+dx*w*.42,z:z+dz*w*.42,y:fy+.02+rg()*.03,yaw:h+(rg()-.5)*.6,tilt:(rg()-.5)*.22,roll:(rg()-.5)*.22,s:w});
-   for(const sd of [1,-1])if(rg()<side*(sd>0?1:.6))sprigs.push({x:x+dx*w*.3-dz*sd*.13,z:z+dz*w*.3+dx*sd*.13,y:fy+.025+rg()*.03,yaw:h+sd*(.7+rg()*.6),tilt:(rg()-.5)*.22,roll:(rg()-.5)*.22,s:w*.8});}
+  // v127: like the factory's (keller-look.js): the bough photo's own stem sits on the runner, the sprig
+  // points forward or out to the side and its leaves hang forward (until v126 the side sprigs pointed back
+  // across the runner). A sprig pointing right is the photo turned over.
+  function leaf(x,z,phi,s,mirror,lift){
+   const yaw=phi+(mirror?-.45:.45),rx=(mirror?Math.PI/2:-Math.PI/2)+(rg()-.5)*.14,roll=(rg()-.5)*.14;
+   leafPose.position.set(0,0,0);leafPose.rotation.set(rx,yaw,roll,'YXZ');leafPose.scale.set(s,s*.62,1);leafPose.updateMatrix();
+   leafStem.set(-.455,.41,0).applyMatrix4(leafPose.matrix);
+   sprigs.push({x:x-leafStem.x,z:z-leafStem.z,y:f.floor+lift-leafStem.y,rx,yaw,roll,s});
+  }
+  function sprig(x,z,h,w,side=.7){const dx=Math.cos(h),dz=-Math.sin(h);leafFlip=!leafFlip;
+   leaf(x,z,h+(rg()-.5)*.35,w,leafFlip,.02+rg()*.03);
+   for(const sd of [1,-1])if(rg()<side*(sd>0?1:.6)){const a=.7+rg()*.6,o=w*(.08+rg()*.12);leaf(x+dx*o,z+dz*o,h-sd*a,w*.8,sd>0,.025+rg()*.03);}}
   function runner(x,z,h,len,depth,path=null){
    let turn=0;if(depth<=1)seeds.push({x,z});const own=[];if(path)own.push(path);paths.push(own);
    for(let i=0;i<len;i++){const w=.5+rg()*.28,dx=Math.cos(h),dz=-Math.sin(h);if(!ok(x,z))return;
@@ -193,7 +203,7 @@ function create(THREE,{texture,S,plan}){
   m.name='Schlingpflanzen, Bodentriebe';m.receiveShadow=true;group.add(m);stats.groundStems=groundPaths.length;}
  if(sprigs.length){const gm=vineMat.clone();Object.assign(gm,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),gm,sprigs.length);
-  sprigs.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(-Math.PI/2+m.tilt,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});
+  sprigs.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(m.rx,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});
   im.frustumCulled=false;im.receiveShadow=true;im.name='Schlingpflanzen, Bodenranken';group.add(im);stats.groundSprigs=sprigs.length;}
  return{group,stats,runnerPaths,flatInfo:n=>byNumber.get(n)};
 }

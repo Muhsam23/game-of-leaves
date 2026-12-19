@@ -55,11 +55,18 @@ const FIGURE_CAP=2;
 // v113: the figures now and then turn up in the side rooms as well: a new figure starts in a side
 // room with ROOM_SPAWN, and a roaming one looks into a side room first with ROOM_VISIT.
 const ROOM_SPAWN=.3,ROOM_VISIT=.18;
+// v127: a room has 6.2 openings on average, each with its own 1.5 % Vermesser: 8.9 % per room (measured over
+// 3000 rooms, see tests/v127.test.cjs).
+const VERMESSER_ROOM=.089,FLICKER_SHARE=.85;
 function figureChance(kind,minutes,depth){
  if(!depth)return 0;
  if(kind==='suit')return .02+.23*smooth01(0,10,minutes);
- // v117: the Zitterer a little rarer: 7 % one room in, 21 % five rooms in, at most 24 % (was 10 / 30 / 35 %).
- if(kind==='flicker')return Math.min(.24,.035+.035*depth);
+ // v127: the Zitterer a little rarer than every other figure of the apartment backrooms (user: "eine etwas
+ // niedrigere Wahrscheinlichkeit zu spawnen wie alle anderen Entitäten"; until v126 he was the most frequent,
+ // 7 % one room in up to 24 % deep in): FLICKER_SHARE of the rarest of the others at that moment, i.e. of
+ // the Anzugmann (2 % rising to 25 % in ten minutes) or of the Vermesser per room (VERMESSER_ROOM), whichever
+ // is lower: 1.7 % at first, at most 7.6 %. Karin (about 39 % per room until she is met) is never the lowest.
+ if(kind==='flicker')return FLICKER_SHARE*Math.min(figureChance('suit',minutes,depth),VERMESSER_ROOM);
  return 0;
 }
 function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak,closeSpeech,isSpeechOpen,random=Math.random}={}){
@@ -366,7 +373,8 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
   // Without the models (older test harnesses) nobody new appears.
   if(rolledRoom===s.seed||!window.NovaBackroomEntities)return;rolledRoom=s.seed;
   const depth=s.path?.length||0,minutes=insideTime/60;
-  for(const kind of ['flicker','suit']){
+  // v127: the Anzugmann is rolled first, so the rarer Zitterer gets no head start (at most one new figure per room)
+  for(const kind of ['suit','flicker']){
    if(random()>=figureChance(kind,minutes,depth))continue;
    if(spawnFigure(kind,s,player))break; // at most one new figure per room
   }
@@ -435,5 +443,5 @@ function create(THREE,{vermesserSkin,karinTexture,onCatch,onScream,onAlert,speak
  function samples(){return['karin','vermesser',...(window.NovaBackroomEntities?['suit','flicker']:[])].map(kind=>template(kind).group.clone(true));}
  return{mount,update,target,interact,presence,figureSound,close,reset,follow,samples,get figures(){return{insideTime,spawned:[...spawned],records:[...records.values()].filter(r=>KINDS[r.kind]&&r.kind!=='vermesser').map(r=>({id:r.id,kind:r.kind,room:r.room,state:r.state||'roam',x:r.x,z:r.z}))};},debugSpawn(kind,s,player){return spawnFigure(kind,s,player);},snapshot:s=>s?actors(s).map(r=>({id:r.id,kind:r.kind,corridor:r.corridor,x:r.x,y:r.y,z:r.z,phase:r.phase,mode:r.mode})):[],get resources(){return{views:views.size,records:records.size,models:Object.keys(templates).length};}};
 }
-window.NovaHouseEncounters={plan,create,figureChance,KINDS,FIGURE_CAP,VERMESSER_CHANCE,VERMESSER_WHILE_HUNTED};
+window.NovaHouseEncounters={plan,create,figureChance,KINDS,FIGURE_CAP,VERMESSER_CHANCE,VERMESSER_WHILE_HUNTED,VERMESSER_ROOM,FLICKER_SHARE,KARIN_CHANCE};
 })();

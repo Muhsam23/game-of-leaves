@@ -1210,13 +1210,16 @@ let last=performance.now(),frame=0;function animate(now){
   if(glow.visible){const list=glow.userData.lights,states=glow.userData.enabled,attribute=glow.geometry.attributes.color;for(let i=0;i<list.length;i++){const enabled=list[i].source.enabled!==false;if(enabled!==states[i]){states[i]=enabled;const color=list[i].color;attribute.setXYZ(i,enabled?color.r:0,enabled?color.g:0,enabled?color.b:0);attribute.needsUpdate=true;}}}
  }
  if(frame++%12===0){updateHUD();updateInteraction();}if(now>toastUntil)$('toast').style.opacity=0;sky.update(camera,time);updateRing();const open=rooms?.isOutdoor(Math.floor((feet.x+12)/24),Math.floor((feet.z+12)/24));scene.fog.density+=((open?.0052:.016)-scene.fog.density)*Math.min(1,dt*3);scene.fog.color.lerp(open?fogOpen:fogIn,Math.min(1,dt*3));renderer.render(scene,camera);
+ if(window.XenGame&&XenGame.afterRender)try{XenGame.afterRender(renderer.domElement);}catch(e){console.warn(e);}
  // Streaming gets only the unused CPU portion of a frame, and always yields
  // between bounded geometry/lighting/BVH tasks. Movement is processed first.
  const used=performance.now()-frameStart;pump(running?Math.max(1,Math.min(7,13-used)):10);
 }
 /* Unreal Nova 2000 v122: the game drives this level from outside (xen-level.js): look, held keys, start and stop,
-   volumes, and a door back at the start. Nothing else is changed. */
-if(window.XEN_EMBEDDED)window.XenGame={keys,
+   volumes, and a door back at the start. Nothing else is changed.
+   v127: XenGame.afterRender(canvas), if the game sets it, is called right after each picture is drawn (the game
+   runs its mushroom effects over it). */
+if(window.XEN_EMBEDDED)window.XenGame={keys,afterRender:null,
  start(){if(!worldReady)return false;running=true;document.body.classList.add('playing');startAudio();startMusic();return true;},
  stop(){if(running)pause();},get running(){return running;},
  view(a,b){yaw=a;pitch=Math.max(-1.48,Math.min(1.48,b));},jump(){jumpBuffer=.15;},use(){interact();},lamp(){toggleLamp();},

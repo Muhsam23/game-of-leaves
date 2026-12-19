@@ -376,9 +376,24 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
   const paths=[];
   const free=(x,z)=>!G.nearStair(x,z)&&x>pad.x0-6&&x<pad.x1+6&&z>pad.z0-6&&z<pad.z1+6&&!G.blocked(x,z,G.floorY(x,z),.05);
   // One step of a runner: a sprig along the heading and often one or two to the side.
-  function sprig(x,z,h,w,side=.7){const dx=Math.cos(h),dz=-Math.sin(h),fy=G.floorY(x,z);
-   ivyMats.push({x:x+dx*w*.42,z:z+dz*w*.42,y:fy+.02+rg()*.03,yaw:h+(rg()-.5)*.6,tilt:(rg()-.5)*.22,roll:(rg()-.5)*.22,s:w});
-   for(const sd of [1,-1])if(rg()<side*(sd>0?1:.6)){ivyMats.push({x:x+dx*w*.3-dz*sd*.13,z:z+dz*w*.3+dx*sd*.13,y:fy+.025+rg()*.03,yaw:h+sd*(.7+rg()*.6),tilt:(rg()-.5)*.22,roll:(rg()-.5)*.22,s:w*.8});}}
+  // v127 (user: "die Verästelungen ... wachsen in die falsche Richtung"): every sprig grows out of the
+  // runner. The bough photo's own stem (top left, u .045 v .91) sits on the runner's stem, the bough
+  // points forward or out to the side and its leaves hang forward, away from where the runner came from.
+  // Until v126 the photo's stem lay up to 0.4 m beside the runner, the side sprigs started outside it and
+  // pointed back across it, and all sprigs drooped to the same side. A sprig pointing right is the photo
+  // turned over (seen from its back, so the leaves hang to the other side; lit like the front, DoubleSide).
+  // MASS: the photo's leaves lie some 0.45 rad below the line from its stem to its tip.
+  const STEM=new THREE.Vector3(),MASS=.45;let flip=false;
+  function leaf(x,z,phi,s,mirror,lift){
+   const yaw=phi+(mirror?-MASS:MASS),rx=(mirror?Math.PI/2:-Math.PI/2)+(rg()-.5)*.14,roll=(rg()-.5)*.14;
+   dummy.position.set(0,0,0);dummy.rotation.set(rx,yaw,roll,'YXZ');dummy.scale.set(s,s*.62,1);dummy.updateMatrix();
+   STEM.set(-.455,.41,0).applyMatrix4(dummy.matrix);
+   ivyMats.push({x:x-STEM.x,z:z-STEM.z,y:G.floorY(x,z)+lift-STEM.y,rx,yaw,roll,s});
+  }
+  function sprig(x,z,h,w,side=.7){const dx=Math.cos(h),dz=-Math.sin(h);flip=!flip;
+   leaf(x,z,h+(rg()-.5)*.35,w,flip,.02+rg()*.03);
+   // sd 1: to the right of the heading (h grows to the left), sd -1: to the left
+   for(const sd of [1,-1])if(rg()<side*(sd>0?1:.6)){const a=.7+rg()*.6,f=w*(.08+rg()*.12);leaf(x+dx*f,z+dz*f,h-sd*a,w*.8,sd>0,.025+rg()*.03);}}
   // v109: runners no longer stop at random in the aisles (that left loose patches; the user:
   // "Efeu am Boden hängt noch nicht zusammen"). They only stop at walls, columns and the stair.
   function runner(x,z,h,len,depth,path=null){
@@ -413,7 +428,10 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
    }
    return false;
   }
-  for(const v of vines.filter(v=>v.y-G.floorY(v.x,v.z)<.5)){const out=v.yaw+Math.PI/2;for(let k=0,n=1+Math.floor(rg()*3);k<n;k++)runner(v.x+Math.sin(v.yaw)*.15,v.z+Math.cos(v.yaw)*.15,out+(rg()-.5)*2.2,8+Math.floor(rg()*22),0);}
+  // v127: away from the wall. The wall's outward normal is (sin yaw, cos yaw), a heading h walks along
+  // (cos h, -sin h), so "out" is yaw - pi/2; until v126 it was yaw + pi/2, into the wall, and these runners
+  // died after a step or two with their sprigs pointing at the wall. Now one or two runners leave each foot.
+  for(const v of vines.filter(v=>v.y-G.floorY(v.x,v.z)<.5)){const out=v.yaw-Math.PI/2;for(let k=0,n=1+Math.floor(rg()*2);k<n;k++)runner(v.x+Math.sin(v.yaw)*.15,v.z+Math.cos(v.yaw)*.15,out+(rg()-.5)*2.0,6+Math.floor(rg()*16),0);}
   for(const t of trunks)for(let k=0;k<5;k++)runner(t.x,t.z,rg()*6.283,10+Math.floor(rg()*20),0);
   for(const q of G.pieces){if(q.color!==0xa3a68d||q.sy<3)continue;const alongX=q.sx>q.sz,len=Math.max(q.sx,q.sz);
    for(let t=-len/2;t<len/2;t+=2.2)for(const side of [-1,1]){if(rg()<.4)continue;const off=(alongX?q.sz:q.sx)/2+.15,
@@ -467,7 +485,7 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
     const mesh=new THREE.Mesh(g,m);mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);}}
   const groundMat=ivyMat.clone();Object.assign(groundMat,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});glow.push([groundMat,groundMat.emissive.clone()]);
   const groundIvy=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),groundMat,ivyMats.length);
-  ivyMats.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(-Math.PI/2+m.tilt,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();groundIvy.setMatrixAt(i,dummy.matrix);});
+  ivyMats.forEach((m,i)=>{dummy.position.set(m.x,m.y,m.z);dummy.rotation.set(m.rx,m.yaw,m.roll,'YXZ');dummy.scale.set(m.s,m.s*.62,1);dummy.updateMatrix();groundIvy.setMatrixAt(i,dummy.matrix);});
   groundIvy.frustumCulled=false;groundIvy.receiveShadow=true;group.add(groundIvy);
   let count=0;for(const l of items.values())count+=l.length;
   // v124: the plants drawn here can be looked at with E like the game's own (game.js findTarget):
