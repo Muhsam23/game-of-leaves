@@ -61,16 +61,32 @@ function handoff(){
  document.removeEventListener('nova-audio-state',audioUi);document.removeEventListener('visibilitychange',visibility);
  window.NOVA_BOOT_AUDIO={enabled};
 }
+// v126: a world script whose request fails (a dropped connection on the web version) is asked for
+// again, up to four times, before the menu says that the world could not load.
+const SCRIPT_WAITS=[600,1500,3000,6000];
+function loadScript(src,n=0){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.onload=resolve;
+  script.onerror=e=>{
+   script.remove?.();
+   if(n>=SCRIPT_WAITS.length){reject(e);return;}
+   setTimeout(()=>loadScript(src,n+1).then(resolve,reject),SCRIPT_WAITS[n]);
+  };
+  script.src=n?src+(src.includes('?')?'&':'?')+'retry='+n+'-'+Date.now():src;
+  document.body.appendChild(script);
+ });
+}
 async function boot(){
  await sound.preloadTitle();
  $('loadStatus').textContent='Building the coast…';
  for(const template of document.querySelectorAll('script[data-nova-src]')){
   if(template.dataset.novaSrc.startsWith('game.js'))window.NOVA_BOOT_AUDIO={enabled};
-  const script=document.createElement('script');
   if(template.textContent.trim()){
+   const script=document.createElement('script');
    script.textContent=template.textContent;document.body.appendChild(script);
   }else{
-   await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;script.src=template.dataset.novaSrc;document.body.appendChild(script);});
+   await loadScript(template.dataset.novaSrc);
   }
  }
  if(window.nova)handoff();

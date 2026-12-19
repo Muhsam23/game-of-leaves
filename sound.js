@@ -188,7 +188,7 @@ function loadLayer(id,bus){
   media.addEventListener('ended',()=>{if(isForestSong(id)){if(l.source===media&&layers.get(id)===l){finishForestTrack(id);if(!songAudible(id)){stopLayer(l);l.media.currentTime=0;}}return;}if(l.source!==media||layers.get(id)!==l||id!==backroomTracks[backroomTrack]||!backroomAudible())return;l.source=null;media.currentTime=0;advanceBackroom();});
   media.src=url(id);media.load();return l;
  }
- fetch(url(id)).then(r=>{if(!r.ok)throw new Error('Audio unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{if(layers.get(id)!==l)return;l.buffer=b;l.pending=false;failures.delete(id);if(l.wanted>.00001)playLayer(l);signal();}).catch(()=>failLayer(l));
+ (window.NovaLoadRetry?.fetch||fetch)(url(id)).then(r=>{if(!r.ok)throw new Error('Audio unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{if(layers.get(id)!==l)return;l.buffer=b;l.pending=false;failures.delete(id);if(l.wanted>.00001)playLayer(l);signal();}).catch(()=>failLayer(l));
  return l;
 }
 function mixLayer(id,value,bus,fadeTime){
@@ -623,7 +623,7 @@ function playScream(level,kind){
 function prepareScream(who){
  const kind=screamKind(who),path=screamPaths[kind];
  if(!ready||screamBufs[kind]||screamLoading[kind])return;screamLoading[kind]=true;
- fetch(window.NOVA_ASSET_DATA?.[path]||path).then(r=>{if(!r.ok)throw new Error('scream unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{
+ (window.NovaLoadRetry?.fetch||fetch)(window.NOVA_ASSET_DATA?.[path]||path).then(r=>{if(!r.ok)throw new Error('scream unavailable');return r.arrayBuffer();}).then(b=>ac.decodeAudioData(b)).then(b=>{
   screamBufs[kind]=b;const p=screamPending[kind];screamPending[kind]=null;
   if(p&&ac.currentTime-p.at<6&&enabled&&!hidden&&mode==='world'&&sfxBus)playScream(p.level,kind);
  }).catch(()=>{screamLoading[kind]=false;screamPending[kind]=null;});

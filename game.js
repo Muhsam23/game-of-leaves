@@ -271,17 +271,12 @@ function finishGraphics(){clock.getDelta();try{window.NovaGameOverText?.warm();}
 manager.onStart=()=>{assetsLoaded=false;};
 manager.onLoad=()=>{assetsLoaded=true;finishLoading();};
 const loader=new THREE.TextureLoader(manager),textureCache=new Map();
-// v112: a texture that fails to load over the network (GitHub Pages, ~600 files) is tried again up
-// to three times (fresh request each time); only if all tries fail does it count as missing.
-// The loading screen waits for the retries (manager items), so the world never starts half-textured.
-function retryTexture(t,url,n){
- if(n>3||window.NOVA_ASSET_DATA?.[url])return;const tag='retry:'+url+':'+n;manager.itemStart(tag);
- setTimeout(()=>new THREE.ImageLoader().load(url+(url.includes('?')?'&':'?')+'retry='+n+'-'+Date.now(),img=>{
-  t.image=img;t.format=/\.jpe?g$/i.test(url)?THREE.RGBFormat:THREE.RGBAFormat;t.needsUpdate=true;
-  for(let i=assetErrors.length-1;i>=0;i--)if(assetErrors[i]===url)assetErrors.splice(i,1);manager.itemEnd(tag);
- },undefined,()=>{retryTexture(t,url,n+1);manager.itemEnd(tag);}),700*n);
-}
-function texture(path,clamped=false){const key=path+':'+clamped;if(textureCache.has(key))return textureCache.get(key);const url='assets/'+path,t=loader.load(url,undefined,undefined,()=>retryTexture(t,url,1));textureCache.set(key,t);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
+// v112: a texture that fails to load over the network (GitHub Pages, ~670 files) is tried again; only
+// if all tries fail does it count as missing. The loading screen waits for the retries, so the world
+// never starts half-textured.
+// v126: the retries moved into image-retry.js, where they hold for every picture (sky, barks, Ina,
+// Karin, face tree, Päikeselinn, Keller …), not only for the textures made here.
+function texture(path,clamped=false){const key=path+':'+clamped;if(textureCache.has(key))return textureCache.get(key);const url='assets/'+path,t=loader.load(url);textureCache.set(key,t);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=clamped?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=2;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
 const textures={grassPhoto:texture('night-house/grass-reference.webp',true),towerPhoto:texture('night-house/skrunda-reference.jpg',true),dreamPhoto:texture('night-house/dreamcore-original.webp',true),corridorPhoto:texture('night-house/corridor-original.webp',true),bark:texture('bark.jpg'),sand:texture('sand.jpg'),floor:texture('floor.jpg'),moss:texture('moss.webp'),ruin:texture('ruin.jpg'),wood:texture('wood.webp'),rust:texture('rust.webp'),pine:texture('pine-bough.png',true),birch:texture('birch-bough.png',true),paintings:texture('backroom-paintings.webp',true),wallPortrait:texture('wall-ai/portrait.png',true),roadCarpet:texture('road-carpet.webp',true),kopffuesslerFace:texture('kopffuessler-face.png',true),karinAtlas:texture('karin-study-atlas-v1.png',true),karinAtlasClassic:texture('karin-study-atlas-classic.png',true),datura:texture('datura-plant-v41.png',true),networkFace:texture('night/photo-face.jpg',true),networkSinew:texture('night/black-sinew.png'),wispFace:texture('night/irrlicht-thin-mouth.png',true),eyeBarn:texture('eye-rooms/barn.jpg',true),eyeField:texture('eye-rooms/field.jpg',true)};
 // v113: lichens and floor moss grow inside the materials of sawmill, pig farm, apartment backrooms and biosphere.
 window.NovaLichens?.init(THREE,{atlas:texture('mh/lichen_atlas.png',true),moss:textures.moss});
@@ -506,7 +501,8 @@ const groundObstacles=(()=>{
 })();
 for(const [mat,list]of pools){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv','color']){const size=name==='uv'?2:3,len=list.reduce((n,a)=>n+a.attributes[name].array.length,0),data=new Float32Array(len);let n=0;for(const a of list){data.set(a.attributes[name].array,n);n+=a.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,size));}g.computeBoundingSphere();const mesh=new THREE.Mesh(g,mat);mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);list.forEach(g=>g.dispose());}pools.clear();
 // v111: binary models of the machine hall (assets/mh/*.nmsh, *.bin), embedded or fetched.
-function binaryAsset(path){const key='assets/'+path,d=window.NOVA_ASSET_DATA?.[key];if(d){const b=atob(d.slice(d.indexOf(',')+1)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return Promise.resolve(u.buffer);}return fetch(key).then(r=>{if(!r.ok)throw new Error(key+' fehlt');return r.arrayBuffer();});}
+// v126: fetched with retries (load-retry.js); one failed request used to leave the hall without its parts.
+function binaryAsset(path){const key='assets/'+path,d=window.NOVA_ASSET_DATA?.[key];if(d){const b=atob(d.slice(d.indexOf(',')+1)),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return Promise.resolve(u.buffer);}return (window.NovaLoadRetry?.fetch||fetch)(key).then(r=>{if(!r.ok)throw new Error(key+' fehlt');return r.arrayBuffer();});}
 const factoryVisuals=C.createVisuals(THREE,scene,textures,floraModels.models,factoryTravel,{texture,windTime,binary:binaryAsset,renderer,camera,prepareMaterials:root=>{try{if(maskRoom.hookMaterials)maskRoom.hookMaterials(root);else interference.psilo.prepare(root,true);}catch(e){}},loading:{start(){manager.itemStart('maschinenhalle');},end(){manager.itemEnd('maschinenhalle');}}});
 addMaterialSamples(factoryVisuals.maze.scene,[...(paperNotes.materials?.()||[]),...(backroomDoors.materials?.()||[])]);
 // v108: the cellar under the factory (keller-world.js): stair in the rack room, hall, Soviet terminal.
@@ -694,7 +690,7 @@ const vcr={creepTime:0,creep:0,mode:'play',forced:[],hiccup:0,counter:0,grab:fal
 const sunnyAudio={theme:null,scream:null,loading:null};
 function sunnyContext(){
  const ac=Sound?.audioContext?.();if(!ac||sunnyAudio.loading)return ac||null;
- const get=p=>fetch(window.NOVA_ASSET_DATA?.[p]||p).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b));
+ const get=p=>(window.NovaLoadRetry?.fetch||fetch)(window.NOVA_ASSET_DATA?.[p]||p).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b));
  sunnyAudio.loading=Promise.all([get('assets/audio/zitterer-scream.mp3').then(b=>{sunnyAudio.scream=b;}).catch(e=>console.warn('Sunnytown: Schrei nicht geladen',e)),get('assets/audio/paikeselinn_theme.ogg').then(b=>{sunnyAudio.theme=b;}).catch(e=>console.warn('Sunnytown: Thema nicht geladen',e))]);
  return ac;
 }

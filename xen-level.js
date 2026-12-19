@@ -14,7 +14,7 @@ function level(){
  let frame=null,api=null,active=false,html=null,htmlLoading=null,failed=null,exit=null,running=false,volumes='';
  function source(){
   if(html)return Promise.resolve(html);
-  if(!htmlLoading)htmlLoading=fetch(asset(HTML)).then(r=>{if(!r.ok)throw new Error('Xen: '+r.status);return r.text();}).then(t=>html=t);
+  if(!htmlLoading)htmlLoading=(window.NovaLoadRetry?.fetch||fetch)(asset(HTML)).then(r=>{if(!r.ok)throw new Error('Xen: '+r.status);return r.text();}).then(t=>html=t);
   return htmlLoading;
  }
  // Opens the frame (hidden until show()); its world loads in the background.

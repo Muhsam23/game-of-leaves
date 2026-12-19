@@ -119,6 +119,23 @@ ui.innerHTML=`<div id="ntTerm"><div id="ntMain"><nav id="ntMenu" aria-label="Hau
 <div id="ntBoot" hidden></div>`;
 menuEl.prepend(ui);
 document.body.classList.add('nova-terminal');
+// v126: a picture set straight into the page (this menu photo, the plant and mushroom cards, game
+// over, ENDE) is asked for again when its request fails, like the textures in load-retry.js. The web
+// version fetches each of them over the network, and one dropped connection left a broken picture.
+// It stands here because the menu photo is the first such picture, requested before load-retry.js is
+// there. Error events do not bubble, so they are caught on the way down (capture); while attempts
+// remain the picture's own error handler does not hear of it.
+{const WAITS=[600,1500,3000,6000,10000,15000],state=new WeakMap(),plain=s=>s.replace(/[?&]retry=\d+-\d+$/,'');
+ document.addEventListener('error',e=>{
+  const img=e.target;if(!img||img.tagName!=='IMG')return;
+  const src=img.getAttribute('src');if(!src||/^(data|blob):/.test(src))return;
+  const base=plain(src);let s=state.get(img);if(!s||s.base!==base)state.set(img,s={base,tries:0});
+  if(s.tries>=WAITS.length){state.delete(img);return;}   // every attempt failed: now it is an error
+  e.stopImmediatePropagation();
+  const n=++s.tries,next=n===1?base:base+(base.includes('?')?'&':'?')+'retry='+n+'-'+Date.now();
+  setTimeout(()=>{if(img.getAttribute('src')===src)img.src=next;},WAITS[n-1]);   // unless the page moved on to another picture
+ },true);
+ document.addEventListener('load',e=>{if(e.target?.tagName==='IMG')state.delete(e.target);},true);}
 {const path='assets/menu-background.webp',img=byId('ntPicImg');img.src=window.NOVA_ASSET_DATA?.[path]||path;}
 const pane=byId('ntPane'),pic=byId('ntPic');
 
