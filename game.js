@@ -99,22 +99,59 @@ function updateJump(dt){if(paeikeselinn.active||taevatee.active||missingno.froze
 const lookControls=(()=>{
  // v88: at the higher frame rate the old defaults felt too fast. New key so the
  // calmer defaults apply once; the sliders still store personal values.
- const storageKey='nova.mouse.v2',settings={sensitivity:.60,smoothing:.40};let yaw=0,pitch=0;
- try{const saved=JSON.parse(loreStorage?.getItem(storageKey)||'null');for(const [key,lo,hi]of [['sensitivity',.25,2],['smoothing',0,1]])if(Number.isFinite(saved?.[key]))settings[key]=clamp(saved[key],lo,hi);}catch{}
- function reset(){yaw=pitch=0;}
- function show(){for(const [id,key]of [['mouseSensitivity','sensitivity'],['mouseSmoothing','smoothing']]){$(id).value=String(Math.round(settings[key]*100));$(id+'Value').value=$(id).value+'%';}}
+ // v129: mouse look made people dizzy. Two ways to follow the hand now:
+ // 'halo' (default): every movement is spread evenly over a short window
+ //   (NACHLAUF 0-100 % = 0-160 ms) and stops when the window ends: a small, even
+ //   lag without glide, like the mouse smoothing of the Halo PC versions.
+ // 'soft': the exponential smoothing up to v128, which glides on after the hand stops.
+ // The window runs on its own clock (sum of frame times), so the same turn comes out
+ // at every frame rate. Sensitivity carries over from v2; the rest starts fresh.
+ const storageKey='nova.mouse.v3',settings={sensitivity:.60,smoothing:.50,style:'halo',invert:false,osAccel:false},HALO_WINDOW=.16;
+ let yaw=0,pitch=0,clock=0;const queue=[];
+ try{
+  const old=JSON.parse(loreStorage?.getItem('nova.mouse.v2')||'null');if(Number.isFinite(old?.sensitivity))settings.sensitivity=clamp(old.sensitivity,.25,2);
+  const saved=JSON.parse(loreStorage?.getItem(storageKey)||'null');
+  for(const [key,lo,hi]of [['sensitivity',.25,2],['smoothing',0,1]])if(Number.isFinite(saved?.[key]))settings[key]=clamp(saved[key],lo,hi);
+  if(saved?.style==='halo'||saved?.style==='soft')settings.style=saved.style;
+  for(const key of ['invert','osAccel'])if(typeof saved?.[key]==='boolean')settings[key]=saved[key];
+ }catch{}
+ function reset(){yaw=pitch=0;queue.length=0;}
+ function store(){try{loreStorage?.setItem(storageKey,JSON.stringify(settings));}catch{}}
+ function show(){
+  for(const [id,key]of [['mouseSensitivity','sensitivity'],['mouseSmoothing','smoothing']]){$(id).value=String(Math.round(settings[key]*100));$(id+'Value').value=$(id).value+'%';}
+  if($('mouseStyle'))$('mouseStyle').value=settings.style;if($('mouseInvert'))$('mouseInvert').checked=settings.invert;if($('mouseOsAccel'))$('mouseOsAccel').checked=settings.osAccel;
+ }
  for(const [id,key,lo,hi]of [['mouseSensitivity','sensitivity',.25,2],['mouseSmoothing','smoothing',0,1]])$(id).addEventListener('input',()=>{
-  const value=Number($(id).value)/100;if(!Number.isFinite(value))return;settings[key]=clamp(value,lo,hi);reset();show();try{loreStorage?.setItem(storageKey,JSON.stringify(settings));}catch{}
+  const value=Number($(id).value)/100;if(!Number.isFinite(value))return;settings[key]=clamp(value,lo,hi);reset();show();store();
  });
+ $('mouseStyle')?.addEventListener('change',()=>{const v=$('mouseStyle').value;if(v!=='halo'&&v!=='soft')return;settings.style=v;reset();show();store();});
+ for(const [id,key]of [['mouseInvert','invert'],['mouseOsAccel','osAccel']])$(id)?.addEventListener('change',()=>{settings[key]=!!$(id).checked;reset();show();store();
+  // the pointer lock is taken again with or without the system's acceleration
+  if(key==='osAccel'&&document.pointerLockElement)document.exitPointerLock();});
  show();
- return{reset,get settings(){return{...settings};},add(dx,dy,direct=false){
+ return{reset,get settings(){return{...settings};},get pending(){return queue.length+(yaw||pitch?1:0);},add(dx,dy,direct=false){
   if(!Number.isFinite(dx)||!Number.isFinite(dy))return;
+  if(settings.invert&&!direct)dy=-dy;
   const sensitivity=.0027*(direct?1:settings.sensitivity)*(worldBuilt&&!spectator?maskRoom.control:1);if(worldBuilt&&!spectator&&maskRoom.active&&maskRoom.controller.state.drum>.55)maskRoom.controller.push(-dx*.001);
   if(direct){player.yaw-=dx*sensitivity;player.pitch=clamp(player.pitch-dy*sensitivity,-1.35,1.3);return;}
+  if(settings.style==='halo'){
+   // all events between two frames share one entry
+   const last=queue.at(-1),ry=-dx*sensitivity,rp=-dy*sensitivity;
+   if(last&&last.t===clock){last.yaw+=ry;last.pitch+=rp;}else queue.push({t:clock,yaw:ry,pitch:rp,done:0});
+   return;
+  }
   yaw-=dx*sensitivity;pitch=clamp(player.pitch+pitch-dy*sensitivity,-1.35,1.3)-player.pitch;
  },update(dt){
   if(!playing||flySpectator||animalSpectator>=0||inaSpectator||gameOver||document.hidden){reset();return;}
   if(!(dt>0))return;
+  clock+=Math.min(dt,.25);
+  if(queue.length){
+   const w=HALO_WINDOW*settings.smoothing;let dyaw=0,dpitch=0;
+   for(const s of queue){const f=w>0?Math.min(1,(clock-s.t)/w):1,k=f-s.done;s.done=f;dyaw+=s.yaw*k;dpitch+=s.pitch*k;}
+   while(queue.length&&queue[0].done>=1)queue.shift();
+   player.yaw+=dyaw;player.pitch=clamp(player.pitch+dpitch,-1.35,1.3);
+  }
+  if(!yaw&&!pitch)return;
   const alpha=settings.smoothing>0?1-Math.exp(-Math.min(dt,.25)/(.12*settings.smoothing)):1;
   const dyaw=yaw*alpha,dpitch=pitch*alpha;player.yaw+=dyaw;player.pitch=clamp(player.pitch+dpitch,-1.35,1.3);yaw-=dyaw;pitch-=dpitch;
   if(Math.abs(yaw)<1e-7)yaw=0;if(Math.abs(pitch)<1e-7)pitch=0;
@@ -393,8 +430,10 @@ const backroomDoors=window.NovaBackroomDoors.create(THREE);let doorBusy=false;
 // v113: never-visible samples of the notes' and doors' materials in the computer backrooms: the loading
 // screen (backrooms.js levelStep) compiles them with the rooms; they were compiled when first seen.
 function addMaterialSamples(root,list){const g=new THREE.Group(),geo=new THREE.PlaneGeometry(.01,.01);g.visible=false;g.name='Note and door material samples';for(const m of list)g.add(new THREE.Mesh(geo,m));root.add(g);}
+// v129: the sound keeps running while a note is read: the world mix stays ('world', not
+// 'observation'), so radios, recorded nature and the music go on behind the sheet.
 const paperNotes=window.NovaPaperNotes.create(THREE,{findWall:place=>backroomDoors.findSpot(place),prepare:root=>{if(maskRoom.hookMaterials)maskRoom.hookMaterials(root);},
- onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('observation');$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
+ onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('world');$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
  onClose(){if(!gameOver)start();},
  // v122: G while reading a sheet that lies in the world packs it (the reader closes).
  onTake(sh){if(spectator||gameOver||!sh||!paperNotes.take(sh))return false;noteCollection.add({seed:sh.seed,at:Date.now(),place:$('area').textContent||''});nearest=gatherTarget=null;equipmentNotice('Zettel eingepackt');return true;},
@@ -583,15 +622,15 @@ const wohnblockLook=(()=>{try{
 }catch(e){console.warn('Wohnblock-Boeden:',e);return null;}})();
 const loreWorld=Lore.createWorld(THREE,scene,factoryVisuals.maze.scene,factoryTravel,factoryVisuals.maze.geometryGroup,documentCollection);
 const documentReader=Lore.createReader(documentCollection,{
- onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('observation');$('inventory').hidden=true;$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
- onClose(back){if(back){inventoryOpen=true;inventorySection='documents';$('inventory').hidden=false;renderInventory();const selected=[...$('documentsList').querySelectorAll('button')].find(b=>b.dataset.documentId===documentSelection);(selected||$('inventoryDocumentsTab')).focus();}else start();},
+ onOpen(){playing=false;observation=true;clearMovement();interference.reset();vermesserFx.style.opacity=0;Sound?.setMode('world');$('inventory').hidden=true;$('documentHint').hidden=true;if(document.pointerLockElement)document.exitPointerLock();},
+ onClose(back){if(back){Sound?.setMode('observation');inventoryOpen=true;inventorySection='documents';$('inventory').hidden=false;renderInventory();const selected=[...$('documentsList').querySelectorAll('button')].find(b=>b.dataset.documentId===documentSelection);(selected||$('inventoryDocumentsTab')).focus();}else start();},
  onCollect(){renderDocumentInventory();}
 });
 function renderDocumentInventory(){
  const docs=documentCollection.list();$('inventoryDocumentsTab').textContent=`SCHRIFTSTÜCKE · ${docs.length} / ${Lore.all.length}`;
  $('documentsEmpty').hidden=docs.length>0;$('documentsSaved').textContent=documentCollection.persistent?'Gesammelte Texte bleiben in diesem Browser erhalten.':'Die Sammlung bleibt für diese Sitzung erhalten; dauerhafter Browserspeicher ist nicht verfügbar.';
  const list=$('documentsList');list.replaceChildren();
- for(const d of docs){const button=document.createElement('button');button.type='button';button.dataset.documentId=d.id;button.append(document.createTextNode(d.title));const info=document.createElement('small');info.textContent=(Lore.places[d.landmark]||'Fundstück')+' · '+d.date.split('-').reverse().join('.')+(d.medium==='printout'?' · Ausdruck':'');button.append(info);
+ for(const d of docs){const button=document.createElement('button');button.type='button';button.dataset.documentId=d.id;button.append(document.createTextNode(d.title));const info=document.createElement('small');info.textContent=Lore.info(d);button.append(info);
   button.addEventListener('click',()=>{documentSelection=d.id;documentReader.open({title:'Aus der Feldtasche',style:'paper',docIds:[d.id]},true,d.id);});list.append(button);}
 }
 function chooseInventorySection(section){inventorySection=section;renderInventory();}
@@ -1154,7 +1193,7 @@ function renderCellar(dt,distance){
  cellar.update(dt,{player,camera,playing:playing&&!gameOver,day:clamp((ambient.intensity-.016)/(.82-.016),0,1)});
  vermesserFx.style.opacity=0;hudText('area',cellar.area(player));hudText('flightHeight','');
  const heading=((player.yaw*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);
- Sound?.setMissingNo(null);if(playing&&soundEnabled)Sound?.update({night:journey.night,nightHouse:'cellar',x:C.stair.x,z:C.stair.z1,y:C.floor+1.68,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:distance>.001,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
+ Sound?.setMissingNo(null);if(playing&&soundEnabled)Sound?.update({night:journey.night,nightHouse:'cellar',hall:true,x:C.stair.x,z:C.stair.z1,y:C.floor+1.68,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:distance>.001,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
  flashlight.update(scene,camera,false);
  const world=cellar.mainScene(camera);renderer.setRenderTarget(null);
  if(!maskRoom.render(renderer,world,camera,dt,playing,spectator))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
@@ -1248,6 +1287,13 @@ function debugObstacle(kind){
 }
 // v123: a biosphere room, standing in its middle and looking down a corridor into the next room.
 // v124: debug jumps: a lump of rubble in the cellar hall, a factory plant to look at, the new radio.
+// v128: stand before Plane note n (1 to 10), looking down at it.
+function debugPlaneNote(n){
+ if(!ready||gameOver)return;const p=Lore.placements.find(q=>q.id==='PLN_'+String(n).padStart(2,'0'));if(!p)return;placeView('forest');
+ for(const d of [1.3,1.7,1])for(let k=0;k<8;k++){const a=k*Math.PI/4,x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d,y=L.walkHeight(x,z);
+  if(Number.isFinite(y)&&Math.abs(y-p.floor)<.4&&!blocked(x,z,y)){Object.assign(player,{x,z,walkY:y,yaw:Math.atan2(-(p.x-x),-(p.z-z)),pitch:-.9});walkCameraY=y+1.68;flora.refresh(x,z,0,true);updateCamera();start();findTarget();return;}}
+ start();
+}
 function debugCellarRubble(){
  if(!ready||gameOver)return;placeView('ruin');cellar.enterAt(player,'computer');
  const O=cellar.origin,c={x:player.x-O.x,z:player.z-O.z},list=cellar.rubble.filter(o=>o.top-cellar.FLOOR>.3).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z));
@@ -1329,7 +1375,11 @@ NovaPerformance.bind(()=>{
 function clearMovement(){jump.reset();if(worldBuilt)paeikeselinn.clearInput();lookControls.reset();keys.clear();joy.x=joy.y=joy.rise=0;player.vx=player.vy=player.vz=0;drag=null;$('stick').style.transform='';}
 function showNotice(message){$('notice').textContent=message;$('notice').style.opacity=1;clearTimeout(showNotice.timer);showNotice.timer=setTimeout(()=>{$('notice').style.opacity=0;},3400);}
 function equipmentNotice(message){document.body.classList.add('equipment-notice');showNotice(message);clearTimeout(equipmentNotice.timer);equipmentNotice.timer=setTimeout(()=>document.body.classList.remove('equipment-notice'),3400);}
-function capture(){if(touch)return;try{const promise=canvas.requestPointerLock();promise?.catch?.(()=>{});}catch(e){}}
+// v129: the mouse reaches the view as raw input (unadjustedMovement), without the system's
+// pointer acceleration, unless WINDOWS-BESCHLEUNIGUNG is switched on. Browsers without raw
+// pointer lock reject the option; the plain lock follows.
+function capture(){if(touch)return;const raw=!lookControls.settings.osAccel,plain=()=>{try{canvas.requestPointerLock()?.catch?.(()=>{});}catch(e){}};
+ try{const promise=raw?canvas.requestPointerLock({unadjustedMovement:true}):canvas.requestPointerLock();promise?.catch?.(err=>{if(raw&&err?.name==='NotSupportedError')plain();});}catch(e){if(raw)plain();}}
 function updateAudioUi(){const a=Sound?.getState();$('sound').textContent='SOUND: '+(soundEnabled?'ON':'OFF');$('sound').setAttribute('aria-pressed',String(soundEnabled));const audible=a?.titlePlaying&&a.mode==='menu'&&a.enabled&&a.musicVolume>0;$('titleMusic').textContent=a?.failures.includes('main-theme')?'TITLE THEME UNAVAILABLE':audible?'TITLE THEME PLAYING':'PLAY TITLE THEME';$('titleMusic').setAttribute('aria-pressed',String(!!audible));$('audioStatus').textContent=a?.failures.length?'Some audio could not load. Wind ambience remains available.':'';}
 function audioStart(){try{if(!Sound?.init())throw new Error('Audio unavailable');Sound.setMode(playing?'world':observation?'observation':'menu');Sound.setEnabled(true);if(worldBuilt)maskRoom.activateAudio();}catch(e){soundEnabled=false;Sound?.setEnabled(false);}updateAudioUi();}
 function audioStop(){maskRoom.mute();Sound?.setEnabled(false);updateAudioUi();}
@@ -1425,6 +1475,10 @@ function observeNight(id){start();if(!ready||gameOver)return;if(!journey.night)d
  add('KELLER · FABRIK · RADIO','FABRIK · PFLANZE VOR MIR',debugFactoryPlant);
  add('KELLER · FABRIK · RADIO','SÄGEWERK · RADIO',()=>debugRadio('radio-sawmill'));
  add('KELLER · FABRIK · RADIO','WOHNBLOCK · RADIO',()=>debugRadio(S.radios.find(r=>r.zone==='housing')?.id));
+ // v128: the ten Plane notes where they lie, and the factory with its Interlude.
+ for(let n=1;n<=10;n++)add('PLANE-ZETTEL · FABRIKMUSIK','ZETTEL '+n+' · '+(Lore.places[Lore.byId.get('PLN_'+String(n).padStart(2,'0')).landmark]||'').toUpperCase(),()=>debugPlaneNote(n));
+ add('PLANE-ZETTEL · FABRIKMUSIK','FABRIK · INTERLUDE',()=>{if(!ready||gameOver)return;placeView('ruin');start();});
+ add('PLANE-ZETTEL · FABRIKMUSIK','FABRIK · TREPPE ZUM KELLER (DOOM, HALL)',()=>debugCellar('stair'));
  add('NOOSPHERE','WALD · NOOSPHERE JETZT',()=>{if(!ready||gameOver)return;placeView('forest');start();Sound?.forestNow?.('noosphere');});
  add('NOOSPHERE','BIOSPHÄRE · NOOSPHERE',debugCorridorView);
  add('BIOSPHÄRE · TAEVATEE','BIOSPHÄRE · BLICK IN DEN NÄCHSTEN GANG',debugCorridorView);
@@ -1934,7 +1988,7 @@ for(const root of [scene,visions.group])root.traverse(o=>{if(o.material)for(cons
  for(let i=0;i<a.length;i+=3){const x=a[i],y=a[i+1],z=a[i+2],l=Math.hypot(x,y,z);if(!(l>1e-6)||!Number.isFinite(l)){a[i]=0;a[i+1]=1;a[i+2]=0;changed=true;}}
  if(changed)n.needsUpdate=true;});}
 placeView('bridge');worldBuilt=true;earlyWarm();earlySunny();finishLoading();animate();
-const api={cam:()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,walkY:player.walkY,jump:jump.state.height,cellar:cellar.active,bunker:bunker.active}),sound:()=>Sound?.getState?.(),cellarRubble:()=>{debugCellarRubble();return{inside:cellar.active,x:player.x,z:player.z,walkY:player.walkY,yaw:player.yaw,rubble:cellar.rubble.length};},factoryPlant:()=>{debugFactoryPlant();return{nearest:nearest?{id:nearest.id,factory:!!nearest.factoryPlant}:null};},radio:id=>{debugRadio(id);return S.radios.find(r=>r.id===(id||'radio-sawmill'));},obstacles:()=>({count:groundObstacles.count,logs:groundObstacles.logs,top:groundObstacles.top(player.x,player.z),on:!!player.onObstacle,walkY:player.walkY,ground:L.walkHeight(player.x,player.z),jump:jump.state}),obstacleJump:kind=>{debugObstacle(kind);return api.obstacles();},corridorView:()=>{debugCorridorView();return biosphere.views;},bioViews:()=>biosphere.views,forestNow:id=>{Sound?.forestNow?.(id);return Sound?.getState?.().forestMusic;},readNote:()=>{const s=paperNotes.shownSheets[0];if(!s)return null;paperNotes.open({kind:'paperNote',sheet:s});return{seed:s.seed,shown:paperNotes.shownSheets.length};},noteState:()=>({open:paperNotes.isOpen,shown:paperNotes.shownSheets.length,saved:noteCollection.list().length}),xen:()=>({...xenLevel.state,doors:xenDoors.list,creep:{time:vcr.creepTime,k:vcr.creep,mode:vcr.mode},fx:{on:!!xenFx?.drawn,frames:xenFx?.frames||0}}),sunnyWant:w=>{debugSunnyWant(w);return true;},setCreep:t=>{vcr.creepTime=t;return vcr.creepTime;},leaveXen:()=>{leaveXen();return true;},xenDoorHere:()=>paeikeselinn.inTown?xenDoors.force(paeikeselinn.world,player.x,player.z,player.yaw):null,stage:()=>({on:stageLoad.on,index:stageLoad.index,steps:stageLoad.steps.length,part:stageLoad.part}),over:()=>gameOver,taevatee:()=>taevatee.state,taevateeJump:mode=>{debugTaevatee(mode==='edge'?()=>taevatee.stepOff():mode>0?()=>taevatee.fallFrom(mode):null);return true;},passageRoom:()=>{debugPassageRoom();const p=biosphere.passage;return p&&{x:p.x,z:p.z,wall:p.wall,u:p.u,player:{x:player.x,z:player.z,yaw:player.yaw}};},viewIna:(side=-1)=>{if(!ready||gameOver)return null;placeView('forest');const a=ina.actor,x=a.x+side*Math.sin(a.yaw)*2.2,z=a.z+side*Math.cos(a.yaw)*2.2;Object.assign(player,{x,z,walkY:T.height(x,z),yaw:Math.atan2(x-a.x,z-a.z),pitch:-.05});start();updateCamera();return{x:a.x,z:a.z};},jumpToFaceTree:()=>{debugFaceTree();return api.getState();},faceTree:()=>faceTree.spot&&{...faceTree.spot,built:!!faceTree.model},setBroadcastTime:t=>{broadcastTime=Math.max(0,+t||0);return{...interference.broadcast};},jumpToPaeikeselinn:()=>{debugPaeikeselinn();return api.getState();},jumpToApartmentRoof:()=>{debugHouseRoof();return api.getState();},jumpToStairs:()=>{debugStairs();return api.getState();},jumpToField:()=>{debugField();return api.getState();},setNight:()=>{debugNight();return api.getState();},registerNpcCamera,setNpcSpectator,getState:()=>({performance:NovaPerformance.state,forestMotes:forestMotes.state,mask:maskRoom.state,paeikeselinn:paeikeselinn.state,missingno:missingno.state,biosphere:biosphere.state,biosphereBridge:{x:L.biosphereBridge.x,z:L.biosphereBridge.z,x0:L.biosphereBridge.x0,x1:L.biosphereBridge.x1},escapeEnding:escapeEnding?.state||{active:false},nightHouse:nightHouse.state,nightEntities:nightEntities.state,journey:{...journey,objective:journeyObjective()},bridge:{x:L.bridge.x,z:L.bridge.z,x0:L.bridge.x0,x1:L.bridge.x1,width:L.bridge.width},radioStation:{x:L.tower.x,z:L.tower.z,...towerTravel.state},flashlight:flashlight.state,eyeRoom:eyeRooms?.active?eyeRooms.room.getState():null,equipment:fieldKit.state,apartmentPickups:apartmentPickups.state,apartmentToys:apartmentToys.state,apartmentEvents:apartmentEvents.state,kopffuessler:kopffuessler.state,ready,playing,gameOver,ending,mushroomOpen,ina:{...ina.state,newHead:!!ina.actor.head},karinNewHead:!!apartmentEvents.karin.group.getObjectByName('KarinReferenceHead'),dialogue:inaDialogue.state,wallAI:{present:factoryTravel.current.wallAI,actors:factoryVisuals.maze.wallActors.map(a=>({path:a.path,anchor:a.anchor.toArray(),scale:a.scale}))},wildlife:wildlife.state,mazeEncounter:mazeEncounter.state,fixation:interference.focus.state,visions:visions.state,view,spectator,flySpectator,animalSpectator,inaSpectator,npcSpectator,npcTargets:[...npcTargets.values()].map(t=>({id:t.id,name:t.name})),crosshairEnabled,jump:jump.state,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},vermesser:{x:vermesser.x,z:vermesser.z,yaw:vermesser.yaw,visible:vermesser.visible,gaze:vermesser.gaze,dying:vermesser.dying,brain:vermesser.brainOut,encounter:vermesser.encounter},location:{x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+player.walkY.toFixed(2),cameraHeight:+camera.position.y.toFixed(2)},world:{...T.WORLD},settlements:{apartments:S.apartments.length,floors:S.housing.levels,stairs:S.cores.length,roofAccess:true,radios:S.radios.length,radiosOn:S.radios.filter(r=>r.on).map(r=>r.number),stations:S.radios.filter(r=>r.on).map(r=>({apartment:r.number,frequency:S.radioLabel(r)})),housing:{x:S.housing.x,z:S.housing.z},sawmill:{x:S.mill.x,z:S.mill.z}},factory:factoryTravel.sample(player.x,camera.position.y,player.z),area:$('area').textContent,quality,mouse:lookControls.settings,audio:Sound?.getState(),observed:[...found],inventory:inventory.state,inventoryOpen,documents:{collected:documentCollection.list().map(d=>d.id),open:documentReader.currentId,persistent:documentCollection.persistent},mushrooms:{species:M.species.length,counts:forage.counts},gatherTarget:gatherTarget?{id:gatherTarget.id,uid:gatherTarget.uid}:null,target:nearest?{id:nearest.id,name:nearest.kind==='gasmask'||nearest.kind==='maskDoor'?nearest.label:nearest.kind==='document'?nearest.title:nearest.kind==='radio'?S.radioLabel(nearest):nearest.kind==='wall'?'Wall intelligence':nearest.kind==='ina'?'Ina':nearest.kind==='apartmentPickup'?nearest.de:nearest.kind==='flashlight'?'Taschenlampe':['karin','vodka','binocular'].includes(nearest.kind)?nearest.kind:(M.byId.get(nearest.id)||F.byId.get(nearest.id))?.de}:null,trees:population.trees.length,species:taxa.length,models:floraModels.models.size,plants:population.records.length,activePlants:flora.stats.visible,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,assetErrors:assetErrors.slice()}),
+const api={cam:()=>({x:camera.position.x,y:camera.position.y,z:camera.position.z,walkY:player.walkY,jump:jump.state.height,cellar:cellar.active,bunker:bunker.active,yaw:player.yaw,pitch:player.pitch}),sound:()=>Sound?.getState?.(),planeNote:n=>{debugPlaneNote(n);return{x:player.x,z:player.z,walkY:player.walkY,target:nearest?.id||nearest?.kind||null};},readPlaneNote:n=>{const id='PLN_'+String(n).padStart(2,'0');documentReader.open({title:Lore.byId.get(id).title,style:'paper',docIds:[id]},false,id);return id;},cellarRubble:()=>{debugCellarRubble();return{inside:cellar.active,x:player.x,z:player.z,walkY:player.walkY,yaw:player.yaw,rubble:cellar.rubble.length};},factoryPlant:()=>{debugFactoryPlant();return{nearest:nearest?{id:nearest.id,factory:!!nearest.factoryPlant}:null};},radio:id=>{debugRadio(id);return S.radios.find(r=>r.id===(id||'radio-sawmill'));},obstacles:()=>({count:groundObstacles.count,logs:groundObstacles.logs,top:groundObstacles.top(player.x,player.z),on:!!player.onObstacle,walkY:player.walkY,ground:L.walkHeight(player.x,player.z),jump:jump.state}),obstacleJump:kind=>{debugObstacle(kind);return api.obstacles();},corridorView:()=>{debugCorridorView();return biosphere.views;},bioViews:()=>biosphere.views,forestNow:id=>{Sound?.forestNow?.(id);return Sound?.getState?.().forestMusic;},readNote:()=>{const s=paperNotes.shownSheets[0];if(!s)return null;paperNotes.open({kind:'paperNote',sheet:s});return{seed:s.seed,shown:paperNotes.shownSheets.length};},noteState:()=>({open:paperNotes.isOpen,shown:paperNotes.shownSheets.length,saved:noteCollection.list().length}),xen:()=>({...xenLevel.state,doors:xenDoors.list,creep:{time:vcr.creepTime,k:vcr.creep,mode:vcr.mode},fx:{on:!!xenFx?.drawn,frames:xenFx?.frames||0}}),sunnyWant:w=>{debugSunnyWant(w);return true;},setCreep:t=>{vcr.creepTime=t;return vcr.creepTime;},leaveXen:()=>{leaveXen();return true;},xenDoorHere:()=>paeikeselinn.inTown?xenDoors.force(paeikeselinn.world,player.x,player.z,player.yaw):null,stage:()=>({on:stageLoad.on,index:stageLoad.index,steps:stageLoad.steps.length,part:stageLoad.part}),over:()=>gameOver,taevatee:()=>taevatee.state,taevateeJump:mode=>{debugTaevatee(mode==='edge'?()=>taevatee.stepOff():mode>0?()=>taevatee.fallFrom(mode):null);return true;},passageRoom:()=>{debugPassageRoom();const p=biosphere.passage;return p&&{x:p.x,z:p.z,wall:p.wall,u:p.u,player:{x:player.x,z:player.z,yaw:player.yaw}};},viewIna:(side=-1)=>{if(!ready||gameOver)return null;placeView('forest');const a=ina.actor,x=a.x+side*Math.sin(a.yaw)*2.2,z=a.z+side*Math.cos(a.yaw)*2.2;Object.assign(player,{x,z,walkY:T.height(x,z),yaw:Math.atan2(x-a.x,z-a.z),pitch:-.05});start();updateCamera();return{x:a.x,z:a.z};},jumpToFaceTree:()=>{debugFaceTree();return api.getState();},faceTree:()=>faceTree.spot&&{...faceTree.spot,built:!!faceTree.model},setBroadcastTime:t=>{broadcastTime=Math.max(0,+t||0);return{...interference.broadcast};},jumpToPaeikeselinn:()=>{debugPaeikeselinn();return api.getState();},jumpToApartmentRoof:()=>{debugHouseRoof();return api.getState();},jumpToStairs:()=>{debugStairs();return api.getState();},jumpToField:()=>{debugField();return api.getState();},setNight:()=>{debugNight();return api.getState();},registerNpcCamera,setNpcSpectator,getState:()=>({performance:NovaPerformance.state,forestMotes:forestMotes.state,mask:maskRoom.state,paeikeselinn:paeikeselinn.state,missingno:missingno.state,biosphere:biosphere.state,biosphereBridge:{x:L.biosphereBridge.x,z:L.biosphereBridge.z,x0:L.biosphereBridge.x0,x1:L.biosphereBridge.x1},escapeEnding:escapeEnding?.state||{active:false},nightHouse:nightHouse.state,nightEntities:nightEntities.state,journey:{...journey,objective:journeyObjective()},bridge:{x:L.bridge.x,z:L.bridge.z,x0:L.bridge.x0,x1:L.bridge.x1,width:L.bridge.width},radioStation:{x:L.tower.x,z:L.tower.z,...towerTravel.state},flashlight:flashlight.state,eyeRoom:eyeRooms?.active?eyeRooms.room.getState():null,equipment:fieldKit.state,apartmentPickups:apartmentPickups.state,apartmentToys:apartmentToys.state,apartmentEvents:apartmentEvents.state,kopffuessler:kopffuessler.state,ready,playing,gameOver,ending,mushroomOpen,ina:{...ina.state,newHead:!!ina.actor.head},karinNewHead:!!apartmentEvents.karin.group.getObjectByName('KarinReferenceHead'),dialogue:inaDialogue.state,wallAI:{present:factoryTravel.current.wallAI,actors:factoryVisuals.maze.wallActors.map(a=>({path:a.path,anchor:a.anchor.toArray(),scale:a.scale}))},wildlife:wildlife.state,mazeEncounter:mazeEncounter.state,fixation:interference.focus.state,visions:visions.state,view,spectator,flySpectator,animalSpectator,inaSpectator,npcSpectator,npcTargets:[...npcTargets.values()].map(t=>({id:t.id,name:t.name})),crosshairEnabled,jump:jump.state,camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},vermesser:{x:vermesser.x,z:vermesser.z,yaw:vermesser.yaw,visible:vermesser.visible,gaze:vermesser.gaze,dying:vermesser.dying,brain:vermesser.brainOut,encounter:vermesser.encounter},location:{x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+player.walkY.toFixed(2),cameraHeight:+camera.position.y.toFixed(2)},world:{...T.WORLD},settlements:{apartments:S.apartments.length,floors:S.housing.levels,stairs:S.cores.length,roofAccess:true,radios:S.radios.length,radiosOn:S.radios.filter(r=>r.on).map(r=>r.number),stations:S.radios.filter(r=>r.on).map(r=>({apartment:r.number,frequency:S.radioLabel(r)})),housing:{x:S.housing.x,z:S.housing.z},sawmill:{x:S.mill.x,z:S.mill.z}},factory:factoryTravel.sample(player.x,camera.position.y,player.z),area:$('area').textContent,quality,mouse:lookControls.settings,audio:Sound?.getState(),observed:[...found],inventory:inventory.state,inventoryOpen,documents:{collected:documentCollection.list().map(d=>d.id),open:documentReader.currentId,persistent:documentCollection.persistent},mushrooms:{species:M.species.length,counts:forage.counts},gatherTarget:gatherTarget?{id:gatherTarget.id,uid:gatherTarget.uid}:null,target:nearest?{id:nearest.id,name:nearest.kind==='gasmask'||nearest.kind==='maskDoor'?nearest.label:nearest.kind==='document'?nearest.title:nearest.kind==='radio'?S.radioLabel(nearest):nearest.kind==='wall'?'Wall intelligence':nearest.kind==='ina'?'Ina':nearest.kind==='apartmentPickup'?nearest.de:nearest.kind==='flashlight'?'Taschenlampe':['karin','vodka','binocular'].includes(nearest.kind)?nearest.kind:(M.byId.get(nearest.id)||F.byId.get(nearest.id))?.de}:null,trees:population.trees.length,species:taxa.length,models:floraModels.models.size,plants:population.records.length,activePlants:flora.stats.visible,triangles:renderer.info.render.triangles,drawCalls:renderer.info.render.calls,assetErrors:assetErrors.slice()}),
  talk:()=>{findTarget();if(!playing||spectator||nearest?.kind!=='ina')throw new Error('Look at Ina nearby while walking.');inaDialogue.open();return api.getState();},
  setInaSpectator:on=>{if(typeof on!=='boolean')throw new Error('enabled must be a boolean');setInaSpectator(on);return api.getState();},
  setAnimalSpectator:index=>{if(!Number.isInteger(index)||index< -1||index>=wildlife.animals.length)throw new Error('Choose 0–2 for deer, 3 for the bear, 4 for the fox, 5–9 for hares, or -1 to return.');setAnimalSpectator(index);return api.getState();},

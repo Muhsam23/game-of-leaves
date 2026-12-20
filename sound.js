@@ -8,7 +8,12 @@ const backroomPlaylists={main:['backroom-ocean','backroom-marmolata'],lower:['ba
 const allBackroomTracks=['backroom-ocean','backroom-marmolata','backroom-black-hole'];
 const nightTracks=['night-taiga','night-catatonia','night-shore'];
 const houseTracks={interior:'night-plattenbau',roof:'night-roof-interlude',paeikeselinn:'paikeselinn_theme'};
-const slowTracks=new Set([...nightTracks,...Object.values(houseTracks)]);
+// v128: the factory no longer plays the Doom score. Above ground a quiet, slightly glitchy Interlude runs
+// (assets/audio/factory-interlude.mp3, built by scripts/build-factory-interlude.py from the complete
+// Interlude recording: 30 playback faults in 2:37, the rest untouched). The Doom score starts on the stair
+// down to the cellar, at its old level, and there it stands in the hall: see hallImpulse().
+const factoryInterludeId='factory-interlude',factoryInterludeLevel=.11;
+const slowTracks=new Set([...nightTracks,...Object.values(houseTracks),factoryInterludeId]);
 const forestMeltingId='forest-melting-point',forestMeltingFade=12;
 // v123: "Noosphere" (the author's song, assets/audio/noosphere.mp3, 6:11) takes the title theme's place in the
 // forest: after the same wait it fades in slowly (forestMeltingFade) and then runs to its end, alternating with
@@ -23,7 +28,7 @@ const isForestSong=id=>Object.hasOwn(forestSongs,id);
 const recordedRadioIds=['radio-german-numbers','radio-czech-lady','radio-saturn','radio-ste-005','radio-ste-006','radio-ste-007','radio-ste-008'];
 const stationFiles={'radio-german-numbers':'radio-german-numbers.mp3','radio-czech-lady':'radio-czech-lady.mp3','radio-saturn':'saturn.mp3'};
 const stationTrim={'radio-german-numbers':.78,'radio-czech-lady':.95};
-const audioFiles={...stationFiles,[noosphereId]:'noosphere.mp3'};
+const audioFiles={...stationFiles,[noosphereId]:'noosphere.mp3',[factoryInterludeId]:'factory-interlude.mp3'};
 const streamedTracks=new Set([...slowTracks,'backroom-black-hole',forestMeltingId,noosphereId,...recordedRadioIds]);
 const natureTracks=new Set(['night-taiga','night-shore']);
 // v94: the recorded Vermesser scream (made by the player's author); since v104 the only one.
@@ -238,6 +243,28 @@ function setLowerNoise(amount){
 // across open country: it arrives late (about 3 ms per metre), loses its highs with distance,
 // and comes back from slopes, trees and buildings as scattered echoes and a dark tail.
 let megaphone=null,megaTap=null;
+// v128: the hall under the factory is absurdly large, and the Doom score sounds like it: a reverb of about
+// ten seconds whose tail grows darker, with single late returns from far walls and pillars (up to 1.7 s).
+// The impulse response has unit energy per channel; with this score it comes out 2.1 times as loud as the
+// dry sound (measured), so dry .38 and wet .435 together keep the level the cellar had before.
+let doomBus=null,doomDry=null,cellarHall=null;
+const hallMix={dry:.38,wet:.435};
+function hallImpulse(){
+ const rate=ac.sampleRate,len=Math.floor(rate*14),b=ac.createBuffer(2,len,rate),pre=Math.floor(rate*.07);
+ for(let c=0;c<2;c++){const d=b.getChannelData(c);
+  for(let k=0;k<16;k++){const t=.09+Math.pow(Math.random(),1.3)*1.6,i=Math.floor(t*rate),a=(Math.random()<.5?-1:1)*.9*Math.exp(-t/1.1);
+   for(let j=0;j<rate*.012&&i+j<len;j++)d[i+j]+=a*(Math.random()*2-1)*Math.exp(-j/(rate*.003));}
+  let lp=0,sum=0;
+  for(let i=pre;i<len;i++){const t=(i-pre)/rate,coef=.04+.55*Math.exp(-t/1.2);lp+=((Math.random()*2-1)*Math.exp(-t/1.8)*smooth(0,.25,t)-lp)*coef;d[i]+=lp*2.2;}
+  for(let i=0;i<len;i++)sum+=d[i]*d[i];const k=1/Math.sqrt(sum||1);for(let i=0;i<len;i++)d[i]*=k;
+ }
+ return b;
+}
+function ensureCellarHall(){
+ if(cellarHall||!ac||!doomBus||!ac.createConvolver)return cellarHall;
+ try{const conv=ac.createConvolver(),wet=ac.createGain();conv.normalize=false;conv.buffer=hallImpulse();wet.gain.value=0;doomBus.connect(conv);conv.connect(wet);wet.connect(scoreBus);cellarHall={conv,wet};}catch(e){cellarHall=null;}
+ return cellarHall;
+}
 function megaphoneEcho(){
  const rate=ac.sampleRate,len=Math.floor(rate*3.8),b=ac.createBuffer(2,len,rate);
  for(let c=0;c<2;c++){const d=b.getChannelData(c);
@@ -409,6 +436,9 @@ function init(){
  ensureMachineReceiver();
  scoreGate=ac.createGain();scoreGate.gain.value=0;scoreGate.connect(master);
  scoreBus=ac.createGain();scoreBus.gain.value=musicVolume*scoreLevel;scoreBus.connect(scoreGate);
+ // v128: the Doom score has its own bus, dry here; the cellar's hall hangs on it (built a moment after the
+ // first click in the menu, where the 14 seconds of impulse response cost no frame of the game).
+ doomBus=ac.createGain();doomDry=ac.createGain();doomBus.connect(doomDry);doomDry.connect(scoreBus);setTimeout(ensureCellarHall,1500);
  menuGain=ac.createGain();menuGain.gain.value=0;menuGain.connect(master);
  worldTitleGain=ac.createGain();worldTitleGain.gain.value=0;worldTitleGain.connect(master);
  prepareTitle();const titleSource=ac.createMediaElementSource(title);titleSource.connect(menuGain);titleSource.connect(worldTitleGain);
@@ -538,6 +568,11 @@ function update(state,dt){
  // Decode the receiver before the first visual warning, without playing it early.
  if(m.preloadEntity)loadLayer('entity-static',scoreBus);
  mixLayer('entity-static',m.entityStatic,scoreBus);
+ // v128: near the stair opening the Doom score is decoded ahead, so it is there on the first step down.
+ const stair=window.NovaFactory?.stair,hallOn=houseZone==='cellar'&&!!state.hall;
+ if(stair&&m.insideFactory&&Math.hypot(state.x-stair.x,state.z-(stair.z0+stair.z1)/2)<16){loadLayer('factory-residue',doomBus).lastUse=clock;ensureCellarHall();}
+ if(hallOn)ensureCellarHall();
+ if(doomDry){target(doomDry.gain,hallOn&&cellarHall?hallMix.dry:1,.5);if(cellarHall)target(cellarHall.wet.gain,hallOn?hallMix.wet:0,.5);}
  // Decode the long recording while crossing the computer room, before the passage.
  if(m.insideFactory)loadLayer('backroom-shortwave',scoreBus);
  setLowerNoise(state.factory?.labyrinth&&state.factory.level<0?1:state.nightHouse==='interior'?state.houseStatic||0:0);
@@ -555,9 +590,11 @@ function update(state,dt){
  for(const [zone,id]of Object.entries(houseTracks))mixLayer(id,houseZone===zone&&musicLive()?.20*(zone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):1):0,scoreBus,2.8);
  syncStreamedLayers();
  mixLayer('radio-air',(nightWorld||bioActive?0:m.radio)*(.62+.38*smooth(-.5,.8,Math.sin(clock*.13)+.35*Math.sin(clock*.41))),scoreBus);
- let fracture=0;
- for(const id of scoreIds){const weight=bioActive?0:(houseZone?(houseZone==='cellar'&&id==='factory-residue'?1:0):nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);if(id==='factory-residue')fracture=weight*budget*depth*.44;}
- mixLayer('factory-fracture',fracture,scoreBus);
+ for(const id of scoreIds){const weight=bioActive?0:(houseZone?(houseZone==='cellar'&&id==='factory-residue'?1:0):nightWorld?(id==='shore-memory'?coastal*nightGain:0):m.zones[id])*(1-m.backroomRadio),depth=id==='factory-residue'?m.strength:0,budget=id==='shore-memory'?.22:id==='fen-memory'?.105:.14;
+  // v128: the factory's zone above ground belongs to the Interlude (quieter towards the passage, as the
+  // Doom score was; its slowed second track is gone). Doom plays below only: in the cellar and the bunker.
+  if(id==='factory-residue'){mixLayer(factoryInterludeId,houseZone?0:weight*factoryInterludeLevel*(1-depth*.44),scoreBus);mixLayer(id,houseZone?weight*budget:0,doomBus);continue;}
+  mixLayer(id,weight*budget*(1-depth*.44),scoreBus,nightWorld?2.8:undefined);}
 }
   // v102: 'carpet' and 'indoor' are the steps inside the night house. The house silences the
   // world bus (wind, birds, forest steps), so these go to the effects bus: soft and dull.
@@ -700,7 +737,7 @@ function tuneReception(channels,level){
  target(r.whistleGain.gain,level*((p.wl||0)+sweep*.05),sweep?.04:.4);
  target(r.humGain.gain,level*p.hum,.4);
 }
-function getState(){return{titleBlocked,machineRadio:machineReceiver?.getState()||null,missingNo:{intensity:missingNoStrength,initialized:!!missingNo},forestMusic:{track:forestTrack,active:meltingActive,wait:worldTitleWait,eligible:worldTitleEligible,time:layers.get(forestTrack)?.media.currentTime||0},noosphere:{biosphere:bioActive,playing:!!layers.get(noosphereId)?.source,loop:!!layers.get(noosphereId)?.media.loop,time:layers.get(noosphereId)?.media.currentTime||0,duration:layers.get(noosphereId)?.media.duration||0,gain:layers.get(noosphereId)?.gain.gain.value||0},nightHouse:{zone:houseZone,track:houseTracks[houseZone]||null,interiorTime,scoreFade:houseZone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):null,tube:tube?tube.out.gain.value:0},figureSound:{...figureWanted,noiseGain:figureNoise?figureNoise.noise.gain.value:0},night:{active:nightActive,elapsed:nightElapsed,coast:nightCoast},backroomZone,backroomPlaylist:[...backroomTracks],backroomTrack:backroomTracks[backroomTrack],ready,enabled,mode,hidden,context:ac?.state||'uninitialized',titleLoaded,titlePlaying:!!title&&!title.paused&&ac?.state==='running',titleTime:title?.currentTime||0,worldVolume,musicVolume,clock,worldTitle:{active:worldTitleActive,eligible:worldTitleEligible,wait:worldTitleWait,time:mode==='menu'?worldTitleTime:title?.currentTime||0},spatial:lastMix,failures:[...failures],layers:[...layers.values()].map(l=>({id:l.id,loaded:l.media?!l.pending:!!l.buffer,playing:!!l.source,target:l.wanted,streamed:!!l.media,category:natureTracks.has(l.id)||radioIds.includes(l.id)?'world':'music'}))};}
+function getState(){return{titleBlocked,cellarHall:{built:!!cellarHall,dry:doomDry?doomDry.gain.value:1,wet:cellarHall?cellarHall.wet.gain.value:0},machineRadio:machineReceiver?.getState()||null,missingNo:{intensity:missingNoStrength,initialized:!!missingNo},forestMusic:{track:forestTrack,active:meltingActive,wait:worldTitleWait,eligible:worldTitleEligible,time:layers.get(forestTrack)?.media.currentTime||0},noosphere:{biosphere:bioActive,playing:!!layers.get(noosphereId)?.source,loop:!!layers.get(noosphereId)?.media.loop,time:layers.get(noosphereId)?.media.currentTime||0,duration:layers.get(noosphereId)?.media.duration||0,gain:layers.get(noosphereId)?.gain.gain.value||0},nightHouse:{zone:houseZone,track:houseTracks[houseZone]||null,interiorTime,scoreFade:houseZone==='interior'?smooth(interiorScore.start,interiorScore.full,interiorTime):null,tube:tube?tube.out.gain.value:0},figureSound:{...figureWanted,noiseGain:figureNoise?figureNoise.noise.gain.value:0},night:{active:nightActive,elapsed:nightElapsed,coast:nightCoast},backroomZone,backroomPlaylist:[...backroomTracks],backroomTrack:backroomTracks[backroomTrack],ready,enabled,mode,hidden,context:ac?.state||'uninitialized',titleLoaded,titlePlaying:!!title&&!title.paused&&ac?.state==='running',titleTime:title?.currentTime||0,worldVolume,musicVolume,clock,worldTitle:{active:worldTitleActive,eligible:worldTitleEligible,wait:worldTitleWait,time:mode==='menu'?worldTitleTime:title?.currentTime||0},spatial:lastMix,failures:[...failures],layers:[...layers.values()].map(l=>({id:l.id,loaded:l.media?!l.pending:!!l.buffer,playing:!!l.source,target:l.wanted,streamed:!!l.media,category:natureTracks.has(l.id)||radioIds.includes(l.id)?'world':'music'}))};}
 // v123: debug: start the forest's next song now (Noosphere, or Melting Point).
 function forestNow(id=noosphereId){if(!isForestSong(id))return;if(meltingActive){const l=layers.get(forestTrack);if(l&&!(forestTrack===noosphereId&&bioActive)){stopLayer(l);l.wanted=0;}meltingActive=false;}forestTrack=id;worldTitleWait=0;forestCycleStarted=true;updateBuses();signal();}
 function resetWorld(){machineReceiver?.update(null,false);resetMissingNo();forestTrack=noosphereId;meltingActive=false;bioActive=false;forestCycleStarted=false;backroomTracks=backroomPlaylists.main;backroomZone=null;houseZone=null;interiorTime=0;figureWanted={noise:0,crackle:0,at:-1};nightElapsed=0;nightActive=false;nightCoast=0;backroomTrack=0;backroomWanted=0;worldTitleActive=false;worldTitleEligible=false;worldTitleWait=120;worldTitleTime=0;for(const l of layers.values()){l.wanted=0;stopLayer(l);if(l.media){l.media.src='';l.mediaNode.disconnect();}l.gain.disconnect();l.pan?.disconnect();}layers.clear();clock=0;lastMix=null;updateBuses();}

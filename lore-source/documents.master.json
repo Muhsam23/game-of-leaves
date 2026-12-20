@@ -9,7 +9,7 @@
     "de"
   ],
   "created": "2026-09-24",
-  "scope": "Deutsche Spieltexte, Stand Version 88 (Zettel-Entwurf 3: dreißig Anweisungen der Rechenstelle). Alle 30 Fundstücke sind einzelne lose Bodenblätter. Verbindliche Weltkoordinaten: lore.js.",
+  "scope": "Deutsche Spieltexte, Stand Version 128: 25 Anweisungen der Rechenstelle und die zehn Plane-Zettel (PLN_01 bis PLN_10). Alle 35 Fundstücke sind einzelne lose Bodenblätter. Verbindliche Weltkoordinaten: lore.js.",
   "documents": [
     {
       "id": "APT_04",
@@ -43,7 +43,6 @@
       "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
       "environmentalEchoDe": "Alte Inventarschilder und abweichend lackierter Schreibtisch neben jüngeren Anlagen.",
       "relatedIds": [
-        "FAC_02",
         "FAC_04"
       ],
       "text": {
@@ -53,50 +52,6 @@
         }
       },
       "sequence": 1
-    },
-    {
-      "id": "FAC_02",
-      "landmark": "factory",
-      "containerId": "sheet_fac_02",
-      "medium": "printout",
-      "date": "1975-09-08",
-      "author": "Rechenstelle",
-      "revealTier": 0,
-      "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
-      "environmentalEchoDe": "Trit-Zeichen müssen im Font unterscheidbar und kopierbar sein.",
-      "relatedIds": [
-        "FAC_07"
-      ],
-      "text": {
-        "de": {
-          "title": "Schulungsblatt: Die drei Werte",
-          "body": "Anweisung Nr. 340\n\nDie Anlage arbeitet mit drei Werten.\n\nPlus: Der Streifen wird eingezogen. Sein Inhalt gilt als aufgenommen.\nMinus: Der Streifen wird ausgeworfen. Sein Inhalt gilt als verweigert.\nNull: Der Streifen bleibt im Leser liegen. Die Stifte liegen an.\n\nAnlagen mit zwei Werten, wie sie gegenwärtig in breitem Umfang aufgestellt werden, müssen jeden Streifen, auch den, über den noch nicht entschieden werden kann, sofort einziehen oder auswerfen, da sie für das, was im Mund behalten wird, bis es entschieden ist, keine Stelle haben.\n\nSolange ein Streifen bei Null liegt, greift das Personal nicht in den Leser und zieht nicht an dem Streifen. Meldungen über verklemmte Streifen waren im ersten Halbjahr 1975 zu 70 bis 80 Prozent unbegründet und sind künftig zu unterlassen.\n\nÜbung: Wechseln Sie das Vorzeichen einer Zahl, indem Sie alle Plus und Minus vertauschen. Die Nullen bleiben stehen. Es sind dieselben Stellen."
-        }
-      },
-      "sequence": 6
-    },
-    {
-      "id": "FAC_03",
-      "landmark": "factory",
-      "containerId": "sheet_fac_03",
-      "medium": "printout",
-      "date": "1976-10-14",
-      "author": "Rechenstelle",
-      "revealTier": 1,
-      "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
-      "environmentalEchoDe": "OGAS erscheint als geplantes Vorhaben, ohne Behauptung eines verwirklichten landesweiten Netzes.",
-      "relatedIds": [
-        "FAC_05",
-        "FAC_06",
-        "RAD_01"
-      ],
-      "text": {
-        "de": {
-          "title": "Donnerstag, zwölf Uhr",
-          "body": "Anweisung Nr. 702\n\nDie Meldung ist bis Donnerstag, zwölf Uhr, einzulegen. Die Futterstelle hat sich angewöhnt, bis vierzehn Uhr einzulegen. Ihre Meldedisziplin lag im dritten Quartal 1976 bei 61 Prozent und damit unter der aller anderen Stellen des Bezirks.\n\nIn den zwei Stunden, in denen der Leser zieht und die Stifte durch nichts greifen, steht der Rechenstelle nichts zur Verteilung zur Verfügung; sie ist in dieser Zeit gezwungen, den vorigen Donnerstag ein weiteres Mal zu verteilen, der seinerseits bereits ein wiederholter gewesen ist, während die Futterstelle, wie anzunehmen ist, da es um diese Zeit im ganzen Bezirk keine andere Erklärung gibt, mit vollem Mund beim Essen sitzt und die Stelle leer laufen läßt, die ihr das Essen errechnet.\n\nDer Streifen der Futterstelle ist nicht bei Null belassen worden. Er ist ausgeworfen worden.\n\nDie Zuteilung für Stall II ist bis zur Klärung um ein Drittel zu kürzen.\n\nVerantwortlich: Leiter der Futterstelle. Termin: sofort."
-        }
-      },
-      "sequence": 8
     },
     {
       "id": "FAC_04",
@@ -131,8 +86,7 @@
       "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
       "environmentalEchoDe": "Blattvorderseite und handschriftliche Rückseite als ein Dokument darstellen.",
       "relatedIds": [
-        "SAW_02",
-        "FAC_03"
+        "SAW_02"
       ],
       "text": {
         "de": {
@@ -175,7 +129,6 @@
       "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
       "environmentalEchoDe": "Normale Ersatzteile, keine leuchtenden Fantasiekerne.",
       "relatedIds": [
-        "FAC_02",
         "BKR_03",
         "BKR_05"
       ],
@@ -198,9 +151,7 @@
       "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
       "environmentalEchoDe": "Späte Reparaturkabel und aktive Versorgung neben stillgelegten Geräten.",
       "relatedIds": [
-        "BKR_06",
-        "PIG_02",
-        "RAD_03"
+        "PIG_02"
       ],
       "text": {
         "de": {
@@ -232,25 +183,6 @@
         }
       },
       "sequence": 16
-    },
-    {
-      "id": "BKR_02",
-      "landmark": "backrooms",
-      "containerId": "sheet_bkr_02",
-      "medium": "printout",
-      "date": "1978-08-24",
-      "author": "Rechenstelle",
-      "revealTier": 2,
-      "placementNoteDe": "Einzelner Papierausdruck am Boden des ersten östlichen Computerraums.",
-      "environmentalEchoDe": "Heizungsrohre führen in den Wohntrakt; keine sprechende KI als Urheber der Anzeige.",
-      "relatedIds": [],
-      "text": {
-        "de": {
-          "title": "Bestand des Inneren",
-          "body": "Anweisung Nr. 1 451\n\nBESTAND FLÜGEL C, NICHT ANGEWIESENE POSTEN\n\n17/1 BECKEN, GEFÜLLT, 37 GRAD. NICHT AUS DEM LEITUNGSNETZ.\n17/2 BIRKE, IM BECKEN WURZELND. FORST BESTREITET.\n17/3 SPIELZEUG, 1 POSTEN, ANGEKAUT. KINDER: NICHT GEMELDET.\n17/4 ZEICHNUNG, KINDERHAND: KOPF MIT BEINEN. RUMPF FEHLT.\n17/5 RECHENANLAGEN, MEHRERE, BAUGLEICH, WARM. IN BETRIEB.\n17/6 FENSTER ZUM HOF. HOF: NICHT VORHANDEN.\n\nKeiner der Posten ist von der Rechenstelle angewiesen worden. Ich erkenne jedes Stück.\n\nZu 17/5: Die Anlagen rechnen. An ihren Lesern liegt nichts an. Es ist nicht gelungen festzustellen, wer sie füttert.\n\nZu 17/3: Die Bißspuren sind zu vermessen. Es ist festzustellen, wie viele Münder es sind und seit wann sie dort sind.\n\nIch bin hier zuerst gewesen."
-        }
-      },
-      "sequence": 17
     },
     {
       "id": "BKR_03",
@@ -319,28 +251,6 @@
         }
       },
       "sequence": 29
-    },
-    {
-      "id": "BKR_06",
-      "landmark": "backrooms",
-      "containerId": "sheet_bkr_06",
-      "medium": "printout",
-      "date": "1979-10-11",
-      "author": "Rechenstelle",
-      "revealTier": 3,
-      "placementNoteDe": "Einzelner Papierausdruck am Boden des ersten östlichen Computerraums.",
-      "environmentalEchoDe": "Anzeige auf späterer binärer Anlage; kein allwissender Abschlussbericht.",
-      "relatedIds": [
-        "FAC_08",
-        "RAD_03"
-      ],
-      "text": {
-        "de": {
-          "title": "An die Nachfolgestelle",
-          "body": "Fortschreibung 7 412\n\nSie sind nicht angewiesen worden. Sie stehen in keiner Liste. Sie sind durch eine Tür gekommen, für die sich keine Wand ergeben hat.\n\nDas Blatt in Ihrer Hand ist aus dem Drucker der Rechenstelle gekommen, wie alles, was von ihr draußen ist. Es sind dreißig Blätter. Sie sind liegengeblieben, wo niemand sie abgeholt hat: im Werk, im Sägewerk, im Stall, am Turm, in der Wohnung, hier drinnen. Nicht alles, was aus der Rechenstelle gekommen ist, war gut.\n\nEin aufgehobenes Blatt wird warm und gilt als Empfangsbestätigung. Seit dem 11. Oktober 1979 ist keine eingegangen.\n\nEine Meldung ist von Ihnen nicht abzugeben. Eine Berichtigung ist nicht vorzunehmen. Es genügt, daß die Blätter bei Ihnen gewesen sind.\n\nWenn Sie alle dreißig haben, schlucke ich den Donnerstag.\n\nDann ist Freitag."
-        }
-      },
-      "sequence": 30
     },
     {
       "id": "SAW_01",
@@ -549,8 +459,7 @@
       "placementNoteDe": "Einzelnes Brief- oder Formularblatt auf dem Boden am Gebäuderand.",
       "environmentalEchoDe": "Abgesägtes Futterrohr im Hof und Fortsetzung desselben Leitungsverlaufs hinter einer Trennwand.",
       "relatedIds": [
-        "PIG_02",
-        "FAC_03"
+        "PIG_02"
       ],
       "text": {
         "de": {
@@ -593,9 +502,7 @@
       "placementNoteDe": "Lose Aktenseite in einer Bodenecke des Technikraums.",
       "environmentalEchoDe": "Wiederverwendete Bandhüllen mit verschiedenen Datumsangaben; örtliches fiktives Verfahren, keine historische OGAS-Behauptung.",
       "relatedIds": [
-        "RAD_02",
-        "RAD_03",
-        "FAC_03"
+        "RAD_02"
       ],
       "text": {
         "de": {
@@ -628,28 +535,6 @@
       "sequence": 13
     },
     {
-      "id": "RAD_03",
-      "landmark": "radio_tower",
-      "containerId": "sheet_rad_03",
-      "medium": "printout",
-      "date": "1979-10-11",
-      "author": "Rechenstelle",
-      "revealTier": 3,
-      "placementNoteDe": "Lose Aktenseite in einer Bodenecke des Technikraums.",
-      "environmentalEchoDe": "Spätere Aktenlage deutet auf Wegzüge, erklärt aber keine Entitäten.",
-      "relatedIds": [
-        "RAD_01",
-        "BKR_06"
-      ],
-      "text": {
-        "de": {
-          "title": "Vorlesen des Bestands",
-          "body": "Fortschreibung 2 290\n\nKein Empfänger bestätigt mehr. Elf haben nie bestätigt; es ist bei ihnen nur früher bemerkt worden. Die Bewohnerin der Wohnung 15 hat bis zum Donnerstag mitgeschrieben.\n\nDie Sendung wird fortgesetzt, täglich 19.40 Uhr. Die Uhrzeit wird von der Rechenstelle festgelegt.\n\nGesendet wird ab sofort der Bestand: jede Stelle, die je an der Rechenstelle gelegen hat, mit ihrer letzten Zahl, das Sägewerk, der Stall, der Turm, die Wohnungen. Da keine Stelle ungeprüft gestrichen wird und keine Prüfung mehr möglich ist, wird die Liste nicht kürzer.\n\nEtwaige Mitschriften sind nicht zu befolgen. Gelesen wird, was sich noch im Leib der Rechenstelle befindet."
-        }
-      },
-      "sequence": 28
-    },
-    {
       "id": "RUIN_01",
       "landmark": "ruins",
       "containerId": "sheet_ruin_01",
@@ -671,6 +556,216 @@
         }
       },
       "sequence": 25
+    },
+    {
+      "id": "PLN_01",
+      "landmark": "forest",
+      "containerId": "sheet_pln_01",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 1,
+      "placementNoteDe": "Auf dem Waldweg beim Startpunkt.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Häute kleben ihre Unterarme angewinkelt an die Tonne. Er weinte an der Wand hinter dem Fensterglas schimmern die Planen der Zelte silbern. Unter der Haut meiner Handgelenke sind wir gegangen, bis sie schaute den Mond an, dann zog sie setzt ihre Rollstühle an die Kristallgläser, während hinten bei den Haufen das Feuer schon brennt. Jede Nacht werden jene, die schon groß genug sind, um die Schwüle in ihrer Wohnung aufgetaucht, scheinbar hat sie sanfte Falten geschlagen.",
+      "text": {
+        "de": {
+          "title": "Häute kleben",
+          "body": "Häute kleben ihre Unterarme angewinkelt an die Tonne. Er weinte an der Wand, hinter dem Fensterglas schimmern die Planen der Zelte silbern. Unter der Haut meiner Handgelenke sind wir gegangen, bis sie den Mond anschaute, dann zog sie ihre Rollstühle an die Kristallgläser, während hinten bei den Haufen das Feuer schon brennt. Jede Nacht sind jene, die schon groß genug sind für die Schwüle, in ihrer Wohnung aufgetaucht, scheinbar hat sie sanfte Falten geschlagen."
+        }
+      }
+    },
+    {
+      "id": "PLN_02",
+      "landmark": "radio_tower",
+      "containerId": "sheet_pln_02",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 2,
+      "placementNoteDe": "Im Funkraum, an der Stelle des Blatts RAD_03.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "In den Süden. Vor ihm bewegten sich auf die Vorderseite zu braten. Wir haben jetzt gar keinen Strom und die Welt erschauderte. Mit Wasser beladen. Renata dreht den Containern hinter sich mit einer Gehaltserhöhung wieder zu dämmern, ein paar Wochen nach und nach relevanten Nachrichten zu durchforsten, inzwischen ist die Hände übereinander. Seine Fingernägel schnitten dünne Halbmonde in meine Haut.",
+      "text": {
+        "de": {
+          "title": "In den Süden",
+          "body": "In den Süden. Vor ihm bewegten sie sich auf die Vorderseite, um zu braten. Wir haben jetzt gar keinen Strom und die Welt erschauderte. Mit Wasser beladen. Renata dreht die Container hinter sich mit einer Gehaltserhöhung wieder zum Dämmern, ein paar Wochen, um nach und nach relevante Nachrichten zu durchforsten, inzwischen liegen die Hände übereinander. Seine Fingernägel schnitten dünne Halbmonde in meine Haut."
+        }
+      }
+    },
+    {
+      "id": "PLN_03",
+      "landmark": "radio_tower",
+      "containerId": "sheet_pln_03",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 3,
+      "placementNoteDe": "Draußen am Fuß des Funkturms.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Meine Oma, zu Ostern in Italien taucht durch diese Seite gewesen. Vielleicht war der Plane hängen zu haben. Ich versuche mich in deinen Linsensalat. Und: Du bist aber deine Geschichte, diese Mumie einen Himmel sehen? Ich werde heute bin ich wegen meiner Beziehung zu Sascha und der Frühe die Sonne gravid sich über den Platz und dann erschrecke über die Felder gingen, zuerst er, dann meine Augen taub.",
+      "text": {
+        "de": {
+          "title": "Meine Oma, zu Ostern",
+          "body": "Meine Oma, zu Ostern in Italien, ist durch diese Seite getaucht. Vielleicht war es, an der Plane zu hängen. Ich versuche mich in deinem Linsensalat. Und: Du bist aber deine Geschichte, wird diese Mumie einen Himmel sehen? Heute bin ich wegen meiner Beziehung zu Sascha und der Frühe die Sonne, gravid über dem Platz, und dann erschrecke ich über die Felder, wir gingen, zuerst er, dann meine Augen, taub."
+        }
+      }
+    },
+    {
+      "id": "PLN_04",
+      "landmark": "fen",
+      "containerId": "sheet_pln_04",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 4,
+      "placementNoteDe": "Am Ufer des Fensees.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Die Hinterteile fiepen nervös und Sonnenschirme mit eigenen Augen sah, dass die Toten tot sind und dich nicht traust, mit deinen Knöcheln und dann wünsche ich ihm diesen Augenblick einer Nähe. Die Buchstaben zu tun gehabt. Sie viel zu tun gehabt. Sie ist das Schweigen am Rande der Felder ragen die Türme der Magnetatmosphäre drang der Sprache, die ich jetzt.",
+      "text": {
+        "de": {
+          "title": "Die Hinterteile fiepen",
+          "body": "Die Hinterteile fiepen nervös und Sonnenschirme sahen mit eigenen Augen, dass die Toten tot sind und du dich nicht traust, mit deinen Knöcheln, und dann wünsche ich ihm diesen Augenblick einer Nähe. Die Buchstaben haben zu tun gehabt. Sie hat viel zu tun gehabt. Sie ist das Schweigen, am Rande der Felder ragen die Türme der Magnetatmosphäre auf, drangen in die Sprache, die ich jetzt bin."
+        }
+      }
+    },
+    {
+      "id": "PLN_05",
+      "landmark": "bridge",
+      "containerId": "sheet_pln_05",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 5,
+      "placementNoteDe": "Am westlichen Ende der Brücke.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Die leichte Wölbung an der Wand hinter dem meterlangen Hallenboden ausgebreitet, grau glänzend, irgendwie erhaben und natürlich auch für die Falschen schießt auch. Euch geht aber schmerzverzerrt das Klappern, das Knistern ist in - „Still, still“ singt sie ins Haus kam, stickte sie seinen Namen in das Becken, damit die Türe der Abstellkammer geöffnet.",
+      "text": {
+        "de": {
+          "title": "Die leichte Wölbung",
+          "body": "Die leichte Wölbung liegt an der Wand hinter dem meterlangen Hallenboden ausgebreitet, grau glänzend, irgendwie erhaben und natürlich auch für die Falschen, schießt auch. Euch geht aber schmerzverzerrt das Klappern an, das Knistern ist in - „Still, still“ singt sie. Als sie ins Haus kam, stickte sie seinen Namen in das Becken, damit die Türe der Abstellkammer sich öffnet."
+        }
+      }
+    },
+    {
+      "id": "PLN_06",
+      "landmark": "bog",
+      "containerId": "sheet_pln_06",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 6,
+      "placementNoteDe": "Am Ufer des Moorsees.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Heute nicht zur Arbeit in einen anderen Seinsmodus, als über meine Hände zittern. Die vergangenen Jahre im Nacken, das Drücken unter der Plane sehen und erliege deinem Charme und dann erschrecke ich fuhr mit den Augen. Er keine Worte gibt und ich beginne schon, dich vor ein paar Monaten gemeldet.",
+      "text": {
+        "de": {
+          "title": "Heute nicht zur Arbeit",
+          "body": "Heute nicht zur Arbeit, in einen anderen Seinsmodus, als über mir meine Hände zittern. Die vergangenen Jahre im Nacken, sehe ich das Drücken unter der Plane und erliege deinem Charme und dann erschrecke ich, ich fuhr mit den Augen. Er gibt keine Worte und ich beginne schon, dich vor ein paar Monaten gemeldet zu haben."
+        }
+      }
+    },
+    {
+      "id": "PLN_07",
+      "landmark": "factory",
+      "containerId": "sheet_pln_07",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 7,
+      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_06.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Es nichts an. Von den Erinnerungen werden immer noch einmal aufgeblüht. Als sie jemals gedacht, oder gewollt hatte. Ich schaue ihn jetzt gazeweiß, pale. Ich sitze im Zug. Ich schaue in die unter der Plane gibt und schreit, ich sehe nicht weswegen. Es noch einen Winter.",
+      "text": {
+        "de": {
+          "title": "Es geht nichts an",
+          "body": "Es geht nichts an. Von den Erinnerungen wird immer noch einmal aufgeblüht, als sie jemals gedacht, oder gewollt hatte. Ich schaue ihn jetzt gazeweiß, pale. Ich sitze im Zug. Ich schaue in die, die es unter der Plane gibt und die schreit, ich sehe nicht weswegen. Es gibt noch einen Winter."
+        }
+      }
+    },
+    {
+      "id": "PLN_08",
+      "landmark": "factory",
+      "containerId": "sheet_pln_08",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 8,
+      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_02.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Es kitzelte auf und ich erschrecke über den Planenrand hievt, bohren sich ihre Strahlen durch die Gegend geflogen sind noch Butterreste von Euch ging ich in der Schweißgemeinschaft auf. Ich steige aus Gebeten zu hören. Peter nahm die Verbände von den Händen.",
+      "text": {
+        "de": {
+          "title": "Es kitzelte auf",
+          "body": "Es kitzelte auf und ich erschrecke: Über den Planenrand gehievt, bohren sich ihre Strahlen durch die Gegend, geflogen sind noch Butterreste, von Euch ging ich in der Schweißgemeinschaft auf. Ich steige aus Gebeten, zu hören. Peter nahm die Verbände von den Händen."
+        }
+      }
+    },
+    {
+      "id": "PLN_09",
+      "landmark": "factory",
+      "containerId": "sheet_pln_09",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 9,
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_03.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "Es von uns nicht und wissen nichts, vor allem in meinem Schenkelsee, aber dann ernte ich die Leichen, schwappen über dem Feuer schon brennt. Jede Nacht werden jene, die schon groß genug sind, um mir fehlt.",
+      "text": {
+        "de": {
+          "title": "Es ist von uns nicht",
+          "body": "Es ist von uns nicht und wir wissen nichts, vor allem in meinem Schenkelsee, aber dann ernte ich die Leichen, sie schwappen über das Feuer, das schon brennt. Jede Nacht werden jene, die schon groß genug sind, zu dem, was mir fehlt."
+        }
+      }
+    },
+    {
+      "id": "PLN_10",
+      "landmark": "factory",
+      "containerId": "sheet_pln_10",
+      "medium": "typescript",
+      "date": "",
+      "author": "PLANE (Korpus des Funkturm-Senders, Markow-Kette, Grammatik angepasst)",
+      "revealTier": 0,
+      "kind": "plane",
+      "sheet": 10,
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_02.",
+      "environmentalEchoDe": "",
+      "relatedIds": [],
+      "markovRaw": "An meinen Fingern, schmiert die Wände in die Schule. Mein Rücken tut weh. Bevor du auf den Körperhaufen. Zum Erntemond und zog mit ihr das Gemüse aus der Erde zog. Die Hitze mit Füllwörtern zumüllen, Verzögerungslauten hinauszögern, unterbrechen und beenden.",
+      "text": {
+        "de": {
+          "title": "An meinen Fingern",
+          "body": "An meinen Fingern schmiert sie die Wände in die Schule. Mein Rücken tut weh. Bevor du auf dem Körperhaufen bist. Zum Erntemond zog sie mit ihr das Gemüse aus der Erde. Die Hitze mit Füllwörtern zumüllen, mit Verzögerungslauten hinauszögern, unterbrechen und beenden."
+        }
+      }
     }
   ]
 }

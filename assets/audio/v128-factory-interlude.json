@@ -1,0 +1,175 @@
+{
+ "id": "factory-interlude",
+ "source": "ending-interlude.mp3",
+ "source_sha256": "7cba51babffdb9942bac47d26e32488b26ec422b13a6d729983272b5ec14642f",
+ "file_sha256": "7dc306e79495844e20fb8b723da3b9af1d3539650ace1f1fb3da415f91e2a74c",
+ "source_seconds": 165.3655328798186,
+ "loop_seconds": 157.3655328798186,
+ "overlap_seconds": 8,
+ "encoding": "MP3 192 kbit/s, stereo 44100 Hz (VLC)",
+ "seed": 128,
+ "rms_db_source_loop": -23.147938439644612,
+ "rms_db_result": -23.233787996097202,
+ "faulted_seconds": 12.81,
+ "faults": {
+  "tape": 4,
+  "freeze": 1,
+  "crush": 7,
+  "stutter": 9,
+  "pitch": 6,
+  "dropout": 3
+ },
+ "events": [
+  {
+   "kind": "tape",
+   "at": 6.0,
+   "seconds": 0.847
+  },
+  {
+   "kind": "freeze",
+   "at": 13.524,
+   "seconds": 0.274
+  },
+  {
+   "kind": "crush",
+   "at": 19.413,
+   "seconds": 0.198
+  },
+  {
+   "kind": "stutter",
+   "at": 23.481,
+   "seconds": 0.418
+  },
+  {
+   "kind": "tape",
+   "at": 29.256,
+   "seconds": 0.696
+  },
+  {
+   "kind": "pitch",
+   "at": 30.256,
+   "seconds": 0.418
+  },
+  {
+   "kind": "pitch",
+   "at": 31.217,
+   "seconds": 0.216
+  },
+  {
+   "kind": "crush",
+   "at": 38.037,
+   "seconds": 0.207
+  },
+  {
+   "kind": "crush",
+   "at": 38.364,
+   "seconds": 0.484
+  },
+  {
+   "kind": "stutter",
+   "at": 39.439,
+   "seconds": 0.642
+  },
+  {
+   "kind": "crush",
+   "at": 45.28,
+   "seconds": 0.277
+  },
+  {
+   "kind": "crush",
+   "at": 53.199,
+   "seconds": 0.391
+  },
+  {
+   "kind": "pitch",
+   "at": 59.947,
+   "seconds": 0.491
+  },
+  {
+   "kind": "stutter",
+   "at": 60.91,
+   "seconds": 0.503
+  },
+  {
+   "kind": "tape",
+   "at": 65.264,
+   "seconds": 1.038
+  },
+  {
+   "kind": "stutter",
+   "at": 66.882,
+   "seconds": 0.367
+  },
+  {
+   "kind": "tape",
+   "at": 73.193,
+   "seconds": 0.594
+  },
+  {
+   "kind": "dropout",
+   "at": 77.449,
+   "seconds": 0.052
+  },
+  {
+   "kind": "crush",
+   "at": 77.623,
+   "seconds": 0.229
+  },
+  {
+   "kind": "stutter",
+   "at": 86.995,
+   "seconds": 0.753
+  },
+  {
+   "kind": "stutter",
+   "at": 94.46,
+   "seconds": 0.794
+  },
+  {
+   "kind": "dropout",
+   "at": 99.894,
+   "seconds": 0.242
+  },
+  {
+   "kind": "pitch",
+   "at": 104.543,
+   "seconds": 0.244
+  },
+  {
+   "kind": "pitch",
+   "at": 110.117,
+   "seconds": 0.473
+  },
+  {
+   "kind": "dropout",
+   "at": 119.684,
+   "seconds": 0.166
+  },
+  {
+   "kind": "stutter",
+   "at": 124.607,
+   "seconds": 0.241
+  },
+  {
+   "kind": "crush",
+   "at": 130.283,
+   "seconds": 0.395
+  },
+  {
+   "kind": "pitch",
+   "at": 134.215,
+   "seconds": 0.202
+  },
+  {
+   "kind": "stutter",
+   "at": 140.078,
+   "seconds": 0.485
+  },
+  {
+   "kind": "stutter",
+   "at": 148.618,
+   "seconds": 0.477
+  }
+ ],
+ "processing": "Circular raised-cosine crossfade, then length-preserving playback faults; no normalization, no tempo change between faults"
+}

@@ -347,11 +347,11 @@ function doLoad(n){
 }
 
 /* ===================== Controls ===================== */
+// v129: the mouse settings stand at the top of the page (they were behind a tab that
+// was easy to miss); the keys follow below.
 function paneControls(p){
- p.innerHTML=head('STEUERUNG','Feld anklicken, dann Taste drücken')+
- '<div class="nt-tabs"><button type="button" class="tab" data-tab="keys">TASTATUR</button><button type="button" class="tab" data-tab="mouse">MAUS</button></div><div id="ntCtl"></div>';
- p.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('on',b.dataset.tab===ctlTab);b.onclick=()=>{ctlTab=b.dataset.tab;capture=null;paneControls(p);};});
- ctlTab==='keys'?ctlKeys(byId('ntCtl')):ctlMouse(byId('ntCtl'));
+ p.innerHTML=head('STEUERUNG')+'<h3>MAUS</h3><div id="ntMouse"></div><h3>TASTATUR</h3><p class="note">Feld anklicken, dann Taste drücken</p><div id="ntCtl"></div>';
+ ctlMouse(byId('ntMouse'));ctlKeys(byId('ntCtl'));
 }
 const KB=[
  ['Escape','·','Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0'],
@@ -427,14 +427,29 @@ function setKey(act,slot,code){
 // Sliders and switches act on the game's own (hidden) controls.
 function setInput(id,v){const el=byId(id);if(!el)return;el.value=String(v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}
 const num=id=>Number(byId(id)?.value)||0;
+const checked=id=>!!byId(id)?.checked;
+function setCheck(id,v){const el=byId(id);if(!el)return;el.checked=!!v;el.dispatchEvent(new Event('change',{bubbles:true}));}
+const mouseStyle=()=>byId('mouseStyle')?.value==='soft'?'soft':'halo';
 function ctlMouse(c){
- c.innerHTML='<div class="nt-set" id="ntMSet"></div><div class="nt-testfeld" id="ntTf"><span class="lbl">Testfeld</span><span class="xh" id="ntTfx">+</span></div><p class="note">Maustasten lassen sich unter TASTATUR jeder Aktion zuweisen.</p>';
- const S=byId('ntMSet');
+ c.innerHTML='<div class="nt-set" id="ntMSet"></div><div class="nt-testfeld" id="ntTf"><span class="lbl">Testfeld</span><span class="xh" id="ntTfx">+</span></div>'+
+  '<p class="note">HALO: Jede Bewegung wird gleichmäßig über einen kurzen Nachlauf verteilt und hört mit der Hand auf (50 % = 80 ms). WEICH: die Glättung bis Version 128, die nachgleitet. 0 %: direkt.<br>Ohne Windows-Beschleunigung dreht sich der Blick immer gleich weit pro Zentimeter Maus, egal wie schnell die Hand ist.<br>Maustasten lassen sich unter TASTATUR jeder Aktion zuweisen.</p>';
+ const S=byId('ntMSet'),ms=()=>num('mouseSmoothing');
  addRow(S,'EMPFINDLICHKEIT',slider({min:25,max:200,step:5,get:()=>num('mouseSensitivity'),set:v=>setInput('mouseSensitivity',v),fmt:v=>v+' %'}));
- addRow(S,'GLÄTTUNG',slider({min:0,max:100,step:5,get:()=>num('mouseSmoothing'),set:v=>setInput('mouseSmoothing',v),fmt:v=>v+' %'}));
- const tf=byId('ntTf'),x=byId('ntTfx');let tx=0,ty=0,px=0,py=0;
- tf.onmousemove=e=>{const s=num('mouseSensitivity');tx=clamp(tx+e.movementX*s/75,-tf.clientWidth/2+10,tf.clientWidth/2-10);ty=clamp(ty+e.movementY*s/75,-55,55);};
- const loop=()=>{if(!tf.isConnected)return;const k=1-num('mouseSmoothing')/100*.92;px+=(tx-px)*k;py+=(ty-py)*k;x.style.transform=`translate(calc(-50% + ${px}px),calc(-50% + ${py}px))`;requestAnimationFrame(loop);};loop();
+ addRow(S,'MAUSFÜHRUNG',choice([['halo','HALO'],['soft','WEICH']],mouseStyle,v=>{setInput('mouseStyle',v);lag.redraw();}));
+ const lag=slider({min:0,max:100,step:5,get:ms,set:v=>setInput('mouseSmoothing',v),fmt:v=>v?v+' %'+(mouseStyle()==='halo'?' · '+Math.round(v*1.6)+' ms':''):'AUS'});
+ addRow(S,'NACHLAUF',lag);
+ addRow(S,'Y-ACHSE',choice([[false,'NORMAL'],[true,'UMGEKEHRT']],()=>checked('mouseInvert'),v=>setCheck('mouseInvert',v)));
+ addRow(S,'WINDOWS-BESCHLEUNIGUNG',choice([[false,'AUS'],[true,'AN']],()=>checked('mouseOsAccel'),v=>setCheck('mouseOsAccel',v)));
+ // the test field follows the hand the way the game will: same window, same glide
+ const tf=byId('ntTf'),x=byId('ntTfx'),q=[];let tx=0,ty=0,px=0,py=0,last=performance.now();
+ const lim=()=>[tf.clientWidth/2-10,55];
+ tf.onmousemove=e=>{const s=num('mouseSensitivity')/75,dx=e.movementX*s,dy=e.movementY*s*(checked('mouseInvert')?-1:1);
+  if(mouseStyle()==='halo'&&ms()>0){const now=performance.now(),l=q.at(-1);if(l&&now-l.t<4){l.x+=dx;l.y+=dy;}else q.push({t:now,x:dx,y:dy,done:0});}
+  else{const [a,b]=lim();tx=clamp(tx+dx,-a,a);ty=clamp(ty+dy,-b,b);}};
+ const loop=()=>{if(!tf.isConnected)return;const now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now;const [a,b]=lim();
+  if(mouseStyle()==='halo'&&ms()>0){const w=160*ms()/100;for(const s of q){const f=Math.min(1,(now-s.t)/w),k=f-s.done;s.done=f;px=clamp(px+s.x*k,-a,a);py=clamp(py+s.y*k,-b,b);}while(q.length&&q[0].done>=1)q.shift();tx=px;ty=py;}
+  else{for(const s of q){const k=1-s.done;px=clamp(px+s.x*k,-a,a);py=clamp(py+s.y*k,-b,b);}q.length=0;if(!q.length&&(tx!==px||ty!==py)){const k=ms()>0?1-Math.exp(-dt/(.12*ms()/100)):1;px+=(tx-px)*k;py+=(ty-py)*k;}}
+  x.style.transform=`translate(calc(-50% + ${px}px),calc(-50% + ${py}px))`;requestAnimationFrame(loop);};loop();
 }
 
 /* ===================== Sliders / choices ===================== */

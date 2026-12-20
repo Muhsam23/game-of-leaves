@@ -3,7 +3,9 @@
 'use strict';
 const D=window.NovaDocuments,T=window.NovaTerrain,S=window.NovaSettlements,C=window.NovaFactory,L=window.NovaLandmarks,N=window.NovaCoast,B=window.NovaBackrooms;
 const all=D.list(),byId=new Map(all.map(d=>[d.id,d])),storageKey='nova-schriftstuecke-v1';
-const places={apartments:'Wohnblock',factory:'Fabrik',backrooms:'Backrooms',sawmill:'Sägewerk',lighthouse:'Leuchtturm',pigfarm:'Schweinemast',radio_tower:'Funkstation',ruins:'Ruinen'};
+const places={apartments:'Wohnblock',factory:'Fabrik',backrooms:'Backrooms',sawmill:'Sägewerk',lighthouse:'Leuchtturm',pigfarm:'Schweinemast',radio_tower:'Funkstation',ruins:'Ruinen',forest:'Wald',bog:'Moorsee',fen:'Fensee',bridge:'Brücke'};
+// v128: the line under a sheet's title and in the field bag. The Plane notes carry no date and are no printouts.
+const info=d=>[places[d.landmark]||'Fundstück',d.date?d.date.split('-').reverse().join('.'):'',d.medium==='printout'?'Ausdruck':''].filter(Boolean).join(' · ');
 function createCollection(storage){
  const ids=new Set();let persistent=true;
  try{const saved=JSON.parse(storage?.getItem(storageKey)||'[]');if(Array.isArray(saved)){for(const id of saved)if(byId.has(id))ids.add(id);if(saved.length!==ids.size)storage?.setItem(storageKey,JSON.stringify([...ids]));}if(!storage)persistent=false;}catch{persistent=false;}
@@ -20,9 +22,10 @@ const salme=S.apartments.find(a=>a.number===15);
 add('APT_04',salme.x+4.52,salme.y,salme.z-3.94,.57);
 add('RAD_02',salme.x+2.76,salme.y,S.housing.z-.47,-1.14);
 // v88: three factory sheets moved out of the floor plants that covered them.
+// v128: the Plane notes 10 and 9 lie where "Die drei Werte" and "Donnerstag, zwölf Uhr" lay.
 for(const [id,x,z,yaw]of [
- ['FAC_01',-173.38,221.74,.29],['FAC_02',-173.72,208.38,-.81],
- ['FAC_03',-150.63,221.17,1.38],['FAC_04',-138.93,203.23,-.36],
+ ['FAC_01',-173.38,221.74,.29],['PLN_10',-173.72,208.38,-.81],
+ ['PLN_09',-150.63,221.17,1.38],['FAC_04',-138.93,203.23,-.36],
  ['FAC_05',-153.04,207.72,2.16],['FAC_06',-151.3,208.14,-1.64],
  ['FAC_07',-162.11,222.16,.72],['FAC_08',-139.71,222.51,-2.22]
 ])add(id,x,C.floor,z,yaw);
@@ -40,7 +43,8 @@ add('LHT_03',N.lighthouse.x+3.95,N.lighthouse.base+N.lighthouse.height,N.lightho
 for(const [id,x,z,yaw]of [['PIG_01',111,244,.91],['PIG_02',113.5,253.5,-1.83]])add(id,x,T.height(x,z),z,yaw,{terrain:true});
 // v119: RAD_01 lay where the bunker stair now opens; it lies at the back wall beside it.
 add('RAD_01',L.towerRoom.x-.62,L.towerRoom.floorY,L.towerRoom.z-2.45,.31);
-add('RAD_03',L.towerRoom.x+3.11,L.towerRoom.floorY,L.towerRoom.z-2.29,-1.77);
+// v128: the tower speaks the Plane text; note 2 lies where "Vorlesen des Bestands" lay.
+add('PLN_02',L.towerRoom.x+3.11,L.towerRoom.floorY,L.towerRoom.z-2.29,-1.77);
 const ruinX=-84.2,ruinZ=T.shore(-86)+18;
 add('RUIN_01',ruinX,T.height(ruinX,ruinZ),ruinZ,.93,{terrain:true});
 
@@ -51,9 +55,14 @@ add('RUIN_01',ruinX,T.height(ruinX,ruinZ),ruinZ,.93,{terrain:true});
 // in the moss forest around the factory, 20-30 m out, one on each side.
 const mazeSheets={};
 for(const [id,x,z,yaw]of [
- ['BKR_01',-59,201,.43],['BKR_02',-128,254,-1.71],['BKR_03',-192,218,2.19],
- ['BKR_04',-197,201,-.31],['BKR_05',-154,159,1.03],['BKR_06',-102,159,-2.44]
+ ['BKR_01',-59,201,.43],['PLN_08',-128,254,-1.71],['BKR_03',-192,218,2.19],
+ ['BKR_04',-197,201,-.31],['BKR_05',-154,159,1.03],['PLN_07',-102,159,-2.44]
 ])add(id,x,T.height(x,z),z,yaw,{terrain:true});
+// v128: the ten Plane notes (plane-notes.js). The nearer to the factory, the more of the backroom print has
+// got into the sheet: 1 on the forest path, 2 and 3 at the radio tower, 4 at the fen, 5 at the bridge, 6 at the
+// bog, 7 and 8 in the moss forest by the factory ("An die Nachfolgestelle", "Bestand des Inneren" lay there),
+// 9 and 10 inside it.
+for(const [id,x,z,yaw]of [['PLN_01',T.pathX(163)+.7,163,.52],['PLN_03',L.tower.x-4.6,L.tower.z+3.4,-2.05],['PLN_04',297.5,131.6,1.31],['PLN_05',L.bridge.x0-6.5,L.bridge.z+1.3,-.74],['PLN_06',-203.5,280.5,2.6]])add(id,x,T.height(x,z),z,yaw,{terrain:true});
 const mazePaths=Object.keys(mazeSheets).map(k=>k.split('/').map(Number));
 function roomPlacements(path,s=B.spec(path)){
  const key=path.join('/');if(s.level!==0||!mazeSheets[key])return[];
@@ -72,6 +81,8 @@ function createWorld(THREE,scene,mazeScene,travel,mazeGeometry,collection){
  const blockers=[...L.pieces.filter(p=>p.solid),...S.solids];
  function paperMaterial(p){const key=p.style+':'+p.title;if(materials.has(key))return materials.get(key);
   const canvas=document.createElement('canvas');canvas.width=384;canvas.height=512;const ctx=canvas.getContext('2d');
+  // v128: a Plane note shows its own lines and no stamp of the Rechenstelle.
+  const doc=byId.get(p.docIds[0]);if(doc.kind==='plane'&&window.NovaPlaneNotes){window.NovaPlaneNotes.floor(ctx,384,512,doc);const texture=new THREE.CanvasTexture(canvas);texture.encoding=THREE.sRGBEncoding;const mat=new THREE.MeshLambertMaterial({map:texture,side:THREE.DoubleSide});materials.set(key,mat);return mat;}
   ctx.fillStyle='#c7bea0';ctx.fillRect(0,0,384,512);ctx.fillStyle='#45453b';ctx.font='20px monospace';
   const words=p.title.split(' ');let line='',y=55;for(const word of words){if((line+word).length>23){ctx.fillText(line,26,y);line='';y+=27;}line+=word+' ';}ctx.fillText(line,26,y);
   // v110: later sheets show glyph rows instead of some of the text lines.
@@ -109,8 +120,11 @@ function createReader(collection,{onOpen,onClose,onCollect}){
  const collected=()=>current?.docIds.every(id=>collection.has(id));
  function render(){const d=byId.get(current.docIds[index]);$('documentTitle').textContent=d.title;
   // v110: the later the sheet, the more glyph systems and footnotes (document-glyphs.js).
-  if(window.NovaDocumentGlyphs)window.NovaDocumentGlyphs.render($('documentBody'),d);else $('documentBody').textContent=d.body;$('documentSource').textContent=current.title;
-  $('documentMeta').textContent=(places[d.landmark]||'Fundstück')+' · '+d.date.split('-').reverse().join('.')+(d.medium==='printout'?' · Ausdruck':'');
+  // v128: a Plane note is set by plane-notes.js (fixed sheet, strips of backroom print), without title lines.
+  const sheetEl=document.querySelector('#documentReader .document-sheet'),P=window.NovaPlaneNotes,plane=!!P?.is(d)&&!!sheetEl;
+  if(!plane)P?.clear(sheetEl,$('documentBody'));
+  if(plane)P.render(sheetEl,$('documentBody'),d);else if(window.NovaDocumentGlyphs)window.NovaDocumentGlyphs.render($('documentBody'),d);else $('documentBody').textContent=d.body;$('documentSource').textContent=current.title;
+  $('documentMeta').textContent=info(d);
   $('documentPage').textContent=`Blatt ${index+1} von ${current.docIds.length}`;$('documentPrev').disabled=index===0;$('documentNext').disabled=index===current.docIds.length-1;
   $('documentPaging').hidden=current.docIds.length===1;$('documentCollect').disabled=collected();$('documentCollect').textContent=collected()?'In der Feldtasche':current.docIds.length>1?`Alle ${current.docIds.length} Blätter einpacken`:'Einpacken';
   $('documentClose').textContent=fromInventory?'Zurück zur Feldtasche':'Schließen';$('documentBody').scrollTop=0;
@@ -120,10 +134,10 @@ function createReader(collection,{onOpen,onClose,onCollect}){
  // without print: colour, fibres, grain, the punched edge of continuous paper), sized to the open sheet.
  let paperCanvas=null;
  function paper(d){
-  const sheet=document.querySelector('#documentReader .document-sheet'),NB=window.NovaBackroomNotes;if(!sheet)return;
+  const sheet=document.querySelector('#documentReader .document-sheet'),NB=window.NovaBackroomNotes;if(!sheet||sheet.classList.contains('plane-note'))return;
   if(!NB||document.getElementById('documentReader').classList.contains('terminal-document')){sheet.classList.remove('real-paper');sheet.style.backgroundImage='';return;}
   requestAnimationFrame(()=>{if(!current)return;
-   const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(sheet.offsetWidth*dpr),h=Math.round(sheet.offsetHeight*dpr);if(!w||!h)return;
+   if(sheet.classList.contains('plane-note'))return;const dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(sheet.offsetWidth*dpr),h=Math.round(sheet.offsetHeight*dpr);if(!w||!h)return;
    paperCanvas=paperCanvas||document.createElement('canvas');paperCanvas.width=w;paperCanvas.height=h;
    const weights={};for(const k of NB.KINDS)weights[k]=0;let seed=0x2a17;for(const ch of String(d.id))seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
    try{NB.render(paperCanvas,seed,{weights,glitch:0,age:0,paper:d.medium==='printout'?'fanfold':'plain',medium:'auto'});sheet.style.backgroundImage='url('+paperCanvas.toDataURL('image/png')+')';sheet.classList.add('real-paper');}
@@ -139,5 +153,5 @@ function createReader(collection,{onOpen,onClose,onCollect}){
   key(e){if(!current)return false;if(['KeyE','Escape','KeyI','KeyG','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();if(!e.repeat){if(['KeyE','Escape','KeyI'].includes(e.code))close();else if(e.code==='KeyG')collect();else page(e.code==='ArrowLeft'?-1:1);}}return true;}
  };
 }
-window.NovaLore={all,byId,places,placements,roomPlacements,mazePaths,createCollection,createWorld,createReader,intersects,storageKey};
+window.NovaLore={all,byId,places,info,placements,roomPlacements,mazePaths,createCollection,createWorld,createReader,intersects,storageKey};
 })();

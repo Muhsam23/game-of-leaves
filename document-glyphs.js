@@ -243,7 +243,8 @@ function orderKey(d){
 }
 let levels=null;
 function levelOf(id){
- if(!levels){levels=new Map();const docs=window.NovaDocuments?.list?.()||[];const sorted=[...docs].sort((a,b)=>orderKey(a)-orderKey(b)||String(a.id).localeCompare(String(b.id)));
+ if(!levels){levels=new Map();// v128: the Plane notes (plane-notes.js) are not sheets of the Rechenstelle and have no rank here.
+  const docs=(window.NovaDocuments?.list?.()||[]).filter(d=>d.kind!=='plane');const sorted=[...docs].sort((a,b)=>orderKey(a)-orderKey(b)||String(a.id).localeCompare(String(b.id)));
   sorted.forEach((d,i)=>levels.set(d.id,sorted.length>1?i/(sorted.length-1):0));}
  return levels.get(id)??0;
 }
@@ -397,5 +398,5 @@ function render(el,d){
 }
 // Rows for the sheet lying on the floor: null draws a plain text bar, a string draws glyphs.
 function textureRows(id,count=12){const L=levelOf(id),r=rng(hash('nova-doc-tex:'+id)),n=Math.round(count*L*.8);const rows=Array(count).fill(null);for(const i of shuffled(r,[...Array(count).keys()]).slice(0,n))rows[i]=glyphWord(r,8+Math.floor(r()*10));return rows;}
-window.NovaDocumentGlyphs={levelOf,orderKey,build,render,plain,textureRows,REAL,FAKE};
+window.NovaDocumentGlyphs={levelOf,orderKey,build,render,plain,textureRows,REAL,FAKE,tools:{hash,rng,pick,corruptText,glyphWord,tape,xrow,glyphRows,neural,corridor}};
 })();
