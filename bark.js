@@ -138,34 +138,6 @@
   }
   return out;
  }
- function stemGeometry(THREE,id,lean,far=false){
-  const cfg=specs[id],sides=far?8:14,levels=far?[-.022,0,.035,.15,.38,.76,1]:[-.022,0,.013,.035,.075,.14,.24,.38,.55,.76,.90,1];
-  const verts=[],uvs=[],colors=[],indices=[];
-  for(let j=0;j<levels.length;j++){
-   const y=levels[j],f=Math.max(y,0),r=f<=.76?cfg.radius+(.008-cfg.radius)*f/.76:.008-.007*(f-.76)/.24;
-   const cx=f<=.76?lean*f/.76:lean*(1+.5*(f-.76)/.24);
-   const flare=Math.exp(-f*48)*(cfg.flare-1),baseShade=.85+.15*Math.min(1,f/.10);
-   for(let k=0;k<=sides;k++){
-    const a=k/sides*Math.PI*2,groove=1+Math.sin(a*5+.4)*.035+Math.sin(a*3+y*3)*.028;
-    const buttress=flare*(.73+.27*Math.cos(a*4+.3)),rr=r*(1+buttress)*groove;
-    verts.push(cx+Math.sin(a)*rr,y,Math.cos(a)*rr);
-    // Physical scale based on the reference 18 m tree, continuous between all rings.
-    uvs.push(k/sides*cfg.wrap,y*18/cfg.height);
-    colors.push(baseShade,baseShade,baseShade);
-    if(j<levels.length-1&&k<sides){const i=j*(sides+1)+k,n=i+sides+1;indices.push(i,i+1,n,i+1,n+1,n);}
-   }
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
-  // Weld the lighting across the duplicated U seam, retaining distinct UVs.
-  const normals=g.attributes.normal;
-  for(let j=0;j<levels.length;j++){const a=j*(sides+1),b=a+sides,n=new THREE.Vector3(normals.getX(a)+normals.getX(b),normals.getY(a)+normals.getY(b),normals.getZ(a)+normals.getZ(b)).normalize();normals.setXYZ(a,n.x,n.y,n.z);normals.setXYZ(b,n.x,n.y,n.z);}
-  g.userData={species:id,part:'stem',rings:levels.length,radialSegments:sides};return g;
- }
- function branchGeometry(THREE,id,a,c,r0,r1,far=false){
-  const cfg=specs[id],from=new THREE.Vector3(...a),to=new THREE.Vector3(...c),v=to.clone().sub(from),len=v.length();
-  const g=new THREE.CylinderGeometry(r1,r0,len,far?5:7,1,true),uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*cfg.wrap,uv.getY(i)*len*18/cfg.height+a[1]*18/cfg.height);
-  g.applyMatrix4(new THREE.Matrix4().compose(from.add(to).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()),new THREE.Vector3(1,1,1)));return g;
- }
- window.NovaBark={specs,createMaterials,stemGeometry,branchGeometry,photoTile,sampleGLSL};
+ // The stems and limbs that carry this bark are grown in tree-growth.js (v130).
+ window.NovaBark={specs,createMaterials,photoTile,sampleGLSL};
 })();

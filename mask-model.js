@@ -28,14 +28,15 @@ window.NovaMaskModel=(()=>{
   });
   const v3=a=>`vec3(${a.x.toFixed(5)},${a.y.toFixed(5)},${a.z.toFixed(5)})`;
   const holes=eyes.map(e=>`{vec3 d=vHoodPos-${v3(e.c)};float a=dot(d,${v3(e.n)});if(length(d-a*${v3(e.n)})<.0232&&abs(a)<.035)discard;}`).join('');
-  // Beim Aufsetzen wird die Haube hinten geöffnet (uHoodCut), damit der Blick wie auf dem Innenfoto hineinsieht.
+  // Beim Aufsetzen wird die Haube hinten und oben geöffnet (uHoodCut, uHoodTop, Ecke gerundet), damit der Blick wie auf dem Innenfoto hineinsieht.
   const cut={value:-1},cutTop={value:1};group.userData.cut=cut;group.userData.cutTop=cutTop;
   function hood(mat,innerSide,eyesOpen=true){
+   // Innenfoto: in der Mitte stößt ein Schatten hart an Licht; dort mit seinem Spiegelbild gemischt.
    mat.onBeforeCompile=sh=>{
     sh.uniforms.uHoodCut=cut;sh.uniforms.uHoodTop=cutTop;
     sh.vertexShader='varying vec3 vHoodPos;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHoodPos=position;');
-    sh.fragmentShader='uniform float uHoodCut,uHoodTop;varying vec3 vHoodPos;\n'+sh.fragmentShader.replace('void main() {','void main() {\nif(vHoodPos.z<uHoodCut||vHoodPos.y>uHoodTop)discard;\n'+(eyesOpen?holes:''));
-    if(innerSide)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=mix(.16,1.,smoothstep(-.085,-.01,vHoodPos.z));').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=mix(.1,1.,smoothstep(-.085,-.01,vHoodPos.z));');
+    sh.fragmentShader='uniform float uHoodCut,uHoodTop;varying vec3 vHoodPos;\n'+sh.fragmentShader.replace('void main() {','void main() {\n{vec2 hc=vec2(uHoodCut-vHoodPos.z,vHoodPos.y-uHoodTop)+.055;if(length(max(hc,0.))+min(max(hc.x,hc.y),0.)>.055)discard;}\n'+(eyesOpen?holes:''));
+    if(innerSide)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','vec3 inTex=mix(mapTexelToLinear(texture2D(map,vUv)).rgb,mapTexelToLinear(texture2D(map,vec2(1.08724-vUv.x,vUv.y))).rgb,.5*exp(-pow(vHoodPos.x/.035,2.)));diffuseColor.rgb*=inTex;\ndiffuseColor.rgb*=mix(.16,1.,smoothstep(-.085,-.01,vHoodPos.z));').replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=inTex;\ntotalEmissiveRadiance*=mix(.1,1.,smoothstep(-.085,-.01,vHoodPos.z));');
    };
    mat.customProgramCacheKey=()=>innerSide?'gp5-hood-inner':eyesOpen?'gp5-hood-outer':'gp5-hood-rim';return mat;
   }

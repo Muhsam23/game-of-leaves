@@ -126,9 +126,7 @@ body.escape-ending> :not(#world):not(#endingActions):not(#endingAudioRetry):not(
 
 #paeikeselinnFade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
 
-#maskOverlay,#maskApproach{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;will-change:transform,opacity,filter}#maskOverlay svg,#maskApproach svg{width:100%;height:100%}#maskApproach{z-index:2;transform-origin:50% 40%}
-
-#maskApproach,#maskOverlay{z-index:3}#maskHint{position:fixed;z-index:7;left:50%;top:calc(50% + 24px);transform:translateX(-50%);color:#c8cec2b3;font:10px/1.3 monospace;letter-spacing:.035em;text-shadow:0 1px 3px #0009;pointer-events:none}body:not(.world-playing) #maskHint,body:not(.world-playing) #maskApproach,body:not(.world-playing) #maskOverlay{display:none}.performance-settings{border:1px solid #596553;padding:12px;margin:10px 0 16px}.performance-settings h3{font:12px monospace;letter-spacing:1px;margin:0 0 14px}.performance-settings label{display:flex;justify-content:space-between;gap:14px;font:10px monospace;letter-spacing:.7px;margin-top:10px}.performance-settings input{width:100%;accent-color:#b7c39b}.performance-settings .settings{display:flex;gap:8px}.performance-settings button{flex:1}#perfStats{font:10px monospace;color:#bcc8b3;margin-bottom:0}
+#maskHint{position:fixed;z-index:7;left:50%;top:calc(50% + 24px);transform:translateX(-50%);color:#c8cec2b3;font:10px/1.3 monospace;letter-spacing:.035em;text-shadow:0 1px 3px #0009;pointer-events:none}body:not(.world-playing) #maskHint{display:none}.performance-settings{border:1px solid #596553;padding:12px;margin:10px 0 16px}.performance-settings h3{font:12px monospace;letter-spacing:1px;margin:0 0 14px}.performance-settings label{display:flex;justify-content:space-between;gap:14px;font:10px monospace;letter-spacing:.7px;margin-top:10px}.performance-settings input{width:100%;accent-color:#b7c39b}.performance-settings .settings{display:flex;gap:8px}.performance-settings button{flex:1}#perfStats{font:10px monospace;color:#bcc8b3;margin-bottom:0}
 
 #maskHint[hidden]{display:none}
 

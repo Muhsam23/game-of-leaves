@@ -265,32 +265,20 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
   }
   const pose=(g,x,y,z,yaw=0,rx=0,rz=0)=>g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,yaw,rz,'YXZ')),new THREE.Vector3(1,1,1)));
   function panel(b,m,x,y,z,w,h,yaw,tilt=0,color=0xa6b294){const g=new THREE.PlaneGeometry(w,h,1,3),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin((p.getY(i)/h+.5)*Math.PI)*w*.09);g.computeVertexNormals();b.add(pose(g,x,y,z,yaw,tilt),m,color);}
-  function branch(b,a,c,r0,r1,col){const from=new THREE.Vector3(...a),to=new THREE.Vector3(...c),v=to.clone().sub(from),g=new THREE.CylinderGeometry(r1,r0,v.length(),5,1,true);
-   g.translate(0,v.length()/2,0);g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.clone().normalize())));g.translate(...a);b.add(g,barkMat,col);}
-  // The bough photo grows from its thick left-hand stem toward the right (flora.js treeBough).
-  function treeBough(b,rootP,w,h,angle,tilt,color){
-   const stem=[.047,.91],rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,angle-Math.PI/2,0,'YXZ'));
-   const point=(u,v)=>new THREE.Vector3((u-stem[0])*w,(v-stem[1])*h,(Math.sin(v*Math.PI)-Math.sin(stem[1]*Math.PI))*w*.09).applyQuaternion(rotation).add(new THREE.Vector3(...rootP));
-   const g=new THREE.PlaneGeometry(w,h,1,3),p=g.attributes.position,uv=g.attributes.uv;
-   for(let i=0;i<p.count;i++){const v=point(uv.getX(i),uv.getY(i));p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();b.add(g,boughMat,color);
-   return point(.52,.58).toArray();
-  }
   const models=new Map();
-  function model(id){
-   if(models.has(id))return models.get(id);
+  function model(id,form=0){
+   const key=id+':'+form;if(models.has(key))return models.get(key);
    const r=rng([...id].reduce((h,c)=>Math.imul(h,31)+c.charCodeAt(0)|0,7)),b=new Builder(),type=TYPE[id];
    if(type==='tree'){
-    const isBirch=id.startsWith('betula'),low=id==='salix-caprea'?.27:.38,lean=(r()-.5)*.04,bark=isBirch?0xd4d5c8:0xa5a190;
-    branch(b,[0,0,0],[lean,.76,0],.015,.008,bark);branch(b,[lean,.76,0],[lean*1.5,1,0],.008,.001,bark);
-    for(let l=0;l<5;l++){const f=l/4,level=low+(.94-low)*f,radius=.29*(.42+Math.sin(f*Math.PI)*.66),rot=r()*6.28;
-     for(let k=0;k<5;k++){const y=level+(r()-.5)*.14,a=rot+k*6.283/5,h=radius*1.15,baseY=Math.min(.97,y+.035+h*.41),rootP=[baseY<=.76?lean*baseY/.76:lean*(1+.5*(baseY-.76)/.24),baseY,0];
-      const tip=treeBough(b,rootP,radius*1.63,h,a,-.2-r()*.45,isBirch?0xadb799:0x8b9c76);
-      const tr=baseY<=.76?.015+(.008-.015)*baseY/.76:.008-.007*(baseY-.76)/.24,br=Math.min(.005,tr*.72);branch(b,rootP,tip,br,br*.2,0xaaa492);}}
+    // v130: grown trees in several forms (tree-growth.js), like the ones in the forest.
+    const isBirch=id.startsWith('betula'),tone=new THREE.Color(isBirch?0xadb799:0x8b9c76),bark=new THREE.Color(isBirch?0xd4d5c8:0xa5a190),photo=textures.barks?.get(id),tree=N.grow(id,form),made=N.mesh(THREE,tree,{spec:photo?window.NovaBark.specs[id]:{wrap:1,height:9,flare:1.42},conifer:false,color:[tone.r,tone.g,tone.b]});
+    const c=made.wood.attributes.color,uv=made.wood.attributes.uv,cell=isBirch?1:2;if(!photo)for(let i=0;i<uv.count;i++)uv.setX(i,(cell+.03+uv.getX(i)*.94)/4);if(!photo)for(let i=0;i<c.count;i++)c.setXYZ(i,c.getX(i)*bark.r,c.getY(i)*bark.g,c.getZ(i)*bark.b);
+    const parts=[{geometry:made.wood,material:photo||barkMat},{geometry:made.leaves,material:boughMat}];models.set(key,parts);return parts;
    }else{
     const width=type==='fern'?1.3:type==='grass'?.8:.85,angle=r()*6.283,m=mat(photoOf(id),.025);
     for(let k=0;k<3;k++)panel(b,m,0,.45,0,width,.9,angle+k*Math.PI/3,0,type==='herb'?0xc6ccb0:0xb8c5a3);
    }
-   const parts=b.finish();models.set(id,parts);return parts;
+   const parts=b.finish();models.set(key,parts);return parts;
   }
   // ---------- Placement ----------
   const items=new Map(),trunks=[],add=(id,x,y,z,scale,yaw=0,rx=0)=>{if(!items.has(id))items.set(id,[]);items.get(id).push({x,y,z,scale,yaw,rx});};
@@ -315,8 +303,10 @@ transformed.z+=cos(novaTime*.9+kO.z*.6)*novaWind*max(position.y,0.)*4.;`);};
    const id=trees[Math.floor(rt()*trees.length)];add(id,x,y,z,3+rt()*4,rt()*6.283);trunks.push({x,z,r:.25});made++;
   }
   const dummy=new THREE.Object3D(),group=new THREE.Group();group.name='Fabrik: Bewuchs';parent.add(group);
-  for(const [id,list]of items){
-   for(const part of model(id)){const im=new THREE.InstancedMesh(part.geometry,part.material,list.length);
+  const N=window.NovaTreeGrowth,groups=new Map();
+  for(const [id,list]of items)for(const p of list){const n=TYPE[id]==='tree'?N.formCount(id):1,form=Math.floor(N.stand(p.x,p.z).form*n),key=id+':'+form;if(!groups.has(key))groups.set(key,{id,form,list:[]});groups.get(key).list.push(p);}
+  for(const {id,form,list}of groups.values()){
+   for(const part of model(id,form)){const im=new THREE.InstancedMesh(part.geometry,part.material,list.length);
     list.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.yaw,0,'YXZ');dummy.scale.setScalar(p.scale);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);});
     im.frustumCulled=false;im.receiveShadow=true;group.add(im);}
   }

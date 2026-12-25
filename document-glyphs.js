@@ -330,12 +330,14 @@ function build(d){
  const spread=list=>{const eras=new Map();for(const x of list){const e=Math.floor(x.c[1]/15);if(!eras.has(e))eras.set(e,[]);eras.get(e).push(x);}
   const order=shuffled(r,[...eras.values()]),out=[];while(order.some(a=>a.length))for(const a of order)if(a.length)out.push(a.shift());return out;};
  const realShare=.4;let realPool=spread(pool.filter(x=>x.real)),fakePool=spread(pool.filter(x=>!x.real)),remarks=shuffled(r,REMARKS);
+ // v131: with fewer sheets the ranks lie wider apart; no era twice in a sheet's notes while another is left, whichever of the two lists is asked
+ const cited=new Set(),take=list=>{const era=x=>Math.floor(x.c[1]/15),i=list.findIndex(x=>!cited.has(era(x)));const x=list.splice(Math.max(0,i),1)[0];if(x)cited.add(era(x));return x;};
  const noteYear=()=>year+Math.round((r()-.35)*(16+L*110));
  const plainRemark=()=>{const i=remarks.findIndex(s=>!s.includes('{'));return i<0?'':remarks.splice(i,1)[0];};
  for(let i=0;i<noteCount;i++){
   const n=i+1;let text;
   if(i>0&&remarks.length&&r()<.12+L*.18){const y=noteYear();text=remarks.shift().replace('{n}',String(n)).replace('{m}',String(n+2+Math.floor(r()*9))).replace('{y}',String(y)).replace('{z}',String(y+1+Math.floor(r()*(4+L*30))));const src=(r()<.5?realPool:fakePool)[0]||pool[0];text=text.replace('{c}',src?src.c[0]:'Kask 1974');}
-  else{const from=r()<realShare&&realPool.length?realPool:fakePool.length?fakePool:realPool;const x=from.shift();if(!x)break;text=lead(r)+x.c[2];
+  else{const from=r()<realShare&&realPool.length?realPool:fakePool.length?fakePool:realPool;const x=take(from);if(!x)break;text=lead(r)+x.c[2];
    if(!x.real&&r()<.25){const extra=plainRemark();if(extra)text+=' '+extra;}
    if(r()<.1+L*.3)text+=' '+stamp(r,x.c[1],year,L);}
   if(L>.75)text=corruptText(r,text,(L-.75)*.5);

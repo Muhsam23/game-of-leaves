@@ -163,7 +163,8 @@ manager.onProgress=(url,n,total)=>{$('loadStatus').textContent=`Loading world ·
 let preparingGraphics=false,worldWarm=null;
 // v121: which prepared stages (render-warmup.js) the world about to be drawn needs. Only the forest is
 // prepared before the menu; the rest follows in the background, and animate() asks here before it draws.
-function warmStages(){const far=farNeeds();return maskRoom.inside?['mask']:paeikeselinn.active||biosphere.active||taevatee.active?[]:nightHouse.active?['house',...far]:eyeRooms?.active?[]:cellar.active?['cellar']:bunker.active?['bunker']:factoryTravel.active?['maze']:flashlight.state.owned&&flashlight.state.on?['torch',...far]:far;}
+function warmStages(){const need=warmWorld();if(maskRoom.active&&!need.includes('mask'))need.push('mask');return need;} // v131: the mask is worn anywhere
+function warmWorld(){const far=farNeeds();return maskRoom.inside?['mask']:paeikeselinn.active||biosphere.active||taevatee.active?[]:nightHouse.active?['house',...far]:eyeRooms?.active?[]:cellar.active?['cellar']:bunker.active?['bunker']:factoryTravel.active?['maze']:flashlight.state.owned&&flashlight.state.on?['torch',...far]:far;}
 // The forest's programs for the torch beam (one more light with a shadow, so another program for every
 // material): until v120 they were built at nightfall (a minute behind the loading bar) or, by day, the
 // moment the torch was first switched on. fn(scene,eye) runs with the beam in the scene.
@@ -349,7 +350,8 @@ function passageCross(p){if(gameOver)return;
  openTaevatee({x:m.x,z:m.z,yaw:m.yaw,pitch:player.pitch});}
 biosphere.setPassage(passageRule,passageBuilt,passageCross);
 function taevateeSteps(){const t0=performance.now();taevatee.load();
- return[()=>{if(taevatee.phase==='loading'){stageLoad.part=Math.min(.95,(performance.now()-t0)/3000);return false;}return true;},()=>{taevatee.warm();return true;}];}
+ return[()=>{if(taevatee.phase==='loading'){stageLoad.part=Math.min(.95,(performance.now()-t0)/3000);return false;}return true;},()=>{taevateeWarm();return true;}];}
+function taevateeWarm(){if(!taevatee.ready)return;maskRoom.hookWarp(taevatee.scene);taevatee.warm();}
 function openTaevatee(pose,after){stageLoading(taevateeSteps(),()=>{if(!taevatee.ready){equipmentNotice('Taevatee konnte nicht geladen werden');return;}enterTaevatee(pose);after?.();});}
 function enterTaevatee(pose){
  passagePortal?.dispose();passagePortal=null;if(biosphere.active)biosphere.reset(player);biosphereShown=false;
@@ -363,7 +365,7 @@ function biosphereSteps(){const t0=performance.now();taevatee.load();
   ()=>{biosphere.update(1/30,player,camera,touch);stageLoad.part=Math.min(.95,(performance.now()-t0)/4000);return biosphere.tilesPending===0||performance.now()-t0>6000;},
   ()=>{positionCamera(0);renderer.setRenderTarget(null);renderer.compile(biosphere.scene,camera);return true;},
   ()=>{if(taevatee.phase==='loading'){stageLoad.part=Math.min(.95,(performance.now()-t0)/9000);return performance.now()-t0>30000;}return true;},
-  ()=>{if(taevatee.ready)taevatee.warm();return true;},
+  ()=>{taevateeWarm();return true;},
   ()=>{if(biosphere.active)renderBiosphere(0,0);return true;}];}
 // v122: Xen (xen-level.js): doors standing free in Päikeselinn lead into the author's Xen level, which runs in a
 // frame of its own over the canvas; the door behind its start leads back to the same place in the town.
@@ -378,9 +380,9 @@ function openXen(door){
 function leaveXen(){xenBackAt=performance.now();xenFxOff();xenLevel.close();if(xenFrom){player.yaw=xenFrom.yaw+Math.PI;player.pitch=0;}xenFrom=null;clearMovement();nearest=gatherTarget=null;}
 function xenKeyEvent(e){
  if(!xenLevel.active)return false;const c=e.code;
- if(c==='KeyE'){e.preventDefault?.();if(!e.repeat){if(xenLevel.nearExit())leaveXen();else xenLevel.use();}return true;}
+ if(c==='KeyE'){e.preventDefault?.();if(!e.repeat){if(maskRoom.on)toggleMask();else if(xenLevel.nearExit())leaveXen();else xenLevel.use();}return true;}
  if(c==='KeyF'||c==='KeyL'){e.preventDefault?.();if(!e.repeat)xenLevel.lamp();return true;}
- return ['KeyG','KeyK','KeyJ','KeyV','KeyP','KeyT','KeyN','KeyM','Digit0','Digit1','Numpad0'].includes(c);
+ return ['KeyG','KeyK','KeyJ','KeyV','KeyP','KeyT','KeyN','Digit0','Digit1','Numpad0'].includes(c);
 }
 // v127 (user: "der Pilzeffekt funktioniert im Xen-Level nicht"): Xen draws itself in its own frame with its own
 // three.js. While mushrooms (or the fly agaric's tunnel, the datura's contrast) work, every Xen picture is taken into
@@ -389,7 +391,7 @@ function xenKeyEvent(e){
 // grade, kaleidoscope, afterimages, tunnel) onto the game's canvas, which then lies over the frame (body.xen-fx).
 // The eye for the effects' sense of movement is Xen's: its feet and the look the game hands it.
 let xenFx=null;
-function xenFxNeeded(){const v=inventory.visual;return v.psychedelic>.001||v.tunnel>.001||v.daturaContrast>.001;}
+function xenFxNeeded(){const v=inventory.visual;return maskRoom.active||v.psychedelic>.001||v.tunnel>.001||v.daturaContrast>.001;}
 function xenFxOff(){xenLevel.capture(null);if(xenFx?.drawn){xenFx.drawn=false;document.body.classList.remove('xen-fx');}}
 function xenCapture(src){
  if(!src?.width||!xenLevel.active)return;
@@ -397,13 +399,30 @@ function xenCapture(src){
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:tex,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));quad.frustumCulled=false;
   const quadScene=new THREE.Scene();quadScene.add(quad);quadScene.name='Xen picture';const eye=new THREE.PerspectiveCamera(70,1,.1,100);eye.rotation.order='YXZ';
   xenFx={tex,quadScene,quadCam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),eye,world:new THREE.Scene(),last:performance.now(),drawn:false,frames:0};}
- const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-xenFx.last)/1000));xenFx.last=now;
+ const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-xenFx.last)/1000));xenFx.last=now;xenFx.eye.fov=76;
  xenFx.tex.image=src;xenFx.tex.needsUpdate=true;
  const f=xenLevel.feet;if(f)xenFx.eye.position.set(f.x,f.y+1.62,f.z);xenFx.eye.rotation.set(player.pitch,player.yaw,0);xenFx.eye.updateMatrixWorld();
  const live=playing&&!gameOver&&!document.hidden&&!inventoryOpen;
  renderer.setRenderTarget(null);
- interference.render(renderer,xenFx.world,xenFx.eye,0,dt,live,inventory.visual,()=>renderer.render(xenFx.quadScene,xenFx.quadCam));
+ if(!(maskRoom.active&&maskRoom.render(renderer,xenMaskWorld(src),xenFx.eye,dt,live,false,MASK_PLACE.open)))interference.render(renderer,xenFx.world,xenFx.eye,0,dt,live,inventory.visual,()=>renderer.render(xenFx.quadScene,xenFx.quadCam));
  xenFx.frames++;if(!xenFx.drawn){xenFx.drawn=true;document.body.classList.add('xen-fx');}
+}
+// v131: the gas mask in Xen. Its optics need a space, not a flat picture: Xen's picture is thrown, from the very eye that drew it,
+// onto a plain ground and a wide dome. Seen from there nothing changes; but now the ground can stand up, the view can lean, the
+// lenses hang at distances and the machine can grow in it.
+let xenScreen=null;
+function xenMaskWorld(src){
+ if(!xenScreen){
+  const scene=new THREE.Scene();scene.name='Xen · Maske';scene.add(new THREE.HemisphereLight(0xd6e0dc,0x4a4f3c,.9));const sun=new THREE.DirectionalLight(0xfff0d8,.5);sun.position.set(-20,40,15);scene.add(sun);
+  const LINE='gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0);',material=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{picture:{value:null},eyeView:{value:new THREE.Matrix4()}},
+   vertexShader:'uniform mat4 eyeView;varying vec4 at;void main(){vec3 p=(modelMatrix*vec4(position,1.0)).xyz;at=eyeView*vec4(p,1.0);'+LINE+'}',
+   fragmentShader:'uniform sampler2D picture;varying vec4 at;void main(){vec2 q=at.xy/max(at.w,.25*length(at.xyw))*.5+.5;q=1.0-abs(1.0-mod(q,2.0));gl_FragColor=vec4(texture2D(picture,q).rgb,1.0);}'});
+  maskRoom.effect.hookShader(material,LINE,'gl_Position=projectionMatrix*viewMatrix*vec4(novaMaskWarp(p),1.0);');
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150,110,110).rotateX(-Math.PI/2),material),dome=new THREE.Mesh(new THREE.SphereGeometry(70,72,48),material);ground.frustumCulled=dome.frustumCulled=false;scene.add(ground,dome);
+  xenScreen={scene,material,ground,dome};}
+ const eye=xenFx.eye,s=xenScreen;eye.aspect=src.width/src.height;eye.updateProjectionMatrix();
+ s.material.uniforms.picture.value=xenFx.tex;s.material.uniforms.eyeView.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+ s.ground.position.set(eye.position.x,eye.position.y-1.62,eye.position.z);s.dome.position.copy(eye.position);return s.scene;
 }
 function renderXen(dt){
  const live=playing&&!gameOver&&!document.hidden&&!inventoryOpen;
@@ -702,6 +721,18 @@ const maskRoom=window.NovaMaskGame.create({THREE,scene,waterMaterial:water.mater
 function maskInput(){return{forward:(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x,run:runHeld()};}
 function enterMaskRoom(){maskRoom.enter(player);clearMovement();interference.reset();visions.reset();walkCameraY=1.68;updateCamera();findTarget();}
 function leaveMaskRoom(){maskRoom.leave(player);clearMovement();walkCameraY=player.walkY+1.68;interference.reset();updateCamera();findTarget();}
+// v131: the mask's optics cut the view into layers, hang lenses into it and stand the ground up. How far away all that is depends
+// on the place: depth 1 is the mask room, 4 the forest; fold 1 lifts the ground 12 m ahead, .4 five; rig is the size of the machine.
+// The eye rooms carry their own light in their pictures; the one lamp there is turned up while the machine stands in them.
+const eyeLamp=k=>{const l=eyeRooms?.room.scene.userData.apparitionLight;if(l)l.intensity=.75+2.6*k;};
+const MASK_PLACE={eye:{depth:4,fold:1,rig:1.5,begin:()=>eyeLamp(Math.min(1,maskRoom.controller.state.machine||0)),end:()=>eyeLamp(0)},open:{depth:4,fold:1,rig:1.5},town:{depth:4,fold:1,rig:1.5,linear:true},sky:{depth:5,fold:1,rig:1.5,plain:true},hall:{depth:3,fold:.8,rig:1.5},maze:{depth:2.6,fold:.6,rig:1.2},
+ biosphere:{depth:2.4,fold:.6,rig:1.2},bunker:{depth:1.7,fold:.5,rig:1},tower:{depth:1.4,fold:.45,rig:1},flat:{depth:1.2,fold:.4,rig:1},cellar:{depth:1.5,fold:.45,rig:1}};
+function maskPlace(maze){
+ if(maze)return MASK_PLACE.maze;const p=camera.position;if(C.contains(p.x,p.z))return MASK_PLACE.hall;
+ if(S.nearHousing(p.x,p.z,-1)&&p.y<S.housing.y+S.LEVEL*S.housing.levels)return MASK_PLACE.flat;
+ const t=L.towerRoom,h=N.lighthouse;if(t&&Math.abs(p.x-t.x)<t.width/2&&Math.abs(p.z-t.z)<t.depth/2&&p.y<T.height(t.x,t.z)+4||h&&Math.hypot(p.x-h.x,p.z-h.z)<h.inner&&p.y<T.height(h.x,h.z)+h.height)return MASK_PLACE.tower;
+ return MASK_PLACE.open;
+}
 function toggleMask(){if((!playing&&!inventoryOpen)||spectator||gameOver||!maskRoom.owned)return;if(inventoryOpen)start();maskRoom.toggle();findTarget();}
 $('debugMaskRoom').addEventListener('click',()=>{if(!ready||gameOver)return;placeView('housing');Object.assign(player,{x:maskRoom.entry.x-1.1,z:maskRoom.entry.z,walkY:maskRoom.entry.y,yaw:-Math.PI/2,pitch:0});enterMaskRoom();start();});
 function renderMaskRoom(dt,distance){
@@ -740,7 +771,7 @@ function renderPaeikeselinn(dt,distance){
  const world=paeikeselinn.scene;flashlight.update(world,camera,playing&&!gameOver);if(flashlight.light.visible)refreshTorchShadow();
  const gore=paeikeselinn.inTown&&sunnyGore,zones=gore?sunnyTick(dt):[];
  renderer.setRenderTarget(gore?sunnyGore.sceneTarget():null);
- const masked=maskRoom.render(renderer,world,camera,dt,playing,spectator),mn=!masked&&missingno.visual.render(renderer,world,camera,spectator?null:paeikeselinn.selected,dt,playing&&!gameOver,interference.psilo);
+ const masked=maskRoom.render(renderer,world,camera,dt,playing,spectator,gore?MASK_PLACE.town:MASK_PLACE.open),mn=!masked&&missingno.visual.render(renderer,world,camera,spectator?null:paeikeselinn.selected,dt,playing&&!gameOver,interference.psilo);
  if(!masked&&!mn)interference.render(renderer,world,camera,0,dt,playing&&!spectator&&!gameOver,inventory.visual);
  if(gore)sunnyRender(dt,zones,!masked&&!mn);
  fieldKit.afterRender(canvas);
@@ -1166,8 +1197,10 @@ function enterEyeRoom(kind,saved){
   onEnter(){interference.reset();clearMovement();nearest=gatherTarget=null;player.yaw=player.pitch=0;},
   onLeave(state){eyeReturnPortal?.dispose();eyeReturnPortal=null;eyeRoomHouse=false;if(!state)return;if(state.house){nightHouse.resume(player,state.player);walkCameraY=player.walkY+1.68;clearMovement();interference.reset();updateCamera();return;}factoryTravel.restore(state.travel);Object.assign(player,state.player);player.yaw=state.player.yaw+Math.PI;walkCameraY=player.walkY+1.68;clearMovement();interference.reset();updateCamera();}
  });
+ // v131: the gas mask bends these rooms too.
+ if(!eyeRooms.room.scene.userData.maskHook){eyeRooms.room.scene.userData.maskHook=true;maskRoom.hookWarp(eyeRooms.room.scene,'gl_Position=projectionMatrix*viewMatrix*w;','gl_Position=projectionMatrix*viewMatrix*vec4(novaMaskWarp(w.xyz),1.0);');}
  // Photo-room surfaces use unlit shaders; this light only reveals model apparitions.
- if(!eyeRooms.room.scene.userData.apparitionLight){eyeRooms.room.scene.add(new THREE.HemisphereLight(0xc4d2cf,0x38432c,.75));eyeRooms.room.scene.userData.apparitionLight=true;}
+ if(!eyeRooms.room.scene.userData.apparitionLight){const l=new THREE.HemisphereLight(0xc4d2cf,0x38432c,.75);eyeRooms.room.scene.add(l);eyeRooms.room.scene.userData.apparitionLight=l;}
  eyeRoomHouse=!!saved?.house;eyeRooms.enter(kind,saved,saved?.house?{position:[saved.entryX,1.65,4.97],rotation:[saved.entryPitch,saved.entryYaw,0],entryDoor:[0,0,5],exitAt:.015}:{});if(saved?.house){player.yaw=saved.entryYaw;player.pitch=saved.entryPitch;eyeReturnPortal=nightHouse.eyeReturnPortal(eyeRooms.room.scene,saved);}eyeRooms.camera.fov=baseFov;eyeRooms.camera.aspect=camera.aspect;eyeRooms.camera.updateProjectionMatrix();return true;
 }
 function enterHouseEyeRoom(kind,saved){return enterEyeRoom(kind,saved);}
@@ -1196,7 +1229,7 @@ function renderCellar(dt,distance){
  Sound?.setMissingNo(null);if(playing&&soundEnabled)Sound?.update({night:journey.night,nightHouse:'cellar',hall:true,x:C.stair.x,z:C.stair.z1,y:C.floor+1.68,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:distance>.001,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
  flashlight.update(scene,camera,false);
  const world=cellar.mainScene(camera);renderer.setRenderTarget(null);
- if(!maskRoom.render(renderer,world,camera,dt,playing,spectator))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
+ if(!maskRoom.render(renderer,world,camera,dt,playing,spectator,MASK_PLACE.cellar))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
 }
 // v124: footsteps under the ground (cellar, bunker): the night house's indoor steps, at the forest's stride.
 function underStep(distance){if(!playing||spectator||jump.state.airborne)return;stepDistance+=distance;const stride=runHeld()?2.1:1.65;if(stepDistance>=stride){stepDistance%=stride;Sound?.step?.('indoor');}}
@@ -1225,7 +1258,7 @@ function renderBunker(dt,distance){
  const heading=((player.yaw*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);
  Sound?.setMissingNo(null);if(playing&&soundEnabled)Sound?.update({night:journey.night,nightHouse:'cellar',x:L.towerRoom.x,z:L.towerRoom.z,y:L.towerRoom.floorY+1.68,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:distance>.001,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
  const world=bunker.mainScene(camera);flashlight.update(bunker.scene,camera,playing&&!gameOver&&!spectator);if(flashlight.light.visible)refreshTorchShadow();renderer.setRenderTarget(null);
- if(!maskRoom.render(renderer,world,camera,dt,playing,spectator))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
+ if(!maskRoom.render(renderer,world,camera,dt,playing,spectator,MASK_PLACE.bunker))interference.render(renderer,world,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
 }
 // The faint "verschlossen": no box, no background, just below the cross, gone again after a moment.
 function showLocked(){const el=$('lockedNote');el.textContent='verschlossen';el.classList.remove('on');void el.offsetWidth;el.classList.add('on');clearTimeout(showLocked.t);showLocked.t=setTimeout(()=>el.classList.remove('on'),1700);}
@@ -1258,23 +1291,25 @@ function renderBiosphere(dt,distance){
  // v122: the view through the passage to Taevatee, drawn before the room.
  if(passagePortal&&passagePortal.passage!==biosphere.passage){passagePortal.dispose();passagePortal=null;}
  if(passagePortal){passagePortal.pane.visible=taevatee.ready;if(taevatee.ready)passagePortal.render(renderer,camera);}
- renderer.setRenderTarget(null);if(!maskRoom.render(renderer,biosphere.scene,camera,dt,playing,spectator))interference.render(renderer,biosphere.scene,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
+ renderer.setRenderTarget(null);if(!maskRoom.render(renderer,biosphere.scene,camera,dt,playing,spectator,MASK_PLACE.biosphere))interference.render(renderer,biosphere.scene,camera,gameOver?0:inventory.fx,dt,playing&&!gameOver,inventory.visual);fieldKit.afterRender(canvas);
 }
 // v122: Taevatee. The game's keys and look; the level draws itself and has its own sound.
 function moveTaevatee(dt){
  if(gameOver||!playing)return 0;
  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
- taevatee.move(dt,{forward,right,run:runHeld()||(touch&&Math.hypot(joy.x,joy.y)>.94)},{yaw:player.yaw,pitch:player.pitch});return 0;
+ taevatee.move(dt,{forward,right,pace:maskRoom.control,run:runHeld()||(touch&&Math.hypot(joy.x,joy.y)>.94)},{yaw:player.yaw,pitch:player.pitch});return 0;
 }
 function renderTaevatee(dt){
  const live=playing&&!gameOver&&!document.hidden;
- taevatee.volume(soundEnabled?Number($('worldVolume').value)/100:0);taevatee.render(live?dt:0,live,soundEnabled);
+ taevatee.volume(soundEnabled?Number($('worldVolume').value)/100:0);taevatee.render(live?dt:0,live,soundEnabled,(world,eye,begin,end)=>maskRoom.render(renderer,world,eye,dt,live,false,{...MASK_PLACE.sky,begin,end}));
  if(playing&&soundEnabled)Sound?.update({night:false,nightHouse:'taevatee',houseStatic:0,x:T.biosphereSite.x,z:T.biosphereSite.z,y:0,factory:{inside:false,labyrinth:false,strength:0},apartmentRadio:null,moving:false,walking:false,vermesser:{fx:0,distance:Infinity}},dt);
  Sound?.setMissingNo(null);vermesserFx.style.opacity=0;hudText('area','');hudText('flightHeight','');
  const heading=((player.yaw*180/Math.PI)%360+360)%360;hudText('compass',['N','NW','W','SW','S','SE','E','NE'][Math.round(heading/45)%8]);
  fieldKit.afterRender(canvas);
 }
 function debugSunnyWant(w){if(!ready||gameOver)return;if(xenLevel.active)leaveXen();if(!paeikeselinn.inTown)debugPaeikeselinn();else start();sunnyWant=w;}
+function maskPlan(key,i){const v=window.NovaMaskState.PLAN[maskRoom.inside?'inside':'outside'][key];return i===undefined?v:v[i];}
+function debugMask(go){if(!ready||gameOver||spectator)return;start();maskRoom.restoreOwnership({owned:true,inBag:true});if(!maskRoom.on)maskRoom.toggle();go?.(maskRoom.controller);findTarget();}
 function debugTaevatee(after){if(!ready||gameOver)return;placeView('biosphere');start();updateCamera();openTaevatee(taevatee.startPose(),after);}
 // v123: in front of a stone at the pig farm (or a fallen trunk in the forest), looking at it.
 function debugObstacle(kind){
@@ -1348,7 +1383,7 @@ function renderNightHouse(dt,distance){
  updatePlantBreathing();nightHouse.applyEffects(inventory.visual,windTime);
  nightHouse.renderEntrances(renderer,camera,false);nightHouse.renderPortals(renderer,camera);
  {const busy=nightHouse.levelLoading,el=$('houseLoading');el.hidden=!busy;if(busy){const p=Math.max(0,Math.min(1,nightHouse.levelProgress||0)),k=Math.round(p*20);el.textContent='LADEN '+'█'.repeat(k)+'░'.repeat(20-k)+' '+Math.round(p*100)+' %';}}
-renderer.setRenderTarget(null);if(!maskRoom.render(renderer,nightHouse.scene,camera,dt,playing,spectator)&&!missingno.visual.render(renderer,nightHouse.scene,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,nightHouse.scene,camera,gameOver?0:Math.max(nightHouse.degradation*.42,houseFx),dt,playing&&!spectator&&!gameOver,{...inventory.visual,vhs:nightHouse.degradation,snow:nightHouse.degradation*.20});fieldKit.afterRender(canvas);
+renderer.setRenderTarget(null);if(!maskRoom.render(renderer,nightHouse.scene,camera,dt,playing,spectator,roof||fieldMode?MASK_PLACE.open:MASK_PLACE.flat)&&!missingno.visual.render(renderer,nightHouse.scene,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,nightHouse.scene,camera,gameOver?0:Math.max(nightHouse.degradation*.42,houseFx),dt,playing&&!spectator&&!gameOver,{...inventory.visual,vhs:nightHouse.degradation,snow:nightHouse.degradation*.20});fieldKit.afterRender(canvas);
 }
 function moveEyeRoom(dt){
  if(!playing)return 0;const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-joy.y,right=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+joy.x;
@@ -1359,7 +1394,7 @@ function renderEyeRoom(dt,distance=0){
  hudText('area',eyeRooms.room.kind==='lane'?'DER WEG':'DAS FELD');
  visions.update({dt,active:playing&&!spectator&&!gameOver,animalAmount:inventory.visual.animalHallucinations,npcAmount:inventory.visual.npcHallucinations,player:{x:camera.position.x,z:camera.position.z,yaw:player.yaw},world:eyeRooms.room.scene,ground:()=>0,blocked:(x,z)=>Math.abs(x)>28||z>4,zone:'eye-'+eyeRooms.room.kind});
  flashlight.update(eyeRooms.room.scene,camera,playing&&!spectator);if(flashlight.light.visible)refreshTorchShadow();
- if(eyeRoomHouse)eyeReturnPortal?.render(renderer,camera);renderer.setRenderTarget(null);if(!maskRoom.render(renderer,eyeRooms.room.scene,camera,dt,playing,spectator))interference.render(renderer,eyeRooms.room.scene,camera,0,dt,playing&&!spectator,inventory.visual);fieldKit.afterRender(canvas);
+ if(eyeRoomHouse)eyeReturnPortal?.render(renderer,camera);renderer.setRenderTarget(null);if(!maskRoom.render(renderer,eyeRooms.room.scene,camera,dt,playing,spectator,MASK_PLACE.eye))interference.render(renderer,eyeRooms.room.scene,camera,0,dt,playing&&!spectator,inventory.visual);fieldKit.afterRender(canvas);
 }
 function safePoint(p){if(!blocked(p.x,p.z,p.walkY))return p;for(let r=1;r<18;r++)for(let k=0;k<16;k++){const a=k*Math.PI/8,x=p.x+Math.sin(a)*r,z=p.z+Math.cos(a)*r;if(!blocked(x,z))return{...p,x,z};}return{...views.forest};}
 for(const name of Object.keys(views))Object.assign(views[name],safePoint(views[name]));
@@ -1471,6 +1506,9 @@ function observeNight(id){start();if(!ready||gameOver)return;if(!journey.night)d
  add('STEINE · STÄMME','SCHWEINEMAST · STEIN VOR MIR',()=>debugObstacle('stone'));
  add('STEINE · STÄMME','WALD · STAMM VOR MIR',()=>debugObstacle('log'));
  // v124: rubble in the cellar, plants at the factory, the Punane RET radio.
+ // v131: the gas mask wherever one stands, at each part of its course.
+ for(const [label,go]of [['HIER AUFSETZEN',null],['HIER · TUNNEL',c=>c.seekPlan(19)],['HIER · BODEN / BILD',c=>c.seekPlan(46)],['HIER · TURINGMASCHINE',c=>c.toMachine()],['HIER · WOHNBLOCK',c=>c.toBau()],['HIER · MASCHINE',c=>c.seekPlan(maskPlan('machine')-2)],['HIER · FLUG',c=>c.seekPlan(maskPlan('flight'))],['HIER · BLASEN',c=>c.seekPlan(maskPlan('fractal',1))]])add('GASMASKE',label,()=>debugMask(go));
+ add('GASMASKE','ABNEHMEN',()=>{if(ready&&maskRoom.on){start();toggleMask();}});
  add('KELLER · FABRIK · RADIO','KELLER · SCHUTT VOR MIR',debugCellarRubble);
  add('KELLER · FABRIK · RADIO','FABRIK · PFLANZE VOR MIR',debugFactoryPlant);
  add('KELLER · FABRIK · RADIO','SÄGEWERK · RADIO',()=>debugRadio('radio-sawmill'));
@@ -1906,7 +1944,7 @@ function animate(){requestAnimationFrame(animate);updateKeyHint();if(quitScreenS
  visions.update({dt,active:playing&&!spectator&&!gameOver,animalAmount:inventory.visual.animalHallucinations,npcAmount:inventory.visual.npcHallucinations,player,world:activeWorld,ground:maze?()=>C.floor+factoryTravel.rise:L.walkHeight,blocked:maze?(x,z)=>factoryTravel.blocked(x,z):blocked,zone:maze?'maze-'+factoryTravel.revision:'world'});
  flashlight.update(activeWorld,camera,playing&&!spectator);if(flashlight.light.visible)refreshTorchShadow();
  nightHouse.renderEntrances(renderer,camera,journey.night&&!maze,inventory.visual,windTime);
- if(!maskRoom.render(renderer,activeWorld,camera,dt,playing,spectator)&&!missingno.visual.render(renderer,activeWorld,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,activeWorld,camera,fx,dt,playing&&!spectator,{...inventory.visual,snow:maze?labState.snow:0});
+ if(!maskRoom.render(renderer,activeWorld,camera,dt,playing,spectator,maskPlace(maze))&&!missingno.visual.render(renderer,activeWorld,camera,spectator?null:missingno.selected,dt,playing&&!gameOver,interference.psilo))interference.render(renderer,activeWorld,camera,fx,dt,playing&&!spectator,{...inventory.visual,snow:maze?labState.snow:0});
  fieldKit.afterRender(canvas);
 }
 // v108: save games. Nine slots (0 = AUTO) in this browser's localStorage. A save keeps the place,

@@ -316,11 +316,12 @@ window.NovaMaskEffect=(()=>{
   gl_FragColor=vec4(max(col,0.),1.);
  }`;
  function create(THREE){
-  const U={uMaskPull:{value:0},uMaskSplit:{value:0},uMaskStretch:{value:0},uMaskCurl:{value:0},uMaskFlow:{value:0},uMaskFoldF:{value:new THREE.Vector3(0,0,-1)},uMaskFoldR:{value:new THREE.Vector3(1,0,0)},uMaskTime:{value:0},uMaskOrigin:{value:new THREE.Vector3()},uMaskRight:{value:new THREE.Vector3(1,0,0)},uMaskForward:{value:new THREE.Vector3(0,0,-1)}};
+  const U={uMaskPull:{value:0},uMaskSplit:{value:0},uMaskStretch:{value:0},uMaskCurl:{value:0},uMaskFlow:{value:0},uMaskFoldK:{value:1},uMaskFoldF:{value:new THREE.Vector3(0,0,-1)},uMaskFoldR:{value:new THREE.Vector3(1,0,0)},uMaskTime:{value:0},uMaskOrigin:{value:new THREE.Vector3()},uMaskRight:{value:new THREE.Vector3(1,0,0)},uMaskForward:{value:new THREE.Vector3(0,0,-1)}};
   // Boden steht auf (nur draußen): ein gut zwanzig Meter breiter Streifen Landschaft ab acht Metern vor dem Blick klappt
   // wie eine Buchseite um eine weiche Falte nach oben, steht als Wand und neigt sich über den Kopf. Links und rechts bleibt
   // der Boden liegen, die Ränder der Seite dehnen sich. Fluss schiebt die Landschaft dabei die Seite hinauf.
-  const head=`uniform float uMaskPull,uMaskSplit,uMaskStretch,uMaskCurl,uMaskFlow,uMaskTime;uniform vec3 uMaskOrigin,uMaskRight,uMaskForward,uMaskFoldF,uMaskFoldR;
+  // v131: uMaskFoldK verkleinert Abstand, Breite und Bogen der Falte (1 im Freien, kleiner in Räumen), sonst läge sie hinter der Wand.
+  const head=`uniform float uMaskPull,uMaskSplit,uMaskStretch,uMaskCurl,uMaskFlow,uMaskFoldK,uMaskTime;uniform vec3 uMaskOrigin,uMaskRight,uMaskForward,uMaskFoldF,uMaskFoldR;
   vec3 novaMaskWarp(vec3 p){
    if(uMaskPull<=.0001&&uMaskStretch<=.0001&&uMaskCurl<=.0001)return p;
    vec3 relative=p-uMaskOrigin;
@@ -335,13 +336,13 @@ window.NovaMaskEffect=(()=>{
    relative-=uMaskForward*z*uMaskPull*.20*local;
    relative+=uMaskForward*max(z,0.)*uMaskStretch*local;
    if(uMaskCurl>.0001){
-    float zz=dot(relative,uMaskFoldF),s=zz-12.,xx=dot(relative,uMaskFoldR),band=1.-smoothstep(5.,12.,abs(xx+1.2*sin(zz*.06+uMaskTime*.07)));
+    float K=uMaskFoldK,zz=dot(relative,uMaskFoldF),s=zz-12.*K,xx=dot(relative,uMaskFoldR),band=1.-smoothstep(5.*K,12.*K,abs(xx+1.2*K*sin(zz*.06/K+uMaskTime*.07)));
     float fold=uMaskCurl*2.2*band;
     if(s>0.&&fold>.0001){
-     float R=8.*(1.+.1*sin(xx*.08+uMaskTime*.09));
-     s+=uMaskFlow*band*smoothstep(0.,14.,s);
+     float R=8.*K*(1.+.1*sin(xx*.08/K+uMaskTime*.09));
+     s+=uMaskFlow*K*band*smoothstep(0.,14.*K,s);
      float h=relative.y+1.7,sa=min(s,fold*R),th=sa/R,sn=sin(th),cs=cos(th),hs=sin(th*.5),rest=s-sa;
-     relative+=uMaskFoldF*(12.+sn*R+rest*cs-h*sn-zz);
+     relative+=uMaskFoldF*(12.*K+sn*R+rest*cs-h*sn-zz);
      relative.y=-1.7+2.*hs*hs*R+rest*sn+h*cs;
     }
    }
@@ -422,7 +423,7 @@ window.NovaMaskEffect=(()=>{
   function render(renderer,world,base,s,spaces,dt=0,o={}){
    if(!checked){checked=true;if(!renderer.capabilities.isWebGL2){depthType=THREE.UnsignedShortType;attachDepth(8,8);floatType=renderer.extensions.has('OES_texture_half_float')?THREE.HalfFloatType:THREE.UnsignedByteType;composites.forEach(c=>c.dispose());composites=[new THREE.WebGLRenderTarget(8,8,compositeOpts()),new THREE.WebGLRenderTarget(8,8,compositeOpts())];F.dispose();F=new THREE.WebGLRenderTarget(8,8,compositeOpts());}}
    if(++tick%40===1){prepare(world);prepare(spaces.replacement);}
-   const calm=s.calm||0,mem=spaces.memory||null,inMem=!!(mem&&s.memWorld),bau=spaces.bau||null,inBau=!inMem&&!!(bau&&s.bauWorld),pic=o.indoor?spaces.picture:null;
+   const calm=s.calm||0,mem=spaces.memory||null,inMem=!!(mem&&s.memWorld),bau=spaces.bau||null,inBau=!inMem&&!!(bau&&s.bauWorld),tur=spaces.tur||null,inTur=!!(tur&&s.turWorld),pic=o.indoor?spaces.picture:null;
    U.uMaskPull.value=s.pull*.55*(1-calm);U.uMaskSplit.value=s.flat*.3;U.uMaskStretch.value=s.stretch||0;U.uMaskCurl.value=o.indoor?0:s.curl||0;U.uMaskFlow.value=s.flow||0;U.uMaskTime.value=s.time;U.uMaskOrigin.value.copy(base.position);
    base.getWorldDirection(direction);direction.y=0;direction.normalize();right.crossVectors(direction,base.up).normalize();U.uMaskRight.value.copy(right);U.uMaskForward.value.copy(direction);
    {const c=Math.cos(s.driftYaw||0),n=Math.sin(s.driftYaw||0),F=U.uMaskFoldF.value,R=U.uMaskFoldR.value;F.set(direction.x*c+direction.z*n,0,direction.z*c-direction.x*n);R.crossVectors(F,base.up).normalize();}
@@ -434,6 +435,7 @@ window.NovaMaskEffect=(()=>{
    if(inMem){eye.copy(mem.update(s,base,w/h,false));scene=mem.scene;depthScale=6;}
    // Wohnblock: eigene Szene mit eigener Kamera; solange die Fenster einzeln sehen, wird in Ausschnitten gerechnet.
    else if(inBau){eye.copy(bau.update(s,base,w/h));scene=bau.scene;depthScale=6;}
+   else if(inTur){eye.copy(tur.update(s,base,w/h));scene=tur.scene;depthScale=6;}
    else{
     eye.copy(base);eye.rotation.set(Math.min(1.45,base.rotation.x+(o.indoor?0:s.tilt||0)),base.rotation.y+s.driftYaw+(s.sweep||0),s.roll,'YXZ');eye.position.addScaledVector(right,s.driftSide);
     if(o.indoor&&s.object>0){
@@ -456,6 +458,7 @@ window.NovaMaskEffect=(()=>{
    otherEye.position.lerp(targetEye.position,s.object);otherEye.quaternion.slerp(targetEye.quaternion,s.object);otherEye.updateProjectionMatrix();otherEye.updateMatrixWorld(true);spaces.updatePresence(otherEye,s);
    const previous=renderer.getRenderTarget(),out=composites[current],prev=composites[1-current];
    try{
+    if(inTur){tur.prepare(renderer);renderer.shadowMap.needsUpdate=true;}
     renderer.setRenderTarget(A);if(inBau&&bau.paned)bau.renderPanes(renderer,A,w,h);else renderer.render(scene,eye);
     const memSide=!inMem&&mem&&((s.memMix||0)>.001||(s.memFront??99)<17||(s.behindMem||0)>.001);
     if(pictureOn&&mem&&s.portal>.001){renderer.setRenderTarget(C);renderer.render(mem.scene,mem.update(s,base,w/h,true));}
@@ -475,7 +478,9 @@ window.NovaMaskEffect=(()=>{
    }finally{quadScene.children[0].material=material;U.uMaskPull.value=s.pull*.55*(1-calm);U.uMaskSplit.value=s.flat*.3;renderer.setRenderTarget(previous);}
   }
   // v121: unhook(mat) forgets that a material was hooked (mask-game.js trialHooks takes the hook itself off again)
-  return{prepare,hook,unhook(mat){hooked.delete(mat);},hookShader,render,uniforms,warpUniforms:U,material,reset(){composing=false;fresh=2;U.uMaskPull.value=U.uMaskSplit.value=U.uMaskStretch.value=U.uMaskCurl.value=U.uMaskFlow.value=0;},dispose(){A.dispose();B.dispose();C.dispose();F.dispose();fracMaterial.dispose();composites.forEach(c=>c.dispose());aaMaterial.dispose();material.dispose();quadScene.children[0].geometry.dispose();}};
+  // Nur für die Teststation: alle Durchgänge vorab übersetzen, jeder für das Ziel, in das er zeichnet.
+  function compile(renderer){const out=[new THREE.Scene(),new THREE.Scene()];for(const m of [material,fracMaterial,aaMaterial])out[m===aaMaterial?1:0].add(new THREE.Mesh(quadScene.children[0].geometry,m));const previous=renderer.getRenderTarget();renderer.setRenderTarget(composites[0]);renderer.compile(out[0],quadCam);renderer.setRenderTarget(null);renderer.compile(out[1],quadCam);renderer.setRenderTarget(previous);return out;}
+  return{compile,prepare,hook,unhook(mat){hooked.delete(mat);},hookShader,render,uniforms,warpUniforms:U,material,reset(){composing=false;fresh=2;U.uMaskPull.value=U.uMaskSplit.value=U.uMaskStretch.value=U.uMaskCurl.value=U.uMaskFlow.value=0;},dispose(){A.dispose();B.dispose();C.dispose();F.dispose();fracMaterial.dispose();composites.forEach(c=>c.dispose());aaMaterial.dispose();material.dispose();quadScene.children[0].geometry.dispose();}};
  }
  return{create,vertexShader:VERT,fragmentShader:FRAG,antialiasFragmentShader:ANTIALIAS};
 })();

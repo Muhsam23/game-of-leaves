@@ -174,6 +174,8 @@ function createPopulation(){
  const visibleCounts=Object.fromEntries(sceneTaxa.map(t=>[t.id,0])),visibleAnchors={};
  for(const p of visibleRecords){const k=key(p.x,p.z);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(p);visibleCounts[p.id]++;if(!visibleAnchors[p.id])visibleAnchors[p.id]=[p.x,p.z];}
  for(const p of visibleTrees){const k=key(p.x,p.z,8);if(!treeCells.has(k))treeCells.set(k,[]);treeCells.get(k).push(p);}
+ // v130: every tree takes its form and a slight lean from its place; the random numbers above stay as they were.
+ for(const p of visibleRecords)if(p.type.startsWith('tree_')){const s=window.NovaTreeGrowth.stand(p.x,p.z);p.form=s.form;if(p.support==='ground'){p.rx=s.rx;p.rz=s.rz;}}
  return{records:visibleRecords,trees:visibleTrees,logs:logs.filter(p=>!T.paeikeselinnReserved(p.x,p.z,p.len*.5+p.r+1)&&!T.biosphereReserved(p.x,p.z,p.len*.5+p.r)&&!L.bridgeReserved(p.x,p.z,p.len*.5+p.r)&&!L.towerClearance(p.x,p.z,p.len*.5+p.r)&&!window.NovaCoast?.reserved(p.x,p.z,p.len*.5+p.r)),counts:visibleCounts,anchors:visibleAnchors,nearby,treeAt};
 }
 
@@ -181,7 +183,7 @@ function createModels(THREE,textureLoader,shared,windTime){
  const models=new Map(),materials=[],white=new THREE.Color(0xffffff);
  const solid=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});materials.push(solid);
  const bark=new THREE.MeshLambertMaterial({map:shared.bark,vertexColors:true});materials.push(bark);
- const photoBarks=shared.barks||new Map();let activeTree=null;
+ const photoBarks=shared.barks||new Map(),G=window.NovaTreeGrowth,mix=(a,b,t)=>a+(b-a)*t;
  for(const mat of photoBarks.values())materials.push(mat);
  function material(map,amount=.015){const mat=new THREE.MeshLambertMaterial({map,vertexColors:true,side:THREE.DoubleSide,alphaTest:.37});
   mat.onBeforeCompile=s=>{s.uniforms.novaTime=windTime;s.uniforms.novaWind={value:amount};s.vertexShader='uniform float novaTime;uniform float novaWind;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>\nvec3 windOrigin=vec3(0.0);\n#ifdef USE_INSTANCING\nwindOrigin=instanceMatrix[3].xyz;\n#endif\ntransformed.x+=sin(novaTime*1.2+windOrigin.x*.21+windOrigin.z*.13)*novaWind*smoothstep(.02,.6,position.y);`);};
@@ -196,17 +198,8 @@ function createModels(THREE,textureLoader,shared,windTime){
   finish(){const parts=[];for(const [mat,list]of this.parts){const g=new THREE.BufferGeometry();for(const name of ['position','normal','uv','color']){const size=name==='uv'?2:3,len=list.reduce((n,a)=>n+a.attributes[name].array.length,0),data=new Float32Array(len);let offset=0;for(const a of list){data.set(a.attributes[name].array,offset);offset+=a.attributes[name].array.length;}g.setAttribute(name,new THREE.BufferAttribute(data,size));}g.computeBoundingSphere();list.forEach(a=>a.dispose());parts.push({geometry:g,material:mat});}return parts;}
  }
  function pose(g,x,y,z,yaw=0,rx=0,rz=0){g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,yaw,rz,'YXZ')),new THREE.Vector3(1,1,1)));return g;}
- function branch(b,a,c,r0,r1,col=0x68614a,barkCell=-1){if(activeTree){b.add(window.NovaBark.branchGeometry(THREE,activeTree,a,c,r0,r1),photoBarks.get(activeTree),0xffffff);return;}const from=new THREE.Vector3(...a),to=new THREE.Vector3(...c),v=to.clone().sub(from),g=new THREE.CylinderGeometry(r1,r0,v.length(),5,1,true);if(barkCell>=0){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,(barkCell+.03+uv.getX(i)*.94)/4);}g.applyMatrix4(new THREE.Matrix4().compose(from.add(to).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()),new THREE.Vector3(1,1,1)));b.add(g,barkCell>=0?bark:solid,col);}
+ function branch(b,a,c,r0,r1,col=0x68614a,barkCell=-1){const from=new THREE.Vector3(...a),to=new THREE.Vector3(...c),v=to.clone().sub(from),g=new THREE.CylinderGeometry(r1,r0,v.length(),5,1,true);if(barkCell>=0){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,(barkCell+.03+uv.getX(i)*.94)/4);}g.applyMatrix4(new THREE.Matrix4().compose(from.add(to).multiplyScalar(.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize()),new THREE.Vector3(1,1,1)));b.add(g,barkCell>=0?bark:solid,col);}
  function panel(b,mat,x,y,z,w,h,yaw,tilt=0,color=0xa6b294){const g=new THREE.PlaneGeometry(w,h,1,3),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin((p.getY(i)/h+.5)*Math.PI)*w*.09);g.computeVertexNormals();b.add(pose(g,x,y,z,yaw,tilt),mat,color);}
- // Both bough textures grow from their thick left-hand stem toward the right.
- // Anchor that stem to the trunk and map increasing U away from the trunk.
- function treeBough(b,mat,root,w,h,angle,tilt,color,conifer){
-  const stem=conifer?[.02,.73]:[.047,.91],rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt,angle-Math.PI/2,0,'YXZ'));
-  const point=(u,v)=>new THREE.Vector3((u-stem[0])*w,(v-stem[1])*h,(Math.sin(v*Math.PI)-Math.sin(stem[1]*Math.PI))*w*.09).applyQuaternion(rotation).add(new THREE.Vector3(...root));
-  const g=new THREE.PlaneGeometry(w,h,1,3),p=g.attributes.position,uv=g.attributes.uv;
-  for(let i=0;i<p.count;i++){const v=point(uv.getX(i),uv.getY(i));p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();b.add(g,mat,color);
-  return point(.52,conifer?.49:.58).toArray();
- }
  function leaf(b,x,y,z,w,h,yaw,tilt,color){const verts=[0,0,0,-w*.5,h*.42,0,0,h*.52,w*.06,0,0,0,0,h*.52,w*.06,w*.5,h*.42,0,-w*.5,h*.42,0,0,h,0,0,h*.52,w*.06,0,h*.52,w*.06,0,h,0,w*.5,h*.42,0],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.computeVertexNormals();b.add(pose(g,x,y,z,yaw,tilt),solid,color);}
  function flower(b,x,y,z,r,color,petals=5){for(let k=0;k<petals;k++){const a=k*Math.PI*2/petals;leaf(b,x,y,z,r*.8,r*1.4,a,Math.PI/2-.4,color);}const g=new THREE.IcosahedronGeometry(r*.28,0);g.translate(x,y+.015,z);b.add(g,solid,0xc4b66c);}
  function mossPatch(b,mat,random){const points=[],position=[],uv=[];for(let i=0;i<18;i++){const a=i*Math.PI/9,r=.4+random()*.12;points.push([Math.sin(a)*r,.005,Math.cos(a)*r]);}for(let i=0;i<18;i++)for(const p of [[0,.045,0],points[i],points[(i+1)%18]]){position.push(...p);uv.push(p[0]+.5,.04+(p[2]+.5)*.55);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(position,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();b.add(g,mat,0xc1c9a5);}
@@ -244,39 +237,52 @@ function createModels(THREE,textureLoader,shared,windTime){
    if(mid){const low=new THREE.OctahedronGeometry(r,0);skin(low);low.scale(1.25,stretch*1.25,1.25);low.rotateY(spin);low.translate(x,y,z);mid.add(low,rowanFruit,tint);}
   }
  }
- for(const t of sceneTaxa){
-  let midParts=null;
-  activeTree=isTree(t)&&photoBarks.has(t.id)?t.id:null;
-  const random=T.rng(hash(t.id)),b=new Builder(),fruitClusters=[],profile=profiles[t.id]||{},map=textureLoader(t.id),photo=material(map,isTree(t)?.004:.025),color=new THREE.Color().setHSL(.21+random()*.07,.22+random()*.12,.30+random()*.07).getHex();
-  if(isTree(t)){
-   const spruce=t.id==='picea-abies',conifer=t.modelType==='tree_conifer',isBirch=t.id.startsWith('betula'),cell=conifer?(spruce?3:0):isBirch?1:2;
-   const low=spruce?.13:conifer?.55:t.id==='salix-caprea'?.27:.38,layers=spruce?8:5,lean=(random()-.5)*.04;
-   if(activeTree)b.add(window.NovaBark.stemGeometry(THREE,t.id,lean),photoBarks.get(t.id));
-   else{branch(b,[0,0,0],[lean,.76,0],conifer?.023:.015,.008,isBirch?0xd4d5c8:0xa5a190,cell);branch(b,[lean,.76,0],[lean*1.5,1,0],.008,.001,0x999583,cell);}
-   for(let l=0;l<layers;l++){const f=l/(layers-1),level=low+(.94-low)*f,radius=(spruce?.27:conifer?.29:t.id==='populus-tremula'?.24:.29)*(spruce?1-f*.86:conifer?1-f*.55:.42+Math.sin(f*Math.PI)*.66),rotation=random()*6.28;
-    for(let k=0;k<5;k++){const y=level+(random()-.5)*(conifer?.04:.14),a=rotation+k*6.283/5,h=radius*(spruce?.85:1.15),baseY=Math.min(.97,y+.035+h*(conifer?.23:.41)),root=[baseY<=.76?lean*baseY/.76:lean*(1+.5*(baseY-.76)/.24),baseY,0];
-     const tip=treeBough(b,conifer?pine:birch,root,radius*1.63,h,a,-.2-random()*.45,spruce?0x899b7d:isBirch?0xadb799:0x8b9c76,conifer);
-     const trunkRadius=baseY<=.76?(conifer?.023:.015)+(.008-(conifer?.023:.015))*baseY/.76:.008-.007*(baseY-.76)/.24,branchRadius=Math.min(.005,trunkRadius*.72);
-     branch(b,root,tip,branchRadius,branchRadius*.2,0xaaa492,cell);
-     if(!conifer&&!isBirch){
-      const rowan=t.id==='sorbus-aucuparia',aspen=t.id==='populus-tremula';
-      for(let twig=0;twig<3;twig++){
-       const ta=a+(twig-1)*.55,junction=root.map((v,i)=>v+(tip[i]-v)*.55),tx=junction[0]+Math.sin(ta)*radius*.55,tz=junction[2]+Math.cos(ta)*radius*.55,ty=junction[1]+.025+random()*.10;
-       const twigRadius=Math.min(.002,branchRadius*.56*.7);branch(b,junction,[tx,ty,tz],twigRadius,twigRadius*.35,0x79794e);
-       for(let j=0;j<(rowan?5:4);j++){const f=(j+1)/5,lx=junction[0]+(tx-junction[0])*f,lz=junction[2]+(tz-junction[2])*f,ly=junction[1]+(ty-junction[1])*f;
-        const hue=.21+random()*.075,shade=.26+random()*.16,c=new THREE.Color().setHSL(hue,.30,shade).getHex();
-        for(const side of [-1,1])leaf(b,lx,ly,lz,rowan?.012:aspen?.028:.019,rowan?.032:aspen?.032:.044,ta+side*1.1,.3+random()*1.3,c);
-       }
-       if(rowan&&twig===1&&(l+k)%3!==0)fruitClusters.push({origin:[tx,ty,tz],angle:ta});
-      }
+ // Six different bunches are built once; every fruit cluster of the rowans is one of them, turned its own way.
+ const bunches=[];
+ function hangBunch(near,mid,cluster,random){
+  if(!bunches.length)for(let i=0;i<6;i++){const a=new Builder(),b=new Builder();rowanBunch(a,[0,0,0],0,random,b);bunches.push([a.finish(),b.finish()]);}
+  const pick=bunches[Math.floor(random()*bunches.length)],turn=cluster.angle+(random()-.5)*.8;
+  for(const [i,into]of [near,mid].entries())for(const part of pick[i]){const g=part.geometry.clone();g.rotateY(turn);g.translate(...cluster.origin);into.add(g,part.material);}
+ }
+ // One grown form of a species: bark and boughs from the skeleton, and for rowan, aspen and sallow the
+ // single leaves on twigs (and the rowan's fruit) along the boughs near the eye.
+ function treeForm(t,form,random){
+  const tree=G.grow(t.id,form),spruce=t.id==='picea-abies',conifer=t.modelType==='tree_conifer',isBirch=t.id.startsWith('betula'),photo=photoBarks.get(t.id);
+  const spec=window.NovaBark?.specs[t.id]||{wrap:3,height:1.1,flare:1.4},tone=new THREE.Color(spruce?0x899b7d:isBirch?0xadb799:0x8b9c76),color=[tone.r,tone.g,tone.b],foliage=conifer?pine:birch,twigs=[],extra=new Builder(),fruitClusters=[];
+  if(!conifer&&!isBirch){
+   const rowan=t.id==='sorbus-aucuparia',aspen=t.id==='populus-tremula',anchor=G.STEM.birch;
+   for(const [n,bough]of tree.boughs.entries()){
+    const junction=G.boughPoint(bough,anchor,.30,.74),reach=bough.w*.34;
+    for(let twig=0;twig<2;twig++){
+     const ta=bough.az+(twig?.42:-.42)+(random()-.5)*.3,tx=junction[0]+Math.sin(ta)*reach,tz=junction[2]+Math.cos(ta)*reach,ty=junction[1]+.012+random()*.055;
+     twigs.push([junction,[mix(junction[0],tx,.55),mix(junction[1],ty,.55)+.006,mix(junction[2],tz,.55)],[tx,ty,tz]]);
+     for(let j=0;j<4;j++){const f=(j+1.4)/5.4,lx=junction[0]+(tx-junction[0])*f,lz=junction[2]+(tz-junction[2])*f,ly=junction[1]+(ty-junction[1])*f;
+      const hue=.21+random()*.075,shade=.19+random()*.12,c=new THREE.Color().setHSL(hue,.32,shade).getHex(),size=.75+random()*.5;
+      for(const side of [-1,1])leaf(extra,lx,ly,lz,(rowan?.008:aspen?.013:.010)*size,(rowan?.022:aspen?.015:.022)*size,ta+side*1.1,.3+random()*1.3,c);
      }
+     if(rowan&&twig===1&&n%5<2)fruitClusters.push({origin:[tx,ty,tz],angle:ta});
     }
    }
-   // Fruit stalks retain their thin reddish material, separate from woody bark.
-   activeTree=null;const fruitRandom=T.rng(hash(t.id)+7200);
-   let mid=null;if(fruitClusters.length){mid=new Builder();for(const [mat,list]of b.parts)mid.parts.set(mat,list.map(g=>g.clone()));}
-   for(const cluster of fruitClusters)rowanBunch(b,cluster.origin,cluster.angle,fruitRandom,mid);
-   if(mid)midParts=mid.finish();
+  }
+  const part=(geometry,material)=>{geometry.userData={species:t.id,form,part:material===foliage?'boughs':'stem'};return{geometry,material};};
+  const parts=far=>{const m=G.mesh(THREE,tree,{spec,conifer,color,far,twigs:far?[]:twigs});
+   if(!photo){const uv=m.wood.attributes.uv,cell=conifer?(spruce?3:0):isBirch?1:2;for(let i=0;i<uv.count;i++)uv.setX(i,(cell+.03+uv.getX(i)/spec.wrap*.94)/4);}
+   return[part(m.wood,photo||bark),part(m.leaves,foliage)];};
+  const near=parts(false);let mid=near;
+  if(fruitClusters.length){
+   const fruitRandom=T.rng(hash(t.id)+7200+form),reduced=new Builder();for(const [mat,list]of extra.parts)reduced.parts.set(mat,list.map(g=>g.clone()));
+   for(const cluster of fruitClusters)hangBunch(extra,reduced,cluster,fruitRandom);
+   mid=[...near,...reduced.finish()];
+  }
+  const all=[...near,...extra.finish()];return{parts:all,midParts:fruitClusters.length?mid:all,farParts:parts(true)};
+ }
+ for(const t of sceneTaxa){
+  const random=T.rng(hash(t.id)),b=new Builder(),fruitClusters=[],profile=profiles[t.id]||{},map=textureLoader(t.id),photo=material(map,isTree(t)?.004:.025),color=new THREE.Color().setHSL(.21+random()*.07,.22+random()*.12,.30+random()*.07).getHex();
+  if(isTree(t)){
+   // v130: grown trees in several forms per species (tree-growth.js) instead of one straight model.
+   const forms=[];
+   for(let form=0;form<G.formCount(t.id);form++)forms.push(treeForm(t,form,random));
+   models.set(t.id,{id:t.id,forms,...forms[0],wallParts:forms[0].parts,type:t.modelType});b.finish();continue;
   }else if(isMoss(t)){
    mossPatch(b,photo,random);
    if(t.id.startsWith('polytrichum')||t.id.startsWith('dicranum'))for(let k=0;k<12;k++){const x=(random()-.5)*.7,z=(random()-.5)*.7;leaf(b,x,.035,z,.05,.08,random()*6.28,0,color);}
@@ -308,14 +314,8 @@ function createModels(THREE,textureLoader,shared,windTime){
    }
   }
 
-  const parts=b.finish();let farParts=parts;midParts||=parts;
-  if(isTree(t)){
-   const far=new Builder(),conifer=t.modelType==='tree_conifer',spruce=t.id==='picea-abies',isBirch=t.id.startsWith('betula'),low=spruce?.13:conifer?.55:t.id==='salix-caprea'?.27:.38,layers=spruce?8:5,cell=conifer?(spruce?3:0):isBirch?1:2;
-   if(photoBarks.has(t.id))far.add(window.NovaBark.stemGeometry(THREE,t.id,0,true),photoBarks.get(t.id));
-   else branch(far,[0,0,0],[0,.99,0],conifer?.023:.015,.001,isBirch?0xd4d5c8:0xa5a190,cell);
-   for(let l=0;l<layers;l++){const f=l/(layers-1),y=low+(.94-low)*f,r=(spruce?.27:t.id==='populus-tremula'?.24:.29)*(spruce?1-f*.86:conifer?1-f*.55:.42+Math.sin(f*Math.PI)*.66),h=r*(spruce?.85:1.15),baseY=Math.min(.97,y+.035+h*(conifer?.23:.41));for(let k=0;k<4;k++){const a=k*Math.PI/2+l*.73;treeBough(far,conifer?pine:birch,[0,baseY,0],r*1.63,h,a,-.45,spruce?0x899b7d:isBirch?0xadb799:0x8b9c76,conifer);}}
-   farParts=far.finish();
-  }else{
+  const parts=b.finish(),midParts=parts;let farParts=parts;
+  {
    const far=new Builder();
    if(isMoss(t))mossPatch(far,photo,T.rng(hash(t.id)+7));
    else if(t.modelType==='waterlily')farParts=parts;
@@ -336,9 +336,9 @@ function createRenderer(THREE,scene,population,models,touch,changed){
  const MID_GAP=12,cellGap=(x,z,cx,cz)=>Math.hypot(Math.max(cx*24-x,0,x-cx*24-24),Math.max(cz*24-z,0,z-cz*24-24));
  function refresh(x,z,altitude=0,force=false){const cx=Math.floor(x/24),cz=Math.floor(z/24),high=altitude>28,newStamp=cx+','+cz+','+high;if(!force&&stamp===newStamp)return;stamp=newStamp;
   const radius=(high?(touch?168:220):(touch?96:116))*viewScale,list=population.nearby(cx*24+12,cz*24+12,radius),groups=new Map();active=[];
-  for(const p of list){const tree=p.type.startsWith('tree_'),distance=Math.hypot(p.x-x,p.z-z);if(!tree&&distance>(high?110:78)*viewScale)continue;if(!tree&&distance>10&&density<1&&(Math.abs(Math.sin(p.x*12.9898+p.z*78.233)*43758.5453)%1)>density)continue;let lod=p.support==='masonry'?'wall':distance>(tree?(touch?48:70):(touch?30:42))*viewScale?'far':'near';if(lod==='near'&&models.get(p.id).midParts!==models.get(p.id).parts&&cellGap(p.x,p.z,cx,cz)>MID_GAP)lod='mid';const key=p.id+':'+lod;if(!groups.has(key))groups.set(key,{id:p.id,lod,items:[]});groups.get(key).items.push(p);active.push(p);}
+  for(const p of list){const tree=p.type.startsWith('tree_'),distance=Math.hypot(p.x-x,p.z-z);if(!tree&&distance>(high?110:78)*viewScale)continue;if(!tree&&distance>10&&density<1&&(Math.abs(Math.sin(p.x*12.9898+p.z*78.233)*43758.5453)%1)>density)continue;let lod=p.support==='masonry'?'wall':distance>(tree?(touch?48:52):(touch?30:42))*viewScale?'far':'near';const forms=models.get(p.id).forms,form=forms?Math.min(forms.length-1,Math.floor((p.form||0)*forms.length)):0;if(lod==='near'&&models.get(p.id).midParts!==models.get(p.id).parts&&cellGap(p.x,p.z,cx,cz)>MID_GAP)lod='mid';const key=p.id+':'+form+':'+lod;if(!groups.has(key))groups.set(key,{id:p.id,form,lod,items:[]});groups.get(key).items.push(p);active.push(p);}
   for(const pool of pools.values())for(const mesh of pool.meshes){mesh.visible=false;mesh.count=0;}
-  for(const [key,{id,lod,items}]of groups){const model=models.get(id);let pool=pools.get(key);const parts=lod==='wall'?model.wallParts:lod==='far'?model.farParts:lod==='mid'?model.midParts:model.parts;
+  for(const [key,{id,form,lod,items}]of groups){const model=models.get(id),shape=model.forms?.[form]||model;let pool=pools.get(key);const parts=lod==='wall'?model.wallParts:lod==='far'?shape.farParts:lod==='mid'?shape.midParts:shape.parts;
    if(!pool||pool.capacity<items.length){if(pool)for(const mesh of pool.meshes){scene.remove(mesh);mesh.customDepthMaterial?.dispose();mesh.dispose?.();}const capacity=2**Math.ceil(Math.log2(Math.max(8,items.length))),meshes=parts.map(part=>{const mesh=new THREE.InstancedMesh(part.geometry,part.material,capacity);mesh.name='Flora: '+id;mesh.frustumCulled=false;mesh.castShadow=model.type.startsWith('tree_')&&(!touch||!part.material.alphaTest);mesh.receiveShadow=true;if(part.material.alphaTest)mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:part.material.map,alphaTest:part.material.alphaTest,side:THREE.DoubleSide});scene.add(mesh);return mesh;});pool={capacity,meshes};pools.set(key,pool);}
    for(let i=0;i<items.length;i++){const p=items[i];dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.yaw,p.rz,'YXZ');dummy.scale.set(p.sx??p.scale,p.scale,p.sz??p.scale);dummy.updateMatrix();for(const mesh of pool.meshes)mesh.setMatrixAt(i,dummy.matrix);}
    for(const mesh of pool.meshes){mesh.count=items.length;mesh.visible=true;mesh.instanceMatrix.needsUpdate=true;}

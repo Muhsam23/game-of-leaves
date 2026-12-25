@@ -1336,7 +1336,10 @@ function create({THREE,textures,settlements,onExit,onEyeRoom,onRoofDoor,outsideV
    rm.customProgramCacheKey=()=>'field-rainbow-v90';fieldRainbow=new THREE.Mesh(g,rm);
    fieldRainbow.renderOrder=-1;fieldRainbow.frustumCulled=false;field.add(fieldRainbow);}
   // Ground: the user's grass photograph, tiled every 3 m and anchored to the world.
-  {const size=1800,g=new THREE.PlaneGeometry(size,size,1,1);g.rotateX(-Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/3,-p.getZ(i)/3);
+  // v131: fine squares around the walker, wide ones further out, so the ground can stand up under the gas mask.
+  {const at=[-900,-400,-180,-90],n=at.length*2+40;for(let v=-60;v<=60;v+=3)at.push(v);at.push(90,180,400,900);
+   const g=new THREE.PlaneGeometry(1800,1800,n,n);g.rotateX(-Math.PI/2);const p=g.attributes.position,uv=g.attributes.uv;
+   for(let i=0;i<p.count;i++)p.setXYZ(i,at[i%(n+1)],0,at[Math.floor(i/(n+1))]);g.computeBoundingSphere();for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/3,-p.getZ(i)/3);
    fieldGround=new THREE.Mesh(g,lam(0x77814d,{map:photos?.grass||null}));fieldGround.name='Endlose Wiese';field.add(fieldGround);}
   // v90: the meadow is only the green grass photograph (no modelled grass tufts).
   field.add(farmhouse());

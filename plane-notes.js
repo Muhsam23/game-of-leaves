@@ -20,7 +20,7 @@ const PRINT=[0,0,0,0,1924798287,4133424081,479077960,2543710745,979855414,218392
 const PLAN=['t','t x t','t p t','t x t g t','t n t B110 t','t B150 t c t x','t B170 t n t B150','B90 t B t x B t','B t B t B t','B t B t B t B40'];
 const NB=()=>window.NovaBackroomNotes,DG=()=>window.NovaDocumentGlyphs?.tools;
 const is=d=>!!d&&d.kind==='plane';
-const back=()=>({weights:{glyph:3,neural:3,stat:3,chem:0,xrow:3,glitch:3,error:3,ascii:3},glitch:2.5,age:0,paper:'plain',medium:'typewriter'});
+const back=()=>({weights:{glyph:3,neural:3,stat:3,chem:0,xrow:3,glitch:3,error:3,ascii:3},glitch:2.5,age:0,paper:'plain',medium:'typewriter',strike:false});
 const blank=()=>({weights:Object.fromEntries(NB().KINDS.map(k=>[k,0])),glitch:0,age:0,paper:'plain',medium:'typewriter'});
 // Text in n Stücke teilen, möglichst an Satzzeichen.
 function chunks(text,n){
@@ -61,7 +61,8 @@ function fill(body,d){
    for(const w of texts.shift().split(/(\s+)/)){
     if(!w)continue;
     if(/^\s+$/.test(w))p.append(w);
-    else if(r()<strikeRate&&w.length>3)p.append(el('s','dg-strike',w));
+    // v131: kein Wort wird mehr durchgestrichen; der Zufallswert wird noch gezogen, damit die Blätter sonst gleich bleiben.
+    else if(r()<strikeRate&&w.length>3)p.append(w);
     else p.append(r()<wordRate?T.corruptText(r,w,.35+r()*.5):w);
    }
    body.append(p);

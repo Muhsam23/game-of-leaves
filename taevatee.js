@@ -100,7 +100,7 @@ function create({THREE,renderer,onDeath}){
  function walk(dt,input){
   const fwd=input.forward,rgt=input.right,run=input.run;
   const sy=Math.sin(P.yaw),cy=Math.cos(P.yaw),l=Math.hypot(fwd,rgt)||1;
-  const speed=run?5.6:2.9,tx=(-sy*fwd+cy*rgt)/l*speed,tz=(-cy*fwd-sy*rgt)/l*speed,k=1-Math.exp(-dt*(P.grounded?11:1.6));
+  const speed=(run?5.6:2.9)*(input.pace??1),tx=(-sy*fwd+cy*rgt)/l*speed,tz=(-cy*fwd-sy*rgt)/l*speed,k=1-Math.exp(-dt*(P.grounded?11:1.6));
   P.vx+=(tx-P.vx)*k;P.vz+=(tz-P.vz)*k;
   if(P.grounded&&jumpWanted){P.vy=4.3;P.grounded=false;}jumpWanted=false;
   if(!P.grounded)P.vy-=G*dt;
@@ -138,7 +138,8 @@ function create({THREE,renderer,onDeath}){
  }
  function jump(){if(active&&P.mode==='walk'&&P.grounded){jumpWanted=true;return true;}return false;}
  // Draws the level to the canvas; dt is 0 while paused (the picture stands, the sound is held).
- function render(dt,playing,soundEnabled){
+ // v131: masked(scene, camera, begin, end), if given, may draw it in its place (the gas mask); true: it did.
+ function render(dt,playing,soundEnabled,masked=null){
   if(!active||phase!=='ready')return;
   const size=renderer.getDrawingBufferSize(new THREE.Vector2());if(size.y>0&&Math.abs(camera.aspect-size.x/size.y)>1e-4){camera.aspect=size.x/size.y;camera.updateProjectionMatrix();}
   const eye=P.y+EYE;camY=P.mode==='walk'&&P.grounded&&Math.abs(eye-camY)<1?camY+(eye-camY)*(1-Math.exp(-dt*14)):eye;
@@ -161,7 +162,8 @@ function create({THREE,renderer,onDeath}){
     ton.update(dt,{right:[e[0],e[1],e[2]],rel,rho:air(P.y).rho,mode:P.mode,pathDist:Math.hypot(weg.lateral(P.x,P.z),ALT-P.y),yawRel:P.yaw+weg.th,running:P.mode==='walk'&&P.grounded&&running&&Math.hypot(P.vx,P.vz)>4,breath:true,on:true});}
   }
   if(P.mode==='dead')return;
-  begin();renderer.setRenderTarget(null);renderer.render(scene,camera);end();
+  renderer.setRenderTarget(null);if(masked?.(scene,camera,begin,end))return;
+  begin();renderer.render(scene,camera);end();
  }
  // Compiles the level's programs behind a loading bar: one draw of the way from its start.
  function warm(){if(phase!=='ready')return;const pose=weg.pose(0,.5),cam=camera;cam.position.set(pose.x,ALT+EYE,pose.z);cam.rotation.set(-.06,-START.th,0);cam.updateMatrixWorld();weg.update(0);light(cam,pose.x,ALT,pose.z,false);begin();const t=renderer.getRenderTarget();renderer.setRenderTarget(null);renderer.render(scene,cam);renderer.setRenderTarget(t);end();}

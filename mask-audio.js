@@ -5,13 +5,13 @@ window.NovaMaskAudio=(()=>{
  'use strict';
  const clamp=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{const v=clamp((x-a)/(b-a));return v*v*(3-2*v);};
  function profile(s,paused=false,enabled=true){
-  const inBau=!!s.bauWorld,cav=inBau&&(s.bauT||0)<17;
+  const inBau=!!s.bauWorld,cav=inBau&&(s.bauT||0)<17,inTur=!!s.turWorld,tt=s.turT||0,build=inTur?smooth(8,16,tt)*(1-smooth(34.4,37.6,tt)):0;
   const worn=clamp(s.wear||0),L=clamp(s.amount||0),D=clamp(s.depth||0),t=s.time||0,curl=clamp(s.curl||0),motion=.88+.09*Math.sin(t*.67)+.03*Math.sin(t*7.2);
   const swell=Math.pow(.5+.5*Math.sin(t*.571-1.3),2.2),slow=Math.pow(.5+.5*Math.sin(t*.137+.4),3),grow=smooth(0,.45,L)*(.55+.45*D);
   const threat=grow*(.55+.45*swell)*(.8+.35*slow)+.25*clamp(s.entity||0)+.2*clamp(s.presence||0);
-  return{master:enabled&&s.active&&!paused?.4:0,noise:.3*motion*(.25*worn+.75*grow)*(.7+.5*swell),
-   noiseCutoff:(340+760*L*(.45+.55*swell)+260*D-220*(s.replace||0)+50*Math.sin(t*.17))*(cav?.42:inBau?.62:1),
-   rumble:.2*Math.min(1.2,threat)*(s.memWorld?.35:inBau?1.3:1)*(1+.7*curl),wind:(s.memWorld||inBau||curl>.02)&&enabled?.2*(.55+.45*Math.pow(.5+.5*Math.sin(t*.37)*Math.sin(t*.11+1),2))*(s.memWorld?1:inBau?(cav?.95:.4):.75*curl):0,windCutoff:cav?200+50*Math.sin(t*.9):420+380*(.5+.5*Math.sin(t*.29))-140*curl,rumbleCutoff:70+55*swell+40*D-25*curl,drive:1.5+3*D,
+  return{master:enabled&&s.active&&!paused?.4:0,noise:.3*motion*(.25*worn+.75*grow)*(.7+.5*swell)*(inTur?.55:1),
+   noiseCutoff:(340+760*L*(.45+.55*swell)+260*D-220*(s.replace||0)+50*Math.sin(t*.17))*(cav?.42:inBau?.62:inTur?.7:1),
+   rumble:.2*Math.min(1.2,threat)*(s.memWorld?.35:inBau?1.3:inTur?.45+.75*build:1)*(1+.7*curl),wind:(s.memWorld||inBau||curl>.02)&&enabled?.2*(.55+.45*Math.pow(.5+.5*Math.sin(t*.37)*Math.sin(t*.11+1),2))*(s.memWorld?1:inBau?(cav?.95:.4):.75*curl):0,windCutoff:cav?200+50*Math.sin(t*.9):420+380*(.5+.5*Math.sin(t*.29))-140*curl,rumbleCutoff:70+55*swell+40*D-25*curl,drive:1.5+3*D,
    pan:(s.dir||1)*.4*(s.pull||0)*(1-.5*(s.drum||0))+.22*Math.sin(t*.13)*L};
  }
  function noiseData(sampleRate,seconds=8){
@@ -21,7 +21,7 @@ window.NovaMaskAudio=(()=>{
  }
  function whiteData(sampleRate,seconds=2){const data=new Float32Array(Math.floor(sampleRate*seconds));let seed=91;for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=(seed/2147483648-1)*.8;}return data;}
  function shaper(amount){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(x*amount)/Math.tanh(amount);}return c;}
- function create(){let volume=1;let ctx=null,master,noiseGain,noiseFilter,pan,breathGain,breathFilter,white,rumbleGain,rumbleFilter,rumbleShaper,drive=0,windGain,windFilter,enabled=true,breathPhase=0,exhaling=false,wasOn=false,clickWindow=0,clicks=0;
+ function create(){let volume=1,turSide=1;let ctx=null,master,noiseGain,noiseFilter,pan,breathGain,breathFilter,white,rumbleGain,rumbleFilter,rumbleShaper,drive=0,windGain,windFilter,enabled=true,breathPhase=0,exhaling=false,wasOn=false,clickWindow=0,clicks=0;
   async function activate(){if(!enabled)return;try{
    if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();
     master=ctx.createGain();master.gain.value=0;const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-16;compressor.knee.value=12;compressor.ratio.value=3;compressor.attack.value=.025;compressor.release.value=.35;master.connect(compressor);compressor.connect(ctx.destination);
@@ -60,6 +60,13 @@ window.NovaMaskAudio=(()=>{
    else if(name==='bauLight'){burst(2300,.16,.03,-.3,7,.7);}
    else if(name==='bauLamp'){burst(3000,.12,.025,-.2,8,.3);burst(400,.1,.2,-.2,2,.6);}
    else if(name==='bauHead'){burst(200,.4,.5,0,.9,.2);}
+   // Rechner: Zelle weiter, Zustandsrad, Stempel, Zeile, Scheibe, Schließen der Lücken
+   else if(name==='turStep'){burst(2100+500*Math.random(),.10,.022,.1,6,Math.random());burst(420,.10,.035,.1,2,Math.random());}
+   else if(name==='turState'){burst(980,.12,.030,-.08,7,Math.random());burst(3300,.05,.018,-.08,8,Math.random());}
+   else if(name==='turWrite'){burst(190,.34,.09,.05,1.4,Math.random());burst(1250,.16,.035,.05,3,Math.random());}
+   else if(name==='turRow'){burst(1500,.05,.05,Math.random()*.6-.3,3,Math.random());burst(260,.08,.07,0,1.6,Math.random());}
+   else if(name==='turLayer'){burst(620,.10,.20,(turSide=-turSide)*.35,1.1,Math.random());burst(150,.16,.12,0,1.3,Math.random());burst(2500,.035,.12,turSide*.35,2,Math.random());}
+   else if(name==='turShut'){burst(230+160*Math.random(),.13,.07,Math.random()*.4-.2,1.8,Math.random());}
    else if(name==='pass'){const m=s.machine||0;burst(85,.4*m,.45,0,1.4,1.1);burst(420,.12*m,.25,(s.dir||1)*.4,2,1.3);}
   }
   function update(s,paused=false,dt=0){if(!ctx)return;const t=ctx.currentTime,p=profile(s,paused,enabled);master.gain.setTargetAtTime(p.master*volume,t,.09);noiseGain.gain.setTargetAtTime(p.noise,t,.35);noiseFilter.frequency.setTargetAtTime(p.noiseCutoff,t,.4);if(pan.pan)pan.pan.setTargetAtTime(p.pan,t,.25);

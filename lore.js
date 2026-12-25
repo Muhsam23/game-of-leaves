@@ -3,7 +3,7 @@
 'use strict';
 const D=window.NovaDocuments,T=window.NovaTerrain,S=window.NovaSettlements,C=window.NovaFactory,L=window.NovaLandmarks,N=window.NovaCoast,B=window.NovaBackrooms;
 const all=D.list(),byId=new Map(all.map(d=>[d.id,d])),storageKey='nova-schriftstuecke-v1';
-const places={apartments:'Wohnblock',factory:'Fabrik',backrooms:'Backrooms',sawmill:'Sägewerk',lighthouse:'Leuchtturm',pigfarm:'Schweinemast',radio_tower:'Funkstation',ruins:'Ruinen',forest:'Wald',bog:'Moorsee',fen:'Fensee',bridge:'Brücke'};
+const places={apartments:'Wohnblock',factory:'Fabrik',backrooms:'Backrooms',sawmill:'Sägewerk',lighthouse:'Leuchtturm',pigfarm:'Schweinemast',radio_tower:'Funkstation',ruins:'Ruinen'};
 // v128: the line under a sheet's title and in the field bag. The Plane notes carry no date and are no printouts.
 const info=d=>[places[d.landmark]||'Fundstück',d.date?d.date.split('-').reverse().join('.'):'',d.medium==='printout'?'Ausdruck':''].filter(Boolean).join(' · ');
 function createCollection(storage){
@@ -15,6 +15,11 @@ function createCollection(storage){
  };
 }
 // Individual loose sheets, with fixed irregular positions and rotations.
+// v131: thirty again. The ten Plane notes (plane-notes.js) lie where ten sheets of the Rechenstelle lay and nowhere
+// else: the nearer to the factory, the more of the backroom print has got into the sheet. 1 lighthouse ("Antwort an
+// den Leuchtturm"), 2 sawmill ("Zuschnitt"), 3 and 4 radio room ("Sendeordnung", "Vorlesen des Bestands"), 5 and 6
+// moss forest ("An die Nachfolgestelle", "Bestand des Inneren"), 7 to 10 factory ("Dank", "Die drei Werte",
+// "Die zweite Anlage", "Donnerstag, zwölf Uhr").
 const placements=[];
 function sheet(id,x,floor,z,yaw,options={}){return{id,kind:'document',title:byId.get(id).title,docIds:[id],x,y:floor+.018,z,zone:'world',style:'paper',floor,yaw,...options};}
 function add(id,x,floor,z,yaw,options){const p=sheet(id,x,floor,z,yaw,options);placements.push(p);return p;}
@@ -22,29 +27,28 @@ const salme=S.apartments.find(a=>a.number===15);
 add('APT_04',salme.x+4.52,salme.y,salme.z-3.94,.57);
 add('RAD_02',salme.x+2.76,salme.y,S.housing.z-.47,-1.14);
 // v88: three factory sheets moved out of the floor plants that covered them.
-// v128: the Plane notes 10 and 9 lie where "Die drei Werte" and "Donnerstag, zwölf Uhr" lay.
 for(const [id,x,z,yaw]of [
- ['FAC_01',-173.38,221.74,.29],['PLN_10',-173.72,208.38,-.81],
- ['PLN_09',-150.63,221.17,1.38],['FAC_04',-138.93,203.23,-.36],
- ['FAC_05',-153.04,207.72,2.16],['FAC_06',-151.3,208.14,-1.64],
+ ['FAC_01',-173.38,221.74,.29],['PLN_08',-173.72,208.38,-.81],
+ ['PLN_10',-150.63,221.17,1.38],['PLN_07',-138.93,203.23,-.36],
+ ['FAC_05',-153.04,207.72,2.16],['PLN_09',-151.3,208.14,-1.64],
  ['FAC_07',-162.11,222.16,.72],['FAC_08',-139.71,222.51,-2.22]
 ])add(id,x,C.floor,z,yaw);
 for(const [id,x,z,yaw]of [
- ['SAW_01',-22.67,-8.26,.41],['SAW_02',-21.91,8.71,-1.37],
+ ['PLN_02',-22.67,-8.26,.41],['SAW_02',-21.91,8.71,-1.37],
  ['SAW_03',-14.52,9.19,2.31],['SAW_04',22.86,8.73,-.52],['SAW_05',15.28,-8.94,1.12]
 ])add(id,S.mill.x+x,S.mill.y+.06,S.mill.z+z,yaw);
 // v88: two sheets on the ground floor, "Das Feuer" on the lamp gallery, the
 // keeper's sheet outside beside the door.
-for(const [id,x,z,yaw]of [['LHT_01',-.78,2.52,.81],['LHT_02',-2.14,-1.12,-.53]])add(id,N.lighthouse.x+x,N.lighthouse.base,N.lighthouse.z+z,yaw);
+for(const [id,x,z,yaw]of [['LHT_01',-.78,2.52,.81],['PLN_01',-2.14,-1.12,-.53]])add(id,N.lighthouse.x+x,N.lighthouse.base,N.lighthouse.z+z,yaw);
 add('LHT_03',N.lighthouse.x+3.95,N.lighthouse.base+N.lighthouse.height,N.lighthouse.z,2.17);
 {const x=N.lighthouse.x+5,z=N.lighthouse.z+5.13;add('LHT_04',x,T.height(x,z),z,-1.31,{terrain:true});}
 // v88: PIG_02 lay inside a closed pen; PIG_01 was hidden in a grass tuft. Both now
 // lie on open, walkable ground of the ruin, clear of plants.
 for(const [id,x,z,yaw]of [['PIG_01',111,244,.91],['PIG_02',113.5,253.5,-1.83]])add(id,x,T.height(x,z),z,yaw,{terrain:true});
-// v119: RAD_01 lay where the bunker stair now opens; it lies at the back wall beside it.
-add('RAD_01',L.towerRoom.x-.62,L.towerRoom.floorY,L.towerRoom.z-2.45,.31);
-// v128: the tower speaks the Plane text; note 2 lies where "Vorlesen des Bestands" lay.
-add('PLN_02',L.towerRoom.x+3.11,L.towerRoom.floorY,L.towerRoom.z-2.29,-1.77);
+// v119: moved from where the bunker stair now opens to the back wall beside it.
+add('PLN_03',L.towerRoom.x-.62,L.towerRoom.floorY,L.towerRoom.z-2.45,.31);
+// v128: the tower speaks the Plane text, so two of its notes lie here.
+add('PLN_04',L.towerRoom.x+3.11,L.towerRoom.floorY,L.towerRoom.z-2.29,-1.77);
 const ruinX=-84.2,ruinZ=T.shore(-86)+18;
 add('RUIN_01',ruinX,T.height(ruinX,ruinZ),ruinZ,.93,{terrain:true});
 
@@ -55,14 +59,9 @@ add('RUIN_01',ruinX,T.height(ruinX,ruinZ),ruinZ,.93,{terrain:true});
 // in the moss forest around the factory, 20-30 m out, one on each side.
 const mazeSheets={};
 for(const [id,x,z,yaw]of [
- ['BKR_01',-59,201,.43],['PLN_08',-128,254,-1.71],['BKR_03',-192,218,2.19],
- ['BKR_04',-197,201,-.31],['BKR_05',-154,159,1.03],['PLN_07',-102,159,-2.44]
+ ['BKR_01',-59,201,.43],['PLN_06',-128,254,-1.71],['BKR_03',-192,218,2.19],
+ ['BKR_04',-197,201,-.31],['BKR_05',-154,159,1.03],['PLN_05',-102,159,-2.44]
 ])add(id,x,T.height(x,z),z,yaw,{terrain:true});
-// v128: the ten Plane notes (plane-notes.js). The nearer to the factory, the more of the backroom print has
-// got into the sheet: 1 on the forest path, 2 and 3 at the radio tower, 4 at the fen, 5 at the bridge, 6 at the
-// bog, 7 and 8 in the moss forest by the factory ("An die Nachfolgestelle", "Bestand des Inneren" lay there),
-// 9 and 10 inside it.
-for(const [id,x,z,yaw]of [['PLN_01',T.pathX(163)+.7,163,.52],['PLN_03',L.tower.x-4.6,L.tower.z+3.4,-2.05],['PLN_04',297.5,131.6,1.31],['PLN_05',L.bridge.x0-6.5,L.bridge.z+1.3,-.74],['PLN_06',-203.5,280.5,2.6]])add(id,x,T.height(x,z),z,yaw,{terrain:true});
 const mazePaths=Object.keys(mazeSheets).map(k=>k.split('/').map(Number));
 function roomPlacements(path,s=B.spec(path)){
  const key=path.join('/');if(s.level!==0||!mazeSheets[key])return[];

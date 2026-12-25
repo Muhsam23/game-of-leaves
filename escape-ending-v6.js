@@ -70,7 +70,7 @@ const tiles=[new T.Group(),new T.Group()],sections=[];drive.add(...tiles);
 {let seed=90517;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const ground=new T.Mesh(new T.PlaneGeometry(HALF*2+30,TILE),mat(0x66735a,{map:tiled(textures.moss,(HALF*2+30)*.27,TILE*.27)}));ground.rotation.x=-Math.PI/2;ground.position.set(0,0,-TILE/2);
  const lane=new T.Mesh(new T.PlaneGeometry(5,TILE),mat(0x5b6056,{map:tiled(textures.sand,1,TILE*.24)}));lane.rotation.x=-Math.PI/2;lane.position.set(0,.014,-TILE/2);
- const dummy=new T.Object3D(),lists=new Map(),put=(id,x,z,r)=>{dummy.position.set(x,0,z);dummy.rotation.set(r.rx||0,rand()*TAU,r.rz||0,'YXZ');dummy.scale.set(r.sx??r.scale,r.scale,r.sz??r.scale);dummy.updateMatrix();const m=models.get(id),lod=m.midParts===m.parts?'parts':Math.abs(x)<10?'midParts':'farParts',key=Math.min(TILE/PART-1,Math.floor(-z/PART))+'|'+id+'|'+lod;if(!lists.has(key))lists.set(key,[]);lists.get(key).push(dummy.matrix.clone());};
+ const dummy=new T.Object3D(),lists=new Map(),put=(id,x,z,r)=>{dummy.position.set(x,0,z);dummy.rotation.set(r.rx||0,rand()*TAU,r.rz||0,'YXZ');dummy.scale.set(r.sx??r.scale,r.scale,r.sz??r.scale);dummy.updateMatrix();const all=models.get(id),form=all.forms?Math.floor((r.form||0)*Math.min(3,all.forms.length)):0,m=all.forms?.[form]||all,lod=m.midParts===m.parts?'parts':Math.abs(x)<10?'midParts':'farParts',key=Math.min(TILE/PART-1,Math.floor(-z/PART))+'|'+id+'|'+lod+'|'+form;if(!lists.has(key))lists.set(key,[]);lists.get(key).push(dummy.matrix.clone());};
  const models=shared.floraModels?.models,near=shared.population?shared.population.nearby(world.originX-40,world.originZ,80).filter(r=>r.support==='ground'&&models?.has(r.id)):[];
  const trees=near.filter(r=>r.type.startsWith('tree_')),count={};for(const r of near)if(!r.type.startsWith('tree_'))count[r.id]=(count[r.id]||0)+1;
  const common=new Set(Object.entries(count).sort((a,b)=>b[1]-a[1]).slice(0,9).map(e=>e[0])),low=near.filter(r=>common.has(r.id));
@@ -82,8 +82,8 @@ const tiles=[new T.Group(),new T.Group()],sections=[];drive.add(...tiles);
  for(const tile of tiles){tile.add(ground.clone(),lane.clone());tile.children.forEach(o=>o.receiveShadow=true);
   const parts=[];for(let k=0;k<TILE/PART;k++){const g=new T.Group();tile.add(g);parts.push(g);sections.push({group:g,tile,near:-k*PART,far:-(k+1)*PART});}
   // Die Eberesche hat in der nahen Stufe 37 000 Dreiecke. Hier steht sie nah am Weg in der mittleren, sonst in der fernen Stufe.
-  for(const [key,ms]of lists){const [k,id,lod]=key.split('|'),model=models.get(id),tree=model.type.startsWith('tree_');
-   for(const part of model[lod]){const mesh=new T.InstancedMesh(part.geometry,part.material,ms.length);ms.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.frustumCulled=false;mesh.castShadow=tree;mesh.receiveShadow=true;mesh.name='Straße: '+id;
+  for(const [key,ms]of lists){const [k,id,lod,form]=key.split('|'),model=models.get(id),tree=model.type.startsWith('tree_');
+   for(const part of (model.forms?.[+form]||model)[lod]){const mesh=new T.InstancedMesh(part.geometry,part.material,ms.length);ms.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.frustumCulled=false;mesh.castShadow=tree;mesh.receiveShadow=true;mesh.name='Straße: '+id;
     if(part.material.alphaTest)mesh.customDepthMaterial=depthFor(part.material);parts[+k].add(mesh);}}
   for(const [geo,m,dy,dz]of [[postGeo,mats.post,.39,0],[capGeo,mats.dark,.62,0],[refGeo,refMat,.63,.06]]){const mesh=new T.InstancedMesh(geo,m,posts.length);posts.forEach(([x,z],i)=>{dummy.position.set(x,dy,z+dz);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.frustumCulled=false;tile.add(mesh);}}
 }

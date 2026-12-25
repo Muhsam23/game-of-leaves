@@ -82,7 +82,7 @@ function create({THREE,images,kind='lane',anisotropy=4,onExit=()=>{}}){
    vec3 col=mix(extension,central,photoWeight);
    gl_FragColor=vec4(col,1.);
  }`,{depthWrite:false});
- const dome=new THREE.Mesh(own(new THREE.SphereGeometry(800,48,24)),backdrop);dome.frustumCulled=false;dome.renderOrder=-10;group.add(dome);
+ const dome=new THREE.Mesh(own(new THREE.SphereGeometry(800,48,24)),backdrop);dome.userData.novaNoWarp=true;dome.frustumCulled=false;dome.renderOrder=-10;group.add(dome);
  const ground=shader({map:{value:null},eye:{value:new THREE.Vector3()},offset:{value:new THREE.Vector2()},period:{value:new THREE.Vector2()},isField:{value:0}},`
  precision highp float;uniform sampler2D map;uniform vec3 eye;uniform vec2 offset,period;uniform float isField;
  varying vec3 localPoint,worldPoint;
@@ -95,7 +95,10 @@ function create({THREE,images,kind='lane',anisotropy=4,onExit=()=>{}}){
    float alpha=1.-smoothstep(19.,92.,distanceToEye);
    gl_FragColor=vec4(color,alpha);
  }`,{transparent:true,depthWrite:false});
- const floor=new THREE.Mesh(own(new THREE.PlaneGeometry(1800,1800).rotateX(-Math.PI/2)),ground);floor.renderOrder=0;floor.frustumCulled=false;group.add(floor);
+ // v131: fine squares in the middle, wide ones further out, so the floor can stand up under the gas mask.
+ const floorGeo=own(new THREE.PlaneGeometry(1800,1800,70,70).rotateX(-Math.PI/2));
+ {const at=[-900,-300,-150,-110,-100];for(let v=-90;v<=90;v+=3)at.push(v);at.push(100,110,150,300,900);const p=floorGeo.attributes.position;for(let i=0;i<p.count;i++)p.setXYZ(i,at[i%71],0,at[Math.floor(i/71)]);}
+ const floor=new THREE.Mesh(floorGeo,ground);floor.renderOrder=0;floor.frustumCulled=false;group.add(floor);
  const ceiling=shader({offset:{value:new THREE.Vector2()},kind:{value:0}},`
  precision highp float;uniform vec2 offset;uniform float kind;varying vec3 localPoint;
  void main(){vec2 p=localPoint.xz+offset;vec2 tile=abs(fract(p/2.4)-.5);float line=smoothstep(.473,.493,max(tile.x,tile.y));line*=1.-smoothstep(25.,70.,length(localPoint.xz));

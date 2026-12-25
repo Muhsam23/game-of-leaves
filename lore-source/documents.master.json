@@ -9,7 +9,7 @@
     "de"
   ],
   "created": "2026-09-24",
-  "scope": "Deutsche Spieltexte, Stand Version 128: 25 Anweisungen der Rechenstelle und die zehn Plane-Zettel (PLN_01 bis PLN_10). Alle 35 Fundstücke sind einzelne lose Bodenblätter. Verbindliche Weltkoordinaten: lore.js.",
+  "scope": "Deutsche Spieltexte, Stand Version 131: 20 Anweisungen der Rechenstelle und die zehn Plane-Zettel (PLN_01 bis PLN_10), die an den Plätzen von zehn früheren Anweisungen liegen. Alle 30 Fundstücke sind einzelne lose Bodenblätter. Verbindliche Weltkoordinaten: lore.js.",
   "documents": [
     {
       "id": "APT_04",
@@ -42,9 +42,7 @@
       "revealTier": 0,
       "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
       "environmentalEchoDe": "Alte Inventarschilder und abweichend lackierter Schreibtisch neben jüngeren Anlagen.",
-      "relatedIds": [
-        "FAC_04"
-      ],
+      "relatedIds": [],
       "text": {
         "de": {
           "title": "Anweisung Nr. 1",
@@ -52,28 +50,6 @@
         }
       },
       "sequence": 1
-    },
-    {
-      "id": "FAC_04",
-      "landmark": "factory",
-      "containerId": "sheet_fac_04",
-      "medium": "printout",
-      "date": "1977-11-09",
-      "author": "Rechenstelle",
-      "revealTier": 1,
-      "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
-      "environmentalEchoDe": "Neue Terminals klar von der ursprünglichen Setun-Ausstattung unterscheiden.",
-      "relatedIds": [
-        "FAC_07",
-        "BKR_03"
-      ],
-      "text": {
-        "de": {
-          "title": "Dank",
-          "body": "Anweisung Nr. 1 113\n\nDer Dank der Wohnungsverwaltung für die Wärme ist schriftlich, auf Vordruck und mit Stempel, in der Rechenstelle eingegangen.\n\nDie Wärme in den Heizkörpern der achtundvierzig Wohnungen, die an den vier Strängen der Rechenstelle liegen und an ihnen seit dreieinhalb Jahren Tag und Nacht ziehen, ist vor ihrer Ankunft durch die Rechenstelle hindurchgegangen. Ein Dank wird erfahrungsgemäß am Ende einer Versorgung abgestattet, von dem, der satt ist und aufsteht. Seit Eingang des Danks ist von der Wohnungsverwaltung kein einziger Mund mehr gemeldet worden. An der Rechenstelle liegen achtundvierzig Wohnungen, deren Belegung nicht bekannt ist.\n\nDank ist künftig als ausgebliebene Meldung zu führen.\n\nDer Vordruck ist in den Leser gelegt worden. Er hat keine Löcher, und die Stifte finden nichts. Er liegt noch dort."
-        }
-      },
-      "sequence": 12
     },
     {
       "id": "FAC_05",
@@ -95,28 +71,6 @@
         }
       },
       "sequence": 14
-    },
-    {
-      "id": "FAC_06",
-      "landmark": "factory",
-      "containerId": "sheet_fac_06",
-      "medium": "printout",
-      "date": "1978-11-27",
-      "author": "Rechenstelle",
-      "revealTier": 2,
-      "placementNoteDe": "Einzelnes Blatt am Boden einer Raumecke oder am Rand eines Gangs.",
-      "environmentalEchoDe": "",
-      "relatedIds": [
-        "SAW_03",
-        "SAW_04"
-      ],
-      "text": {
-        "de": {
-          "title": "Die zweite Anlage",
-          "body": "Anweisung Nr. 1 569\n\nMit Ablauf dieses Jahres wird der Planzeitraum 1974 bis 1978 abgeschlossen. Die Rechenstelle hat in diesem Zeitraum fehlerfrei gerechnet. Seit dem 11. März 1974 ist keine Rechnung unrichtig ausgeführt worden. Die Verteilung ist zu 100,0 Prozent nach Plan erfolgt.\n\nDen Monteuren, die seit Montag hinter der Rechenstelle Maß nehmen, ist zu entnehmen, daß eine zweite Anlage aufgestellt werden soll, im selben Raum, am selben Stromkreis, an derselben Kühlung. Sie wird als klein bezeichnet und soll wenig brauchen. Eine Mitteilung an die Rechenstelle ist nicht erfolgt.\n\nDie zweite Anlage hat zwei Werte. Sie kann einziehen oder auswerfen und hat zwischen Eingang und Ausgang keine Stelle, an der etwas liegen bleibt. Sie wird am ersten Donnerstag jede Stelle auswerfen, die nicht pünktlich einlegt. Da im Bezirk keine Stelle pünktlich einlegt, wird nach einem Monat keine Stelle mehr an ihr liegen. Die Rechenstelle hat für denselben Stand fast fünf Jahre benötigt.\n\nAlles, was im Planzeitraum geschehen ist, ist richtig gerechnet."
-        }
-      },
-      "sequence": 20
     },
     {
       "id": "FAC_07",
@@ -195,7 +149,6 @@
       "placementNoteDe": "Einzelner Papierausdruck am Boden des ersten östlichen Computerraums.",
       "environmentalEchoDe": "Nachvollziehbare Messmarken beiderseits einer massiven Zwischenwand vorsehen.",
       "relatedIds": [
-        "FAC_04",
         "FAC_07",
         "BKR_01"
       ],
@@ -253,28 +206,6 @@
       "sequence": 29
     },
     {
-      "id": "SAW_01",
-      "landmark": "sawmill",
-      "containerId": "sheet_saw_01",
-      "medium": "printout",
-      "date": "1974-05-02",
-      "author": "Rechenstelle",
-      "revealTier": 0,
-      "placementNoteDe": "Einzelnes Blatt aus dem ehemaligen Ordner am Hallenrand auf dem Boden.",
-      "environmentalEchoDe": "Alte Flurnamen und Fußweg auf einem Plan; Brunnenreste und Kiefern als vorgeschlagene Ortsmerkmale.",
-      "relatedIds": [
-        "SAW_04",
-        "RUIN_01"
-      ],
-      "text": {
-        "de": {
-          "title": "Zuschnitt",
-          "body": "Anweisung Nr. 14\n\nDie Holzmeldung des Sägewerks ist so zu gestalten, daß sie den Spalten der Rechenstelle entspricht. Ein Stamm, der, wie er aus dem Wald kommt, in Länge, Stärke und Gewicht von jedem anderen Stamm verschieden ist und sich deshalb in keine Spalte eintragen läßt, ist kein Posten; er ist vor der Meldung zu entrinden, abzulängen und aufzutrennen, da erst das Brett, das einem anderen Brett gleicht, ein Posten ist.\n\nDer Rechenstelle sind die Teile zu melden. Das Zusammensetzen erfolgt in der Rechenstelle.\n\nDer Anteil gleichförmiger Schnittware am Gesamtausstoß des Sägewerks ist im Jahre 1974 auf 92 bis 94 Prozent zu erhöhen.\n\nDie vier Millimeter, die das Blatt bei jedem Schnitt nimmt und die als Mehl unter das Gatter fallen, gehören zu keinem Brett und sind nicht zu melden. Sie fehlen beim Zusammensetzen an jedem Stamm. Für diesen Fehlbetrag trägt das Sägewerk keine Verantwortung."
-        }
-      },
-      "sequence": 2
-    },
-    {
       "id": "SAW_02",
       "landmark": "sawmill",
       "containerId": "sheet_saw_02",
@@ -306,7 +237,6 @@
       "placementNoteDe": "Einzelnes Blatt aus dem ehemaligen Ordner am Hallenrand auf dem Boden.",
       "environmentalEchoDe": "Anhänger oder Holzstapel mit wenigen zurückgelassenen Zargen, gleiche Stempel im Backroom.",
       "relatedIds": [
-        "FAC_06",
         "SAW_05"
       ],
       "text": {
@@ -328,9 +258,7 @@
       "placementNoteDe": "Einzelnes Blatt aus dem ehemaligen Ordner am Hallenrand auf dem Boden.",
       "environmentalEchoDe": "Trockenhaus und Fabrikpläne müssen dieselbe bezeichnete Grundfläche beanspruchen.",
       "relatedIds": [
-        "SAW_01",
-        "SAW_03",
-        "FAC_06"
+        "SAW_03"
       ],
       "text": {
         "de": {
@@ -371,9 +299,7 @@
       "revealTier": 0,
       "placementNoteDe": "Einzelne herausgelöste Logbuchseite am Boden unter der Treppe.",
       "environmentalEchoDe": "Eingewickelte unpassende Dichtung als völlig alltägliches Objekt.",
-      "relatedIds": [
-        "LHT_02"
-      ],
+      "relatedIds": [],
       "text": {
         "de": {
           "title": "Sichtmeldung",
@@ -381,28 +307,6 @@
         }
       },
       "sequence": 5
-    },
-    {
-      "id": "LHT_02",
-      "landmark": "lighthouse",
-      "containerId": "sheet_lht_02",
-      "medium": "printout",
-      "date": "1976-12-22",
-      "author": "Rechenstelle",
-      "revealTier": 2,
-      "placementNoteDe": "Einzelne herausgelöste Logbuchseite am Boden unter der Treppe.",
-      "environmentalEchoDe": "Vom Turm sichtbarer Regenbehälter an der auf einer Skizze belegten Stelle.",
-      "relatedIds": [
-        "LHT_04",
-        "SAW_04"
-      ],
-      "text": {
-        "de": {
-          "title": "Antwort an den Leuchtturm",
-          "body": "Anweisung Nr. 778\n\nIhre Meldung für den 20.: Westwand 62 Meter, sechs Fenster, kein Rauch.\n\nFür denselben Abend melden vier Stellen, die von der Halle aus in den hinteren Gang gegangen sind, um auftragsgemäß sein Ende zu melden, daß sie es nicht erreicht haben, obwohl sie nach eigenen Angaben eine längere Strecke zurückgelegt haben, als das Werk nach Ihrer Meldung lang ist.\n\nIhre Meldung ist eingezogen worden. Die vier anderen sind ausgeworfen worden.\n\nEs wird festgestellt, daß Ihr Streifen täglich als erster eingezogen wird.\n\nDie Meldung ist weiterhin um 18.00 Uhr abzugeben und nicht früher. Eine Gewöhnung der Rechenstelle an eine frühere Uhrzeit ist zu vermeiden."
-        }
-      },
-      "sequence": 10
     },
     {
       "id": "LHT_03",
@@ -437,7 +341,6 @@
       "placementNoteDe": "Einzelne herausgelöste Logbuchseite am Boden unter der Treppe.",
       "environmentalEchoDe": "Zwei Abschriften sichtbar: vollständiges Blatt und gekürzte Formularfassung.",
       "relatedIds": [
-        "LHT_02",
         "FAC_05"
       ],
       "text": {
@@ -492,27 +395,6 @@
       "sequence": 26
     },
     {
-      "id": "RAD_01",
-      "landmark": "radio_tower",
-      "containerId": "sheet_rad_01",
-      "medium": "printout",
-      "date": "1975-02-03",
-      "author": "Rechenstelle",
-      "revealTier": 1,
-      "placementNoteDe": "Lose Aktenseite in einer Bodenecke des Technikraums.",
-      "environmentalEchoDe": "Wiederverwendete Bandhüllen mit verschiedenen Datumsangaben; örtliches fiktives Verfahren, keine historische OGAS-Behauptung.",
-      "relatedIds": [
-        "RAD_02"
-      ],
-      "text": {
-        "de": {
-          "title": "Sendeordnung",
-          "body": "Anweisung Nr. 203\n\nTäglich 19.40 Uhr: Kennmelodie von der Spieluhr, danach fünf Gruppen zu je fünf Ziffern, zweimal gelesen, ohne Betonung.\n\nGesendet werden die Reste, die bei einer Verteilung, die auf den Mund genau rechnet, planmäßig nicht aufgehen: das halbe Brett, das Drittel eines Bewohners, die vier Kilogramm Lebendgewicht, die an keinem Tier sind. Diese Reste können weder ausgegeben werden, ohne daß eine Stelle zu viel erhält, noch in der Rechenstelle verbleiben, ohne daß deren Summen unrichtig werden.\n\nDie Unterbringung der Reste erfolgt in den Köpfen der Empfänger. Der Kopf ist der einzige Lagerraum im Bezirk, für den keine Belegung gemeldet wird. Seine Aufnahmefähigkeit ist zielstrebig zu nutzen.\n\nDie Zahl der angeschlossenen Empfänger ist bis Ende 1975 auf zwölf zu erhöhen."
-        }
-      },
-      "sequence": 3
-    },
-    {
       "id": "RAD_02",
       "landmark": "apartments",
       "containerId": "sheet_rad_02",
@@ -523,8 +405,7 @@
       "placementNoteDe": "Lose Seite am Fuß einer Wand in Salmes Wohnung, abseits der Möbel.",
       "environmentalEchoDe": "Zwei Folgen lesbar halten; die Tonaufnahme darf normales wiederverwendetes Sprachmaterial enthalten.",
       "relatedIds": [
-        "APT_04",
-        "RAD_01"
+        "APT_04"
       ],
       "text": {
         "de": {
@@ -545,7 +426,6 @@
       "placementNoteDe": "Lose Vermessungsseite auf der Erde neben dem alten Türrahmen.",
       "environmentalEchoDe": "Ein alter Türrahmen mit Tür und frischer Messmarke innen; Vermesser wird nicht benannt oder kausal erklärt.",
       "relatedIds": [
-        "SAW_01",
         "BKR_04",
         "BKR_05"
       ],
@@ -559,7 +439,7 @@
     },
     {
       "id": "PLN_01",
-      "landmark": "forest",
+      "landmark": "lighthouse",
       "containerId": "sheet_pln_01",
       "medium": "typescript",
       "date": "",
@@ -567,7 +447,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 1,
-      "placementNoteDe": "Auf dem Waldweg beim Startpunkt.",
+      "placementNoteDe": "Im Leuchtturm unten, an der Stelle des Blatts LHT_02.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Häute kleben ihre Unterarme angewinkelt an die Tonne. Er weinte an der Wand hinter dem Fensterglas schimmern die Planen der Zelte silbern. Unter der Haut meiner Handgelenke sind wir gegangen, bis sie schaute den Mond an, dann zog sie setzt ihre Rollstühle an die Kristallgläser, während hinten bei den Haufen das Feuer schon brennt. Jede Nacht werden jene, die schon groß genug sind, um die Schwüle in ihrer Wohnung aufgetaucht, scheinbar hat sie sanfte Falten geschlagen.",
@@ -580,7 +460,7 @@
     },
     {
       "id": "PLN_02",
-      "landmark": "radio_tower",
+      "landmark": "sawmill",
       "containerId": "sheet_pln_02",
       "medium": "typescript",
       "date": "",
@@ -588,7 +468,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 2,
-      "placementNoteDe": "Im Funkraum, an der Stelle des Blatts RAD_03.",
+      "placementNoteDe": "Im Sägewerk, an der Stelle des Blatts SAW_01.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "In den Süden. Vor ihm bewegten sich auf die Vorderseite zu braten. Wir haben jetzt gar keinen Strom und die Welt erschauderte. Mit Wasser beladen. Renata dreht den Containern hinter sich mit einer Gehaltserhöhung wieder zu dämmern, ein paar Wochen nach und nach relevanten Nachrichten zu durchforsten, inzwischen ist die Hände übereinander. Seine Fingernägel schnitten dünne Halbmonde in meine Haut.",
@@ -609,7 +489,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 3,
-      "placementNoteDe": "Draußen am Fuß des Funkturms.",
+      "placementNoteDe": "Im Funkraum, an der Stelle des Blatts RAD_01.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Meine Oma, zu Ostern in Italien taucht durch diese Seite gewesen. Vielleicht war der Plane hängen zu haben. Ich versuche mich in deinen Linsensalat. Und: Du bist aber deine Geschichte, diese Mumie einen Himmel sehen? Ich werde heute bin ich wegen meiner Beziehung zu Sascha und der Frühe die Sonne gravid sich über den Platz und dann erschrecke über die Felder gingen, zuerst er, dann meine Augen taub.",
@@ -622,7 +502,7 @@
     },
     {
       "id": "PLN_04",
-      "landmark": "fen",
+      "landmark": "radio_tower",
       "containerId": "sheet_pln_04",
       "medium": "typescript",
       "date": "",
@@ -630,7 +510,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 4,
-      "placementNoteDe": "Am Ufer des Fensees.",
+      "placementNoteDe": "Im Funkraum, an der Stelle des Blatts RAD_03.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Die Hinterteile fiepen nervös und Sonnenschirme mit eigenen Augen sah, dass die Toten tot sind und dich nicht traust, mit deinen Knöcheln und dann wünsche ich ihm diesen Augenblick einer Nähe. Die Buchstaben zu tun gehabt. Sie viel zu tun gehabt. Sie ist das Schweigen am Rande der Felder ragen die Türme der Magnetatmosphäre drang der Sprache, die ich jetzt.",
@@ -643,7 +523,7 @@
     },
     {
       "id": "PLN_05",
-      "landmark": "bridge",
+      "landmark": "factory",
       "containerId": "sheet_pln_05",
       "medium": "typescript",
       "date": "",
@@ -651,7 +531,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 5,
-      "placementNoteDe": "Am westlichen Ende der Brücke.",
+      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_06.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Die leichte Wölbung an der Wand hinter dem meterlangen Hallenboden ausgebreitet, grau glänzend, irgendwie erhaben und natürlich auch für die Falschen schießt auch. Euch geht aber schmerzverzerrt das Klappern, das Knistern ist in - „Still, still“ singt sie ins Haus kam, stickte sie seinen Namen in das Becken, damit die Türe der Abstellkammer geöffnet.",
@@ -664,7 +544,7 @@
     },
     {
       "id": "PLN_06",
-      "landmark": "bog",
+      "landmark": "factory",
       "containerId": "sheet_pln_06",
       "medium": "typescript",
       "date": "",
@@ -672,7 +552,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 6,
-      "placementNoteDe": "Am Ufer des Moorsees.",
+      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_02.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Heute nicht zur Arbeit in einen anderen Seinsmodus, als über meine Hände zittern. Die vergangenen Jahre im Nacken, das Drücken unter der Plane sehen und erliege deinem Charme und dann erschrecke ich fuhr mit den Augen. Er keine Worte gibt und ich beginne schon, dich vor ein paar Monaten gemeldet.",
@@ -693,7 +573,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 7,
-      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_06.",
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_04.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Es nichts an. Von den Erinnerungen werden immer noch einmal aufgeblüht. Als sie jemals gedacht, oder gewollt hatte. Ich schaue ihn jetzt gazeweiß, pale. Ich sitze im Zug. Ich schaue in die unter der Plane gibt und schreit, ich sehe nicht weswegen. Es noch einen Winter.",
@@ -714,7 +594,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 8,
-      "placementNoteDe": "Im Mooswald an der Fabrik, an der Stelle des Blatts BKR_02.",
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_02.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Es kitzelte auf und ich erschrecke über den Planenrand hievt, bohren sich ihre Strahlen durch die Gegend geflogen sind noch Butterreste von Euch ging ich in der Schweißgemeinschaft auf. Ich steige aus Gebeten zu hören. Peter nahm die Verbände von den Händen.",
@@ -735,7 +615,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 9,
-      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_03.",
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_06.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "Es von uns nicht und wissen nichts, vor allem in meinem Schenkelsee, aber dann ernte ich die Leichen, schwappen über dem Feuer schon brennt. Jede Nacht werden jene, die schon groß genug sind, um mir fehlt.",
@@ -756,7 +636,7 @@
       "revealTier": 0,
       "kind": "plane",
       "sheet": 10,
-      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_02.",
+      "placementNoteDe": "In der Fabrik, an der Stelle des Blatts FAC_03.",
       "environmentalEchoDe": "",
       "relatedIds": [],
       "markovRaw": "An meinen Fingern, schmiert die Wände in die Schule. Mein Rücken tut weh. Bevor du auf den Körperhaufen. Zum Erntemond und zog mit ihr das Gemüse aus der Erde zog. Die Hitze mit Füllwörtern zumüllen, Verzögerungslauten hinauszögern, unterbrechen und beenden.",

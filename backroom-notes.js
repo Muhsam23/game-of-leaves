@@ -377,7 +377,7 @@ function bXRows(P,x,y,w,h){
  for(let j=0;j<rows;j++){const yy=y+(j+1)*lh-2;let n=cols;
   if(mode===1)n=Math.round(cols*(.5+.5*Math.sin(j*f+ph))*rf(r,.85,1));else if(mode===2)n=j%every?ri(r,0,cols>>2):cols;else if(mode===3)n=Math.round(cols*Math.pow(r(),.6));
   if(n<=0)continue;
-  if(chance(r,.35)){let under='';while(under.length<n)under+=token(r)+' ';g.save();g.globalAlpha*=.75;mono(P,under.slice(0,n),x,yy,s);g.restore();} // übertippte Zeile
+  if(chance(r,.35)){let under='';while(under.length<n)under+=token(r)+' ';g.save();g.globalAlpha*=P.strike?.75:0;mono(P,under.slice(0,n),x,yy,s);g.restore();} // übertippte Zeile
   let line=ch.repeat(n);if(chance(r,.3)){const a=ri(r,0,n-1),b=ri(r,1,6);line=(line.slice(0,a)+' '.repeat(b)+line.slice(a+b)).slice(0,n);}
   mono(P,line,x+(P.q()-.5)*.8,yy,s);if(chance(r,.25))mono(P,line,x+.5,yy+.3,s);}
 }
@@ -512,8 +512,10 @@ function header(P){
 }
 // Was jemand später mit der Hand daraufgesetzt hat.
 function annotate(P,rects){
- const r=P.r,g=P.g;if(!rects.length)return;g.save();g.strokeStyle=g.fillStyle=P.hand;let crossed=false;
- for(let i=ri(r,1,4);i--;){const a=pick(r,rects);let k=wpick(r,[[0,3],[1,2],[2,2.5],[3,.7],[4,2],[5,1.5],[6,2]]);if(k===3){if(crossed)k=2;crossed=true;}const cx=a.x+a.w*rf(r,.2,.8),cy=a.y+a.h*rf(r,.2,.8);
+ const r=P.r,g=P.g;if(!rects.length)return;g.save();g.strokeStyle=g.fillStyle=P.hand;const full=g.globalAlpha;let crossed=false;
+ for(let i=ri(r,1,4);i--;){const a=pick(r,rects);let k=wpick(r,[[0,3],[1,2],[2,2.5],[3,.7],[4,2],[5,1.5],[6,2]]);if(k===3){if(crossed)k=2;crossed=true;}
+  // v131: ohne Striche durch das Gedruckte (Plane-Zettel); gewürfelt wird trotzdem, damit der Rest des Blatts gleich bleibt.
+  g.globalAlpha=(k===2||k===3)&&!P.strike?0:full;const cx=a.x+a.w*rf(r,.2,.8),cy=a.y+a.h*rf(r,.2,.8);
   if(k===0){const rx=rf(r,12,Math.max(14,a.w*.3)),ry=rf(r,7,Math.max(8,Math.min(26,a.h*.4))),pts=[],t0=r()*6;for(let j=0;j<=26;j++){const t=t0+j/22*6.2832,grow=1+j*.004;pts.push([cx+Math.cos(t)*rx*grow,cy+Math.sin(t)*ry*grow]);}wob(P,pts);}
   else if(k===1){const b=pick(r,rects),tx=b.x+b.w*rf(r,.2,.8),ty=b.y+b.h*rf(r,.2,.8),mx=(cx+tx)/2+rf(r,-40,40),my=(cy+ty)/2+rf(r,-40,40),pts=[];
    for(let j=0;j<=10;j++){const t=j/10,u=1-t;pts.push([u*u*cx+2*u*t*mx+t*t*tx,u*u*cy+2*u*t*my+t*t*ty]);}wob(P,pts,{j:.6});
@@ -548,7 +550,7 @@ function glitch(P,ink,amt){
  t.setTransform(1,0,0,1,0,0);t.imageSmoothingEnabled=false;t.globalCompositeOperation='copy';t.drawImage(ink,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.globalAlpha=1;
  for(let i=Math.round(amt*rf(r,2,7));i-->0;n++){const y=ri(r,0,ch-4),h=Math.max(1,Math.round(rf(r,2,34)*V*(chance(r,.2)?3:1))),dx=Math.round(rf(r,-1,1)*rf(r,4,70)*U*Math.min(1.5,amt))||1;g.clearRect(0,y,cw,h);g.drawImage(tmp,0,y,cw,h,dx,y,cw,h);g.drawImage(tmp,0,y,cw,h,dx-Math.sign(dx)*cw,y,cw,h);}
  for(let i=Math.round(amt*rf(r,0,3));i-->0;n++){const y=ri(r,0,ch-2),x=ri(r,0,Math.floor(cw*.6)),w=Math.round(rf(r,.2,1)*(cw-x)),h=Math.round(rf(r,10,90)*V*Math.min(1.5,amt));g.clearRect(x,y,w,h);g.drawImage(tmp,x,y,w,1,x,y,w,h);}
- for(let i=Math.round(amt*rf(r,0,4));i-->0;n++){const w=Math.round(rf(r,30,130)*U),h=Math.round(rf(r,14,80)*V),x=ri(r,0,cw-w),y=ri(r,0,ch-h);g.drawImage(tmp,x,y,w,h,ri(r,0,cw-w),ri(r,0,ch-h),w,h);}
+ for(let i=Math.round(amt*rf(r,0,4));i-->0;n++){const w=Math.round(rf(r,30,130)*U),h=Math.round(rf(r,14,80)*V),x=ri(r,0,cw-w),y=ri(r,0,ch-h);const tx=ri(r,0,cw-w),ty=ri(r,0,ch-h);if(!P.strike)g.clearRect(tx,ty,w,h);g.drawImage(tmp,x,y,w,h,tx,ty,w,h);}
  g.globalCompositeOperation='destination-out';g.fillStyle='#000';
  for(let i=Math.round(amt*rf(r,0,5));i-->0;n++){g.globalAlpha=rf(r,.4,1);g.fillRect(rf(r,0,cw),0,rf(r,1.5,12)*U,ch);}
  g.restore();return n;
@@ -603,7 +605,7 @@ function agePaper(c,r,paper,age,cw,ch){
 // ------------------------------------------------------------ ein Blatt
 function settings(opt){
  opt=opt||{};const weights={};for(const k of KINDS)weights[k]=opt.weights&&opt.weights[k]!==undefined?Math.max(0,+opt.weights[k]||0):1;
- return{weights,glitch:opt.glitch===undefined?1:Math.max(0,+opt.glitch||0),age:opt.age===undefined?1:Math.max(0,+opt.age||0),paper:opt.paper||'auto',medium:opt.medium||'auto'};
+ return{weights,glitch:opt.glitch===undefined?1:Math.max(0,+opt.glitch||0),age:opt.age===undefined?1:Math.max(0,+opt.age||0),paper:opt.paper||'auto',medium:opt.medium||'auto',strike:opt.strike!==false};
 }
 function render(canvas,seed,opt){
  seed=seed>>>0;const o=settings(opt),cw=canvas.width,ch=canvas.height,r=rng(hash(seed,0x51ed)),rp=rng(hash(seed,0x9a9e));
@@ -613,7 +615,7 @@ function render(canvas,seed,opt){
  const med=MEDIA[medium],ink=layer(0,cw,ch),g=ctx2d(ink);
  g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,cw,ch);g.setTransform(cw/W,0,0,ch/H,0,0);g.fillStyle=g.strokeStyle=med.ink;g.setLineDash([]);
  const margin=paper==='fanfold'?{l:28,r:28,t:22,b:22}:paper==='squared'?{l:20,r:42,t:20,b:22}:{l:26,r:22,t:24,b:24};
- const P={g,r,q:rng(hash(seed,0xa11)),med,hand:pick(r,HANDS),alpha:alphabet(ri(r,0,SCRIPTS-1)),phase:r()*6,corruption:r()*r()*.9,margin};
+ const P={g,r,q:rng(hash(seed,0xa11)),med,hand:pick(r,HANDS),alpha:alphabet(ri(r,0,SCRIPTS-1)),phase:r()*6,corruption:r()*r()*.9,margin,strike:o.strike};
  // Jedes Blatt hat ein oder zwei Arten, die es beherrschen.
  const active=KINDS.filter(k=>o.weights[k]>0),bias={};for(const k of KINDS)bias[k]=1;
  const amount=Math.pow(r(),1.6)*1.25,counts={};let slices=0,type='leer';

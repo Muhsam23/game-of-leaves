@@ -27,7 +27,8 @@ function create({THREE,scene,population,ground,blocked,textures,settlements,land
  const axis=new V(pair.b.x-pair.a.x,0,pair.b.z-pair.a.z).normalize();
  const anchors=window.NovaNetwork.ANCHORS.map((a,i)=>{
   const tree=i<3?pair.a:pair.b,side=i<3?1:-1;
-  return new V(tree.x,home.y+a.p[1],tree.z).addScaledVector(axis,side*(tree.r||.2));
+  // v130: the stems are bent, so each knot sits on the bark at its own height.
+  const y=home.y+a.p[1],s=window.NovaTreeGrowth.stemAt(tree,y,axis.x*side,axis.z*side);return new V(s.x,y,s.z).addScaledVector(axis,side*s.r*.95);
  });
  const navigator=window.NovaVermesser.createController(null,0x4e455457);
  function sight(a,b){
@@ -71,7 +72,7 @@ function create({THREE,scene,population,ground,blocked,textures,settlements,land
    const a=pick.A.t,b=pick.B.t,mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,span=pick.span;used.add(a);used.add(b);
    const graph=window.NovaNetwork.irregularNet(0x4e4554+k*131,{width:span,top:1.0,bottom:-2.3});
    const g0=Math.max(ground(mx,mz),ground(a.x,a.z),ground(b.x,b.z)),netHome=new V(mx,g0+HANG,mz),netYaw=Math.atan2(-(b.z-a.z),b.x-a.x),ax=new V(b.x-a.x,0,b.z-a.z).normalize();
-   const tops=graph.anchors.map(q=>{const tree=q.side<0?a:b;return new V(tree.x,netHome.y+q.p[1],tree.z).addScaledVector(ax,-q.side*(tree.r||.2));});
+   const tops=graph.anchors.map(q=>{const tree=q.side<0?a:b,y=netHome.y+q.p[1],s=window.NovaTreeGrowth.stemAt(tree,y,-ax.x*q.side,-ax.z*q.side);return new V(s.x,y,s.z).addScaledVector(ax,-q.side*s.r*.95);});
    // Coming near: within NEAR metres of the line between the two trunks (on the ground, not from a roof).
    const trigger=p=>{const vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz,t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.z-a.z)*vz)/l2)),d=Math.hypot(p.x-(a.x+vx*t),p.z-(a.z+vz*t));return d<NEAR&&p.y-ground(p.x,p.z)<2.6;};
    const net=new window.NovaNetwork.NetworkEntity({scene,faceTexture:textures.networkFace,tendonTexture:textures.networkSinew,home:netHome,homeYaw:netYaw,anchorPoints:tops,span,graph,trigger,groundHeight:ground,canSee:sight,moveOnGround:networkStep,name:'NovaNetworkNet'});

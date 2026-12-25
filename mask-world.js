@@ -7,14 +7,15 @@ window.NovaMaskWorld=(()=>{
   function tiled(t,u,v){const m=t.clone();m.repeat.set(u,v);m.needsUpdate=true;return m;}
   shared.wall=new THREE.MeshLambertMaterial({map:textures.wallpaper||textures.ruin,color:textures.wallpaper?0xd5d0b9:0xaaa38b,vertexColors:!!textures.wallpaper,side:THREE.DoubleSide});
   shared.plaster=new THREE.MeshLambertMaterial({color:0x929582});
-  shared.floor=new THREE.MeshLambertMaterial({map:tiled(textures.wood,3,4),color:0x554936});
-  shared.wood=new THREE.MeshLambertMaterial({map:textures.wood,color:0xa7824b});
+  const H=window.NovaHolz;
+  shared.floor=new THREE.MeshLambertMaterial({map:tiled(textures.riemen,7.4/H.BODEN,8.6/H.BODEN),color:0xb0b0a4});
+  shared.wood=new THREE.MeshLambertMaterial({map:textures.furnier,color:0xbcc4b2});
   shared.metal=new THREE.MeshStandardMaterial({map:textures.rust,color:0x6a756a,roughness:.91,metalness:.18});
   shared.fabric=new THREE.MeshLambertMaterial({color:0x4f5949});
   shared.trim=new THREE.MeshLambertMaterial({color:0x4f574e});
   shared.white=new THREE.MeshLambertMaterial({color:0x8d9182});
   shared.dark=new THREE.MeshLambertMaterial({color:0x191f19});
-  function box(parent,x,y,z,w,h,d,mat){const geometry=new THREE.BoxGeometry(w,h,d);if(mat===shared.wall){const uv=geometry.attributes.uv;
+  function box(parent,x,y,z,w,h,d,mat){const geometry=new THREE.BoxGeometry(w,h,d);if(mat===shared.wood)H.uv(geometry,w,h,d,...H.FURNIER,x*3.1+y*1.7+z);if(mat===shared.wall){const uv=geometry.attributes.uv;
    if(textures.wallpaper){const pos=geometry.attributes.position,norm=geometry.attributes.normal,colors=new Float32Array(pos.count*3);
     for(let i=0;i<pos.count;i++){const px=pos.getX(i)+x,py=pos.getY(i)+y,pz=pos.getZ(i)+z;uv.setXY(i,(Math.abs(norm.getX(i))>.5?pz:px)/2.28,py/3.2);const shade=.66+.34*Math.sin(Math.PI*Math.max(0,Math.min(1,py/3.05)));colors.fill(shade,i*3,i*3+3);}geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
    }else for(let i=0;i<uv.count;i++)uv.setXY(i,.015+uv.getX(i)*.47,.515+uv.getY(i)*.47);
@@ -65,9 +66,9 @@ window.NovaMaskWorld=(()=>{
   const picture={w:.9,h:.50625,mesh:null};
   {
    const g=new THREE.Group();g.name='Bild';g.position.set(-2.32,1.8,-4.13);root.add(g);
-   const frameMat=new THREE.MeshLambertMaterial({map:textures.wood,color:0x4a3624}),photo=new THREE.MeshLambertMaterial({map:textures.memory||null,color:0xf2f2f2});
+   const frameMat=new THREE.MeshLambertMaterial({map:textures.furnier,color:0x7b7768}),photo=new THREE.MeshLambertMaterial({map:textures.memory||null,color:0xf2f2f2});
    const b=.045,W=picture.w,H=picture.h;
-   for(const [x,y,w,h] of [[0,H/2+b/2,W+2*b,b],[0,-H/2-b/2,W+2*b,b],[-W/2-b/2,0,b,H],[W/2+b/2,0,b,H]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.035),frameMat);m.position.set(x,y,.0175);g.add(m);}
+   for(const [x,y,w,h] of [[0,H/2+b/2,W+2*b,b],[0,-H/2-b/2,W+2*b,b],[-W/2-b/2,0,b,H],[W/2+b/2,0,b,H]]){const m=new THREE.Mesh(window.NovaHolz.uv(new THREE.BoxGeometry(w,h,.035),w,h,.035,...window.NovaHolz.FURNIER,x+y),frameMat);m.position.set(x,y,.0175);g.add(m);}
    const back=new THREE.Mesh(new THREE.BoxGeometry(W,H,.01),shared.dark);back.position.z=.005;g.add(back);
    picture.mesh=new THREE.Mesh(new THREE.PlaneGeometry(W,H),photo);picture.mesh.position.z=.0105;g.add(picture.mesh);
   }
@@ -75,7 +76,7 @@ window.NovaMaskWorld=(()=>{
   if(memory&&window.NovaVermesser)memory.setFigure(window.NovaVermesser.createModel(THREE,textures.vermesser));
   // Der andere Ort ist heller und klarer als in v5: berichtete Orte sind deutlich, oft vertraut, selten nur Nebel.
   const replacement=new THREE.Scene();replacement.background=new THREE.Color(0x56604f);replacement.fog=new THREE.FogExp2(0x8e917a,.021);replacement.add(new THREE.HemisphereLight(0xd8d8bc,0x3a382c,1.25));
-  box(replacement,0,-.36,-4,62,.3,72,shared.floor);
+  {const m=box(replacement,0,-.36,-4,62,.3,72,shared.floor),t=m.geometry.attributes.uv;for(let i=0;i<t.count;i++)t.setXY(i,t.getX(i)*62/7.4,t.getY(i)*72/8.6);}
   const wheel=new THREE.Group();replacement.add(wheel);const pages=[];
   for(let i=0;i<9;i++){
    const page=room({openBack:true,cutaway:true,lit:i%3===1});page.name='Repeated apartment '+i;page.position.set((i%3-1)*7.5,Math.floor(i/3)*3.16,-Math.floor(i/3)*8.6);wheel.add(page);pages.push(page);
@@ -111,6 +112,8 @@ window.NovaMaskWorld=(()=>{
   // im Hof nachts ein Vermesser.
   const bau=window.NovaMaskWohnblock?window.NovaMaskWohnblock.create(THREE,textures):null;
   if(bau){bau.setSelf(maskedFigure('Gestalt gegenüber'));if(window.NovaVermesser)bau.setFigure(window.NovaVermesser.createModel(THREE,textures.vermesser));}
+  // Rechner: die Turingmaschine nach der Trommel berechnet dieselbe Gestalt.
+  const tur=window.NovaMaskTuring?window.NovaMaskTuring.create(THREE,textures,maskedFigure('Berechnete Gestalt')):null;
   const selfMaterials=[];self.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))if(!selfMaterials.includes(m)){m.transparent=true;selfMaterials.push(m);}});
   const visitor=window.NovaVermesser.createModel(THREE,textures.vermesser);visitor.group.scale.setScalar(.6);visitor.group.position.set(-3.05,0,-3.72);visitor.group.visible=false;apartment.add(visitor.group);
   const visitorMaterials=[];visitor.group.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))if(!visitorMaterials.includes(m)){m.transparent=true;visitorMaterials.push(m);}});
@@ -170,7 +173,7 @@ window.NovaMaskWorld=(()=>{
    crowd.forEach((v,i)=>{const [da,dist]=CROWD[i],a=base+da+.06*Math.sin(s.time*.11+i),r=Math.max(1.8,dist-1.3*(s.depth||0));v.group.position.set(eye.position.x+Math.sin(a)*r,-.21,eye.position.z+Math.cos(a)*r);v.group.rotation.y=Math.atan2(eye.position.x-v.group.position.x,eye.position.z-v.group.position.z);});
   }
   function blocked(x,z){if(x< -3.36||x>3.36||z< -3.85||z>3.85)return true;const near=(cx,cz,w,d)=>Math.abs(x-cx)<w/2+.23&&Math.abs(z-cz)<d/2+.23;return near(.1,-1.05,1.36,.83)||near(-2.65,-2.16,1.22,2.65)||near(2.86,-2.63,.72,.73);}
-  return{lift:LIFT,liftScreen,picture,memory,bau,apartment,replacement,root,mask,shared,pages,presence,vermesser,crowd,machines,apparatus,self,visitor,update,updatePresence,blocked,maskPosition:mask.position.clone()};
+  return{lift:LIFT,liftScreen,picture,memory,bau,tur,apartment,replacement,root,mask,shared,pages,presence,vermesser,crowd,machines,apparatus,self,visitor,update,updatePresence,blocked,maskPosition:mask.position.clone()};
  }
  return{create};
 })();

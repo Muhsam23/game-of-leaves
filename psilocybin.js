@@ -262,7 +262,7 @@ function create(THREE){
  };
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),M.grade);quad.frustumCulled=false;
  const quadScene=new THREE.Scene(),quadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quadScene.add(quad);
- let RT=null,si=0,li=0,seeded=false,frozenAge=Infinity,prepared=null,tick=0;
+ let RT=null,si=0,li=0,seeded=false,frozenAge=Infinity,prepared=null,tick=0,also=null;
  const all=()=>RT?[RT.grade,RT.frame,RT.out,...RT.short,...RT.long,RT.frozen]:[];
  function halfType(renderer){
   const caps=renderer.capabilities||{},ext=renderer.extensions;const has=n=>!!ext?.has?.(n);
@@ -307,7 +307,7 @@ function create(THREE){
  }
  function prepare(world,force=false){
   if(!world?.traverse||(!force&&world===prepared&&++tick<30))return;prepared=world;tick=0;
-  world.traverse(o=>{if(!o.isMesh||!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!m.userData.novaPattern)enhance(m,kindOf(o,m));});
+  world.traverse(o=>{if(!o.isMesh||!o.material)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m){if(!m.userData.novaPattern)enhance(m,kindOf(o,m));also?.(o,m);}});
  }
  function release(){seeded=false;frozenAge=Infinity;}
  // s: width, height, dt, time, level, fade, dose, mirror, echo, justMoved, stage4 bis stage20.
@@ -332,7 +332,10 @@ function create(THREE){
   const into=target===undefined?RT.out:target;draw(renderer,M.comp,into);
   return into?into.texture:null;
  }
- return{uniforms:U,materials:M,enhance,prepare,process,release,kindOf,
+ return{uniforms:U,materials:M,enhance,
+  // v131: a second hook for every material found here (mask-game.js: the gas mask's bending of space), so that every world the
+  // mushrooms' patterns reach is ready for the mask as well and nothing is compiled again the moment it is put on.
+  set also(fn){also=fn;},prepare,process,release,kindOf,
   get output(){return RT?.out||null;},get targets(){return RT;},
   get state(){return{targets:all().length,seeded,frozenAge,width:res.x,height:res.y};},
   dispose(){for(const t of all())t.dispose();RT=null;for(const m of Object.values(M))m.dispose();quad.geometry.dispose();}};

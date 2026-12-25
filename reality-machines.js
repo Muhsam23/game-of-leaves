@@ -4,7 +4,7 @@ window.NovaRealityMachines=(()=>{
  'use strict';
  function create(THREE,textures,pack){
   const group=new THREE.Group();group.name='Realitätsmaschinen';
-  const metal=new THREE.MeshLambertMaterial({map:textures.rust,color:0x6b6c5c}),black=new THREE.MeshLambertMaterial({color:0x202722}),wood=new THREE.MeshLambertMaterial({map:textures.wood,color:0x8f7951}),wall=new THREE.MeshLambertMaterial({map:textures.ruin,color:0xa4aa98});
+  const metal=new THREE.MeshLambertMaterial({map:textures.rust,color:0x6b6c5c}),black=new THREE.MeshLambertMaterial({color:0x202722}),wood=new THREE.MeshLambertMaterial({map:textures.furnier||textures.wood,color:textures.furnier?0xadb4a4:0x8f7951}),wall=new THREE.MeshLambertMaterial({map:textures.ruin,color:0xa4aa98});
   const brass=new THREE.MeshBasicMaterial({color:0x746847}),patina=new THREE.MeshBasicMaterial({color:0x526454});
   function mesh(parent,geometry,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
   function box(p,x,y,z,w,h,d,m=metal){const geo=new THREE.BoxGeometry(w,h,d);if(m===wall){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.015+uv.getX(i)*.47,.515+uv.getY(i)*.47);}return mesh(p,geo,m,x,y,z);}

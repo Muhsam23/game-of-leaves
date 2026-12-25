@@ -5,9 +5,9 @@ window.NovaMaskApparatus=(()=>{
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);},ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
  function create(THREE,textures,pack){
   const group=new THREE.Group();group.name='Maschine';group.visible=false;
-  const metal=new THREE.MeshLambertMaterial({map:textures.rust,color:0x6b6c5c}),black=new THREE.MeshLambertMaterial({color:0x1d221d}),wood=new THREE.MeshLambertMaterial({map:textures.wood,color:0x8f7951}),wall=new THREE.MeshLambertMaterial({map:textures.ruin,color:0xa4aa98}),brass=new THREE.MeshBasicMaterial({color:0x746847}),glass=new THREE.MeshBasicMaterial({color:0x8e9c8b});
+  const metal=new THREE.MeshLambertMaterial({map:textures.rust,color:0x6b6c5c}),black=new THREE.MeshLambertMaterial({color:0x1d221d}),wood=new THREE.MeshLambertMaterial({map:textures.furnier,color:0xadb4a4}),wall=new THREE.MeshLambertMaterial({map:textures.ruin,color:0xa4aa98}),brass=new THREE.MeshBasicMaterial({color:0x746847}),glass=new THREE.MeshBasicMaterial({color:0x8e9c8b});
   function mesh(parent,geometry,mat,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,mat);m.position.set(x,y,z);parent.add(m);return m;}
-  function box(parent,x,y,z,w,h,d,mat){const geo=new THREE.BoxGeometry(w,h,d);if(mat===wall){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.015+uv.getX(i)*.47,.515+uv.getY(i)*.47);}return mesh(parent,geo,mat,x,y,z);}
+  function box(parent,x,y,z,w,h,d,mat){const geo=new THREE.BoxGeometry(w,h,d);if(mat===wood)window.NovaHolz.uv(geo,w,h,d,...window.NovaHolz.FURNIER,x*3.1+y);if(mat===wall){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,.015+uv.getX(i)*.47,.515+uv.getY(i)*.47);}return mesh(parent,geo,mat,x,y,z);}
   function gear(r,teeth,thick){
    const g=new THREE.Group(),segments=Math.max(28,teeth*2);
    mesh(g,new THREE.TorusGeometry(r,thick*.55,8,segments),metal);

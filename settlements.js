@@ -429,10 +429,10 @@ function createVisuals(THREE,scene,textures,models){
  // Keep each plant in model coordinates. Baking its world position into a
  // shared mesh makes the breathing shader scale its distance from world zero.
  const planted=new Map();
- for(const p of plants){const zone=p.x<0?'housing':'mill',key=zone+':'+p.id;if(!planted.has(key))planted.set(key,{zone,id:p.id,records:[]});planted.get(key).records.push(p);}
- for(const {zone,id,records}of planted.values()){
+ for(const p of plants){const forms=models?.get(p.id)?.forms,form=forms?Math.floor(window.NovaTreeGrowth.stand(p.x,p.z).form*forms.length):0,zone=p.x<0?'housing':'mill',key=zone+':'+p.id+':'+form;if(!planted.has(key))planted.set(key,{zone,id:p.id,form,records:[]});planted.get(key).records.push(p);}
+ for(const {zone,id,form,records}of planted.values()){
   const model=models?.get(id);if(!model)continue;
-  for(const part of model.parts){
+  for(const part of (model.forms?.[form]||model).parts){
    const mesh=new THREE.InstancedMesh(part.geometry,part.material,records.length);mesh.name='Flora: '+id;mesh.userData.rootedSettlement=true;mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
    for(const [i,p]of records.entries()){dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,p.yaw,0);dummy.scale.setScalar(p.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}
    mesh.instanceMatrix.needsUpdate=true;groups.get(zone).add(mesh);

@@ -135,7 +135,9 @@ window.NovaRenderWarmup={create(THREE,renderer){
  function force(p){if(!waiting.has(p))return;const s=owner.get(p),i=s.queue.indexOf(p);if(i>=0)s.queue.splice(i,1);hand(s,p);}
  function lists(s,only=null){
   if(!Uniforms?.seqWithValue)return;
-  for(const root of new Set(s.roots))root.traverse(o=>{
+  // v131: the roots of every stage, not only of the one that brought the program in: cellar and bunker share their
+  // concrete, and the bunker's walls stayed without their photographs when one went there before the cellar was linked.
+  for(const root of new Set(stages.flatMap(x=>x.roots)))root.traverse(o=>{
    for(const m of [].concat(o.material||[])){
     const q=props.get(m),p=q.currentProgram;
     if(p?.program&&(only?p===only:owner.get(p.program)===s)&&p.novaReal&&q.uniforms)q.uniformsList=Uniforms.seqWithValue(p.getUniforms().seq,q.uniforms);
